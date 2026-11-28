@@ -681,3 +681,20 @@ If Podman or rootless Docker is not configured, the check is refused and the
 README is not executed. A repeated failing check stops the repair loop. The
 loop does not invent a passing result. Push, pull request, merge, and release
 are not grant categories.
+
+---
+
+## D-043 · An omitted memory scope is not every mission
+
+`memory.search` used to treat a missing scope as the whole store. A mission
+agent could then read another mission's scratch notes. Retrieval now filters
+before ranking:
+
+- no scope: current `user` and `project` facts only
+- no scope, inside a mission: those facts plus that mission's own `scope_key`
+- `scope=mission` without a key: refused, except the authenticated owner panel
+  when it explicitly asks to inspect mission notes
+- `scope=all`: the owner panel only, and only when that value is sent
+
+The Memory panel's unfiltered list is still the owner's inspection view. Agent
+tools cannot ask for it.

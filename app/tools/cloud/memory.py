@@ -40,7 +40,10 @@ def _scope_key(scope: str, mission_id: str) -> str:
             "scope": {
                 "type": "string",
                 "enum": list(VALID_SCOPES),
-                "description": "Optional. Omit to search every scope.",
+                "description": (
+                    "Optional. Omit to search user and project facts, plus this "
+                    "mission's own notes. Another mission's notes are never included."
+                ),
             },
         },
         "required": ["query"],
@@ -52,9 +55,16 @@ def _scope_key(scope: str, mission_id: str) -> str:
 async def memory_search_tool(
     query: str, scope: str = "", _mission_id: str = "", **_: Any
 ) -> str:
+    # The model picks a scope. The mission id is injected by the runner, so a
+    # model cannot point this search at another mission's scratch notes.
     try:
+        if scope == "mission" and not _mission_id:
+            raise ToolError("mission search is only available inside a mission")
         outcome = memory_search.search(
-            query, scope=scope, scope_key=_scope_key(scope, _mission_id)
+            query,
+            scope=scope,
+            scope_key=_scope_key(scope, _mission_id),
+            mission_id="" if scope else _mission_id,
         )
     except MemoryError_ as exc:
         raise ToolError(str(exc)) from exc

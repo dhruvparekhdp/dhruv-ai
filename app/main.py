@@ -859,9 +859,21 @@ async def search_memory(
     _: Guarded,
     q: str = Query(min_length=1, max_length=1000),
     scope: str = Query(default="", max_length=16),
+    scope_key: str = Query(default="", max_length=128),
     limit: int = Query(default=8, ge=1, le=50),
 ) -> dict[str, Any]:
-    outcome = memory_search.search(q, scope=scope, limit=limit)
+    # Empty scope is the safe recall set. "all" is the owner's explicit browse.
+    try:
+        if scope == "all":
+            outcome = memory_search.search(q, owner_all=True, limit=limit)
+        elif scope == "mission" and not scope_key:
+            outcome = memory_search.search(q, scope="mission", owner_inspect=True, limit=limit)
+        else:
+            outcome = memory_search.search(
+                q, scope=scope, scope_key=scope_key, limit=limit,
+            )
+    except memory_store.MemoryError_ as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     return {"status": "success", "query": q, **outcome}
 
 

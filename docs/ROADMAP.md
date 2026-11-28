@@ -8,6 +8,8 @@ Returning after a hold? [`RESTART-PLAN.md`](RESTART-PLAN.md) adds research, Hori
 personal-LLM path. Phase 3 shipped its core only; screenshot, desktop control, PWA system panels,
 and Ansible remain open (host baseline: D-026).
 
+**Brain implementation plan:** [`brain/PLAN.md`](brain/PLAN.md) defines the full brain architecture and delivery sequence; [`sprints/CURSOR-SPRINT-04-BRAIN-CORE.md`](sprints/CURSOR-SPRINT-04-BRAIN-CORE.md) is the implementation handoff for Brain V1.
+
 ---
 
 ## ✅ Phase 1 — Foundation

@@ -88,18 +88,29 @@ def search(
     *,
     scope: str = "",
     scope_key: str = "",
+    mission_id: str = "",
+    owner_all: bool = False,
+    owner_inspect: bool = False,
     limit: int = 8,
 ) -> dict[str, Any]:
     """Hybrid search over memory.
 
     Returns the matched entries plus which retrieval methods actually ran, so
     the caller can be honest about whether semantic search was available.
+    Scope filtering happens before ranking. An omitted scope never means
+    every mission.
     """
     query = (query or "").strip()
     if not query:
         return {"results": [], "methods": [], "semantic": False}
 
-    docs = store.candidates(scope=scope, scope_key=scope_key)
+    docs = store.candidates(
+        scope=scope,
+        scope_key=scope_key,
+        mission_id=mission_id,
+        owner_all=owner_all,
+        owner_inspect=owner_inspect,
+    )
     if not docs:
         return {"results": [], "methods": [], "semantic": False}
 

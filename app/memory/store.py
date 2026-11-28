@@ -466,8 +466,19 @@ def list_all(scope: str = "", limit: int = 200) -> list[dict[str, Any]]:
     return [_clean(r) for r in rows]
 
 
-def candidates(scope: str = "", scope_key: str = "") -> list[dict[str, Any]]:
+def candidates(
+    scope: str = "",
+    scope_key: str = "",
+    *,
+    mission_id: str = "",
+    owner_all: bool = False,
+    owner_inspect: bool = False,
+) -> list[dict[str, Any]]:
     """Current rows plus embeddings, for search to score in memory.
+
+    An omitted scope is user and project facts only. It is not every mission.
+    A mission search without its own key fails closed. The owner panel opts
+    into a wider read with `owner_all` or `owner_inspect`; agent tools cannot.
 
     Fetching and ranking in Python keeps one implementation across both
     backends. At personal scale this is trivially fast -- a few thousand
@@ -476,12 +487,28 @@ def candidates(scope: str = "", scope_key: str = "") -> list[dict[str, Any]]:
     """
     sql = f"SELECT {_FIELDS}, embedding FROM memory_entries WHERE {_CURRENT}"
     params: list[Any] = [_now()]
-    if scope:
+    if owner_all:
+        if scope not in ("", "all") or scope_key or mission_id:
+            raise MemoryError_("an owner-wide search cannot be combined with another filter")
+    elif scope == "mission" and not scope_key:
+        if not owner_inspect:
+            raise MemoryError_("mission search requires a scope_key")
+        validate_scope(scope)
+        sql += " AND scope = ?"
+        params.append(scope)
+    elif scope:
+        validate_scope(scope)
         sql += " AND scope = ?"
         params.append(scope)
         if scope == "mission":
             sql += " AND scope_key = ?"
             params.append(scope_key)
+    elif mission_id:
+        sql += " AND (scope IN (?, ?) OR (scope = ? AND scope_key = ?))"
+        params.extend(["user", "project", "mission", mission_id])
+    else:
+        sql += " AND scope IN (?, ?)"
+        params.extend(["user", "project"])
     sql += " LIMIT 5000"
 
     with get_conn() as conn:

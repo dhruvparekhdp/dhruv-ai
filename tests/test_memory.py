@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.memory import search as memory_search
 from app.memory import store
@@ -236,6 +237,26 @@ def test_search_respects_scope(agents) -> None:
     assert len(scoped["results"]) == 1
 
 
+def test_omitted_scope_does_not_search_other_missions(agents: object) -> None:
+    store.write("user", "city", "Pune is home")
+    store.write("mission", "finding", "secret scratch from mission one", scope_key="msn_1")
+    store.write("mission", "finding", "secret scratch from mission two", scope_key="msn_2")
+
+    omitted = memory_search.search("secret scratch")
+    assert all(item["scope"] != "mission" for item in omitted["results"])
+    assert all("mission" not in item["value"] for item in omitted["results"])
+
+    own = memory_search.search("scratch", mission_id="msn_1")
+    values = [item["value"] for item in own["results"]]
+    assert "secret scratch from mission one" in values
+    assert "secret scratch from mission two" not in values
+    home = memory_search.search("Pune", mission_id="msn_1")
+    assert any(item["mem_key"] == "city" for item in home["results"])
+
+    with pytest.raises(store.MemoryError_, match="scope_key"):
+        memory_search.search("scratch", scope="mission")
+
+
 def test_search_scopes_mission_by_key(agents) -> None:
     store.write("mission", "finding", "the answer is 42", scope_key="msn_1")
     store.write("mission", "finding", "unrelated other mission", scope_key="msn_2")
@@ -384,6 +405,23 @@ def test_memory_api_crud(client) -> None:
     assert client.delete(f"/api/v1/memory/{entry_id}").status_code == 200
     assert client.delete(f"/api/v1/memory/{entry_id}").status_code == 404
     assert client.get("/api/v1/memory").json()["count"] == 0
+
+
+def test_owner_search_requires_an_explicit_all_scope(client: TestClient) -> None:
+    from app.memory import store
+
+    store.write("mission", "finding", "mission scratch about monsoon", scope_key="msn_9")
+    hidden = client.get("/api/v1/memory/search?q=monsoon")
+    assert hidden.status_code == 200
+    assert hidden.json()["results"] == []
+
+    visible = client.get("/api/v1/memory/search?q=monsoon&scope=all")
+    assert visible.status_code == 200
+    assert visible.json()["results"][0]["value"] == "mission scratch about monsoon"
+
+    inspected = client.get("/api/v1/memory/search?q=monsoon&scope=mission")
+    assert inspected.status_code == 200
+    assert inspected.json()["results"][0]["scope"] == "mission"
 
 
 def test_memory_api_search(client) -> None:
