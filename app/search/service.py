@@ -170,7 +170,7 @@ def _pinned_request(url: str, host: str, address: str) -> tuple[str, dict[str, s
     pinned_host = f"[{ip.compressed}]" if ip.version == 6 else ip.compressed
     port = parsed.port
     authority = pinned_host if port is None else f"{pinned_host}:{port}"
-    original_authority = host
+    original_authority = f"[{host}]" if ":" in host else host
     if port is not None and not (
         (parsed.scheme == "http" and port == 80)
         or (parsed.scheme == "https" and port == 443)
@@ -195,6 +195,10 @@ def assert_public_url(url: str, *, resolver: Resolver | None = None) -> tuple[st
         raise SearchError("url must start with http:// or https://")
     if parsed.username or parsed.password:
         raise SearchError("url must not contain credentials")
+    try:
+        parsed.port
+    except ValueError as exc:
+        raise SearchError("url has an invalid port") from exc
     host = (parsed.hostname or "").strip().lower().rstrip(".")
     if not host or "\n" in host or "\r" in host:
         raise SearchError("url has no host")
