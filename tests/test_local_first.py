@@ -124,6 +124,51 @@ def test_fetch_refuses_private_targets_and_labels_the_page() -> None:
     assert fetch_tool.policy.requires_approval is True
 
 
+
+def test_fetch_pins_dns_and_caps_streamed_response() -> None:
+    seen: list[httpx.Request] = []
+
+    class OversizedBody(httpx.AsyncByteStream):
+        def __init__(self) -> None:
+            self.chunks_yielded = 0
+
+        async def __aiter__(self):
+            for _ in range(1000):
+                self.chunks_yielded += 1
+                yield b"x" * (64 * 1024)
+
+        async def aclose(self) -> None:
+            return None
+
+    body = OversizedBody()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/plain"},
+            stream=body,
+        )
+
+    def public(_host: str) -> list[str]:
+        return ["93.184.216.34"]
+
+    page = _run(fetch_page(
+        "https://example.com:8443/a?b=1",
+        transport=httpx.MockTransport(handler),
+        resolver=public,
+    ))
+    assert len(seen) == 1
+    assert seen[0].url.host == "93.184.216.34"
+    assert seen[0].url.port == 8443
+    assert seen[0].headers["host"] == "example.com:8443"
+    assert seen[0].extensions["sni_hostname"] == "example.com"
+    assert page.startswith("source: fetched\\nurl: https://example.com:8443/a?b=1")
+    assert "[truncated at 6000 characters]" in page
+    assert body.chunks_yielded == 17
+
+
+
 def test_calculation_and_known_memory_skip_the_model(
     client: TestClient, session_id: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
