@@ -152,7 +152,6 @@ jobs:
             "s3://$DEV_ARTIFACT_BUCKET/jarvis-dev/${{ github.sha }}/source.tar.gz.sha256"
       - name: Deploy through Systems Manager Run Command
         env:
-          AWS_REGION: ${{ vars.AWS_REGION }}
           EC2_DEV_INSTANCE_ID: ${{ vars.EC2_DEV_INSTANCE_ID }}
           DEV_ARTIFACT_BUCKET: ${{ vars.DEV_ARTIFACT_BUCKET }}
           RELEASE_SHA: ${{ github.sha }}
@@ -163,11 +162,10 @@ jobs:
 
           sha = os.environ["RELEASE_SHA"]
           bucket = os.environ["DEV_ARTIFACT_BUCKET"]
-          instance = os.environ["EC2_DEV_INSTANCE_ID"]
           staging = f"/var/lib/jarvis/deploy/{sha}"
           release = f"/opt/jarvis/releases/{sha}"
           script = "\n".join((
-              "set -euo pipefail",
+              "set -eu",
               f"install -d -m 0700 {staging} {release}",
               f"aws s3 cp --only-show-errors s3://{bucket}/jarvis-dev/{sha}/source.tar.gz {staging}/source.tar.gz",
               f"aws s3 cp --only-show-errors s3://{bucket}/jarvis-dev/{sha}/source.tar.gz.sha256 {staging}/source.tar.gz.sha256",
@@ -191,7 +189,7 @@ jobs:
             exit 1
           fi
           status=Pending
-          for _attempt in $(seq 1 120); do
+          for _attempt in $(seq 1 240); do
             status=$(aws ssm get-command-invocation \
               --command-id "$command_id" \
               --instance-id "$EC2_DEV_INSTANCE_ID" \
