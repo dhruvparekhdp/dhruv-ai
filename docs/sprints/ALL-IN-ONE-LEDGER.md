@@ -1,0 +1,169 @@
+# All-in-one ledger
+
+Branch `build/all-in-one`, started from `review/all-open-prs` at `af26bef`.
+Statuses: `todo · in-progress · done · blocked-owner · blocked-external · deferred`.
+
+Postgres was not run. `JARVIS_TEST_DATABASE_URL` is unset, and this machine has no `psql` or Docker. No `stage/S<n>-done` tag is set.
+
+## S0
+
+| ID | Status | Commit | Tests | Gate | Notes |
+|---|---|---|---|---|---|
+| S0-01 | done | `38a6e0e` `34b0cbf` `17e6cd0` `3c80ce3` `8149352` | conversation, knowledge, chat ladder | SQLite below | Existing work grouped. `data/`, `tmp/`, `output/`, the zip, `:-`, and the nested `dhruv-ai/` clone stayed out. |
+| S0-02 | done | this file | — | — | Ledger created. |
+| S0-03 | done | — | `pytest -q`: 457 passed, 1 failed | ruff and mypy baselines matched | The failure was `JARVIS_LOCAL_RESET` missing from `.env.example`. Postgres not run. |
+| S0-04 | done | `c9f52f1` | `tests/test_dev_setup.py` passed after the example line | — | The only baseline red was the new blank variable. |
+| S0-05 | blocked-owner | — | — | — | Live smoke still needs a host with real keys. Checklist below. |
+
+### S0-05 checklist for Dhruv
+
+Run on the current host, then paste the results back into this row:
+
+- Chat answers a device question from a real check-in, or says the check-in is missing.
+- `knowledge.lookup` answers a public person without an approval card.
+- A secret-shaped query is not sent to search.
+- `/local/passcode` stays closed when a passcode is already set and when a proxy adds `X-Forwarded-For`.
+- One reminder and one mission still complete after a process restart.
+
+## S1
+
+| ID | Status | Commit | Tests | Gate | Notes |
+|---|---|---|---|---|---|
+| S1-01 | todo | — | — | — | Node shell default-deny. |
+| S1-02 | todo | — | — | — | Relative paths and overwrite approval. |
+| S1-03 | todo | — | — | — | Direct dispatch audit after S1-01 and S1-02. |
+| S1-04 | todo | — | — | — | Move `node.json` to `~/.config/jarvis-node/`. |
+| S1-05 | todo | — | — | — | Shared `app/core/netguard.py`. |
+| S1-06 | done | `c9f52f1` | `tests/test_local_passcode.py` | SQLite pass | Forwarded headers, non-loopback peers, and an existing passcode close the page. |
+| S1-07 | todo | — | — | — | Constant signing-secret fallback. |
+| S1-08 | todo | — | — | — | Empty memory scope must not mean every scope. |
+| S1-09 | todo | — | — | — | Redact Telegram tokens in logs. |
+| S1-10 | todo | — | — | — | Restrict document reads to the upload directory. |
+| S1-11 | todo | — | — | — | Provider-secret key must stay put. |
+| S1-12 | blocked-owner | — | — | — | IMDSv2 on the EC2 instance. Cursor does not change AWS settings. |
+| S1-13 | todo | — | — | — | Live node bypass replay. |
+
+## S2–S6
+
+| ID | Status | Notes |
+|---|---|---|
+| S2-01 | todo | Missions cannot fake success. |
+| S2-02 | todo | Every integration in health. |
+| S2-03 | todo | Remove stale refusals. |
+| S2-04 | todo | Mood path off the event loop. |
+| S2-05 | todo | Skill smoke suite. |
+| S2-06 | todo | Mission depth and watcher interval. |
+| S3-01 | todo | CI on both databases. |
+| S3-02 | todo | Deploy workflow and script. |
+| S3-03 | todo | Deploy script tests. |
+| S3-04 | blocked-owner | AWS and GitHub setup. Cursor does not change those settings. |
+| S3-05 | todo | Postgres connection pool. |
+| S3-06 | todo | Mission resume after restart. |
+| S3-07 | todo | Monitoring basics. |
+| S3-08 | todo | Split `app/main.py`. |
+| S3-09 | blocked-owner | Turn the live scheduler on. |
+| S3-10 | blocked-owner | Backup and restore drill. |
+| S4-01 | todo | Stronger escalation. |
+| S4-02 | todo | Provider privacy classes. |
+| S4-03 | todo | Memory proposal queue. |
+| S4-04 | todo | Todos and reminders. |
+| S4-05 | todo | Watchers API. |
+| S4-06 | todo | Approval batches. |
+| S4-07 | blocked-owner | Gemini deep model name and provider terms. |
+| S5-01 | todo | Trading integration reads. |
+| S5-02 | blocked-owner | NSE deployment location. |
+| S5-03 | todo | Read-only trading in chat. |
+| S5-04 | todo | World feed contract. |
+| S5-05 | todo | World adapter. |
+| S5-06 | todo | World snapshots. |
+| S5-07 | todo | Feed quality. |
+| S5-08 | blocked-owner | Staging tokens and a live feed check. |
+| S6-01 | todo | Persona file. |
+| S6-02 | todo | Context assembler. |
+| S6-03 | todo | Evidence record. |
+| S6-04 | todo | Verify step. |
+| S6-05 | todo | `python.run` on the sandbox node. |
+| S6-06 | todo | IST in replies and the UI. |
+| S6-07 | todo | Evaluation harness. |
+
+## S7–S18
+
+| ID | Status | Notes |
+|---|---|---|
+| WEB-002 | todo | Sprint 09 search work. SearXNG on EC2 is owner work. |
+| WEB-003 | todo | Sprint 09. |
+| WEB-004 | todo | Sprint 09. |
+| WEB-005 | todo | Sprint 09. |
+| WEB-006 | todo | Sprint 09. Playwright on the sandbox is owner work. |
+| KNW-001 | todo | Pack tables stay on the EC2 SQLite file. |
+| KNW-002 | todo | Knowledge packs. |
+| KNW-003 | todo | Knowledge packs. |
+| KNW-004 | todo | Knowledge packs. |
+| KNW-005 | todo | Knowledge packs. |
+| KNW-006 | todo | Knowledge packs. The repository list is owner work. |
+| S9-01 | todo | Episodes. |
+| S9-02 | todo | Episode search. |
+| S9-03 | todo | Morning brief. |
+| S9-04 | todo | One thread across clients. |
+| S9-05 | todo | Correction reasons. |
+| UI-01 | todo | Design tokens. |
+| UI-02 | todo | App shell modules. |
+| UI-03 | todo | Mode switch. |
+| UI-04 | todo | Command layout. |
+| UI-05 | todo | Ambient mode. |
+| UI-06 | todo | Safe Markdown. |
+| UI-07 | todo | Reply metadata. |
+| UI-08 | todo | Mission timeline. |
+| UI-09 | todo | Approvals. |
+| UI-10 | todo | Agents and skills centre. |
+| UI-11 | todo | Knowledge and memory. |
+| UI-12 | todo | Fleet. |
+| UI-13 | todo | World page. |
+| UI-14 | todo | Profiles. |
+| UI-15 | todo | Scorecard. |
+| UI-16 | todo | Mobile parity. |
+| UI-17 | todo | Polish. |
+| UI-18 | todo | UI test harness. |
+| S11-01 | todo | Workspace store. |
+| S11-02 | todo | Repository inspect and test. |
+| S11-03 | todo | Repository patch. |
+| S11-04 | todo | Engineer agent. |
+| S11-05 | todo | Workspace view. |
+| S12-01 | todo | Read-only agency tools. |
+| S12-02 | todo | Agency agent. |
+| S12-03 | todo | Content drafts. |
+| S12-04 | todo | E-commerce pack. The store platform is owner work. |
+| S13-01 | todo | Document upload. |
+| S13-02 | todo | DocAI adapter. |
+| S13-03 | todo | Review UI. |
+| S13-04 | todo | Slip arithmetic. |
+| S13-05 | todo | Placeholder mail. |
+| S13-06 | todo | Consented dataset export. |
+| S13-07 | todo | Documents agent. |
+| S14-01 | todo | IMAP read. |
+| S14-02 | todo | Mail send on approval. |
+| S14-03 | todo | Calendar. |
+| S14-04 | todo | Calendar in the morning brief. |
+| S15-01 | todo | iPhone voice. |
+| S15-02 | todo | iPhone ambient screen. |
+| S15-03 | todo | Watch shell. |
+| S15-04 | todo | Android phone client. |
+| S15-05 | todo | Device check-ins. |
+| S15-06 | todo | Device test checklist. |
+| PROC-01 | todo | Procedure schema. |
+| PROC-02 | todo | Procedure discovery. |
+| PROC-03 | todo | Procedure execution. |
+| PROC-04 | todo | Procedure proposals. |
+| PROC-05 | todo | Versioning. |
+| PROC-06 | todo | Reliability metrics. |
+| PROC-07 | todo | Independent verification. |
+| PROC-08 | blocked-owner | Local model benchmark needs the home server. |
+| EVL-002 | todo | Domain evaluation cases. At least 10 questions per domain are owner work. |
+| EVL-004 | todo | Scorecard. |
+| EVL-005 | todo | Fine-tune recommendation. |
+| S18-01 | todo | Final gate. |
+| S18-02 | blocked-owner | Live staging smoke. |
+| S18-03 | blocked-owner | EC2 verification table. |
+| S18-04 | todo | Update the catalog and current state. |
+| S18-05 | todo | Review document. |
+| S18-06 | todo | Final pull request stays unmerged. |
