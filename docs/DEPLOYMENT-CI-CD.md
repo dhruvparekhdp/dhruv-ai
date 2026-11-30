@@ -2,7 +2,7 @@
 
 This pipeline runs the existing CI jobs for every pull request and push. After every successful push to `main`, it can publish an immutable source archive to S3 and deploy it to the EC2 **development** host through Systems Manager (SSM). It does not deploy pull request branches or production.
 
-Deployment is disabled until `EC2_DEV_DEPLOY_ENABLED=true` and the AWS configuration below exists. The EC2 deployment uses an atomic `/opt/jarvis/app` release symlink, preserves `/etc/jarvis.env` and data outside the code directory, runs an authenticated health check, and restores the previous code release if startup fails. A rollback restores application code only; it does not roll back database migrations.
+Deployment is disabled until the repository variable `EC2_DEV_DEPLOY_ENABLED=true` and the AWS configuration below exists. The EC2 deployment uses an atomic `/opt/jarvis/app` release symlink, preserves `/etc/jarvis.env` and data outside the code directory, runs an authenticated health check, and restores the previous code release if startup fails. A rollback restores application code only; it does not roll back database migrations.
 
 ## One-time AWS setup
 
@@ -17,20 +17,19 @@ Use the EC2 instance's existing region. The instance must be an SSM managed node
 
 The workflow uses short-lived GitHub OIDC credentials through the official AWS credentials action; do not create long-lived AWS access keys in GitHub. See [GitHub OIDC for AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws) and [AWS Systems Manager Run Command](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html).
 
-## GitHub Environment variables
+## GitHub configuration
 
-Create a GitHub Environment named `development`, then set these **environment variables** (they are identifiers, not credentials):
+Create a GitHub Environment named `development`, set its allowed deployment branch to `main`, and add these environment variables (identifiers, not credentials):
 
 | Variable | Value |
 |---|---|
-| `EC2_DEV_DEPLOY_ENABLED` | `true` only after all setup and the first deployment review are complete; unset/false keeps deploy skipped |
 | `AWS_DEPLOY_ROLE_ARN` | ARN of the restricted OIDC deployment role |
 | `AWS_REGION` | Region containing the dev EC2/SSM node |
 | `AWS_ACCOUNT_ID` | Expected AWS account ID, used by the credentials action |
 | `EC2_DEV_INSTANCE_ID` | The one EC2 dev instance ID |
 | `DEV_ARTIFACT_BUCKET` | Private S3 bucket for versioned release archives |
 
-Set the GitHub Environment deployment branch rule to `main`. Optionally require a human reviewer for the first deployment; ordinary pushes still deploy automatically once the environment is configured.
+Add the repository-level variable `EC2_DEV_DEPLOY_ENABLED=true` only after the OIDC trust, S3 bucket, EC2 instance profile, SSM connectivity, service path, auth and persistent database path have been verified. Leaving it unset or false keeps deployment skipped. Optionally configure a human reviewer for the first deployment.
 
 ## What a deployment does
 
@@ -43,6 +42,6 @@ Set the GitHub Environment deployment branch rule to `main`. Optionally require 
 
 ## First activation and later operation
 
-Keep `EC2_DEV_DEPLOY_ENABLED` unset until the OIDC trust, S3 bucket, EC2 instance profile, SSM connectivity, service path, auth and persistent database path have been verified. Then enable the variable and use **Actions → CI → Run workflow** on `main` for the first deployment. Once that run is successful, every later successful CI run caused by a push to `main` deploys automatically. Pull request runs never deploy.
+After the AWS and GitHub environment setup is complete, set the repository-level gate to `true` and use **Actions → CI → Run workflow** on `main` for the first deployment. Once that run is successful, every later successful CI run caused by a push to `main` deploys automatically. Pull request runs never deploy.
 
 The current setup guide describes the instance service and environment file: [`SETUP-EC2.md`](SETUP-EC2.md). This pipeline does not set up AWS roles, upload secrets, change the instance security group, merge feature PRs, or deploy to production.
