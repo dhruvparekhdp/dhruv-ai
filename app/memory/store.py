@@ -27,8 +27,10 @@ from app.core.db import (
     execute_script,
     fetch_all,
     fetch_one,
-    get_conn,
     is_postgres,
+)
+from app.core.db import (
+    get_memory_conn as get_conn,
 )
 from app.memory.embeddings import embedder, pack
 from app.memory.secrets import secret_label
