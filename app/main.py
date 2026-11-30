@@ -638,6 +638,7 @@ async def execute_command(req: CommandRequest, _: Guarded) -> dict[str, Any]:
         "truncated": turn.truncated,
         "memory_candidate_id": turn.memory_candidate_id,
         "mode": turn.mode,
+        "stop_reason": turn.stop_reason,
     }
 
 
