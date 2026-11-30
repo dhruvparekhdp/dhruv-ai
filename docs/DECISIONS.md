@@ -698,3 +698,33 @@ before ranking:
 
 The Memory panel's unfiltered list is still the owner's inspection view. Agent
 tools cannot ask for it.
+
+---
+
+## D-044 · Brain continuity stays reviewable and bounded
+
+Session history is read from telemetry for that session. It is not a second
+conversation log, and the client does not submit it. The character contract
+is a versioned file, snapshotted onto the trajectory.
+
+"Remember that ..." creates a memory candidate. Accepting it writes a fact
+through the existing memory store. Consolidation may propose preferences. It
+does not write facts, and the same trajectory set returns the same episode.
+
+A reviewed procedure can answer with a fixed reply. It cannot run a tool or
+skip a dangerous-tool approval. Research mode may make one external call
+after the local model, plus one failover if that call fails. Fast chat keeps
+the existing provider chain. Local mode does not leave the machine.
+
+---
+
+## D-045 · OCR evidence stays in the OCR service
+
+Jarvis does not parse documents itself. It uploads one file to the OCR
+service's `/v1/documents` API, polls that document, and reads evidence.
+The API key stays in `OCR_API_TOKEN` and is sent as `X-API-Key`. The upload
+is not retried. A duplicate hash returns the existing document.
+
+Extracted text is untrusted evidence for the current call. A low-confidence
+or missing field is not a fact. The tool may suggest a memory and does not
+write one. Customer files stay in the OCR tenant store.

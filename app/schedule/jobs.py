@@ -13,6 +13,13 @@ async def run_reminders() -> dict[str, Any]:
     return await todo_reminders.sweep()
 
 
+async def run_consolidation() -> dict[str, Any]:
+    """Idempotent episode summaries. No model call."""
+    from app.brain import episodes
+
+    return episodes.consolidate_recent()
+
+
 async def run_watcher_job() -> dict[str, Any]:
     result = await run_watchers()
     for alert in result.get("alerts", []):
