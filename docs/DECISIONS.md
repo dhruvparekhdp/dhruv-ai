@@ -642,3 +642,39 @@ reported as unavailable or invalid, and the field list stays empty.
 
 The token is `OCR_API_TOKEN`, read at call time. The local path is not sent;
 only the file's base name is. The tool is capability READ and risk SAFE.
+
+## D-041 · Chat answers through the assistant's tools and climbs a ladder
+
+Chat used a single completion with no tools, so "what is my iPhone's battery"
+was answered from general knowledge while the check-in sat in the database.
+Chat now runs the assistant definition through `AgentRunner`, renamed `chat`
+for budgeting, with no approval hook: external and dangerous tools are refused
+in chat and stay mission-only. Mood replies keep the plain completion.
+
+When a turn cannot finish with its own tools and knowledge, the model climbs:
+`brain.escalate` (one re-run on the deep chain, which cannot escalate again),
+`missions.propose` (the orchestrator, not the model, dispatches it through
+`MissionScheduler` under the missions rate limit), then `skills.request`
+(filed in `skill_requests`, one row per skill, ranked by `times_hit`, read at
+`GET /api/v1/skill-requests` for sprint planning). The first two are requests
+read from the run's tool log after the turn; their handlers act on nothing.
+These three tools are added to chat at runtime and are never in an agent YAML,
+because inside a mission there is nobody downstream to act on them.
+
+## D-042 · Wikipedia and Wikidata are read without an approval
+
+Owner decision, 1 Dec 2026. "Who is Narendra Modi" should not wait on an
+approval card. `knowledge.lookup` is policy READ, not EXTERNAL, and runs in
+chat. That is safe only because of how narrow it is: the three endpoints are
+constants in `app/tools/cloud/knowledge.py`, redirects are not followed, the
+model supplies nothing but the topic text, and the response is read-only
+encyclopedic content. Any tool where the model chooses the URL (`web.fetch`,
+`web.search`, a browser) stays EXTERNAL and parks for approval.
+
+Two honesty rules come with it. Search ranking is not trusted for names (the
+top hit for "Narendra Modi India" is his wife's article), so a title must
+match the words asked; otherwise the extract is withheld and the user is told
+there is no article. For a person, current roles come from Wikidata and the
+ones Wikipedia's own description mentions are explained first, so a Prime
+Minister is not introduced by a parliament seat. A Wikidata outage drops the
+roles, not the answer.

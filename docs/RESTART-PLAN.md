@@ -1,5 +1,7 @@
 # Jarvis / dhruv-ai — Restart Plan & Research Insights
 
+> **Superseded for build order by [`MASTER-PLAN.md`](MASTER-PLAN.md) (1 Dec 2026); kept as history. Note: an Ollama engine now exists.**
+
 Status: project was on hold after Phases 1–3 core landed. This document
 reconciles **what the repo actually is**, **what the old roadmap promised**,
 and **what a Jarvis-like personal AI needs in 2026** — then proposes a
