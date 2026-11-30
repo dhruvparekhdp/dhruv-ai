@@ -22,7 +22,7 @@ log = logging.getLogger("jarvis.pricing")
 # USD per million tokens: (input, output). Estimates, overridable.
 _DEFAULTS: dict[str, tuple[Decimal, Decimal]] = {
     "GROQ/openai/gpt-oss-120b": (Decimal("0.15"), Decimal("0.60")),
-    "GEMINI/gemini-2.5-flash": (Decimal("0.30"), Decimal("2.50")),
+    "GEMINI/gemini-3.5-flash-lite": (Decimal("0.30"), Decimal("2.50")),
     "ECHO/jarvis-local-echo": (Decimal("0"), Decimal("0")),
 }
 

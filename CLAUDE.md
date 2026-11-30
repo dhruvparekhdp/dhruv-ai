@@ -42,6 +42,8 @@ Breaking any of these is a bug, not a refactor:
    done, not who asked.
 3. **`DANGEROUS` and external tools always park for human approval.** The approval is a hash of
    the tool name and its parameters, it expires, and it is single-use. No agent-level override.
+   The one exception is `knowledge.lookup`: fixed Wikipedia/Wikidata endpoints, topic text only
+   (D-042). A tool where the model picks the URL is never exempt.
 4. **Nothing important lives only in RAM.** Every mission/task transition is written immediately, so
    a crash costs in-flight latency and nothing else.
 5. **Context is assembled per task** from its explicit dependencies. There is no growing global
@@ -152,10 +154,11 @@ control). Phase 2.5 **partial**: device check-ins, Telegram inbound (commands + 
 native iOS client (`ios/`, not yet build-verified), todos + MCP. Background schedule (reminders +
 watchers), Telegram inline approvals, optional Ollama. **217 tests**, passing on SQLite and Postgres 16.
 
-**Next:** build order in [`docs/PLAN.md`](docs/PLAN.md). Research, Horizon A–C, and LoRA path in
-[`docs/RESTART-PLAN.md`](docs/RESTART-PLAN.md). Phase 3 leftovers (screenshot, AT-SPI, PWA system
-panels, Ansible) ride Horizon B there. Jarvis is control plane for your machines (D-028), not a host
-for other projects.
+**Next:** build order in [`docs/MASTER-PLAN.md`](docs/MASTER-PLAN.md) (source of truth since 1 Dec
+2026). Every skill and its verified status is in
+[`docs/brain/SKILLS-CATALOG.md`](docs/brain/SKILLS-CATALOG.md); update both when a sprint ships.
+Older plans (`PLAN.md`, `RESTART-PLAN.md`, Sprints 01–07) carry a banner saying where their content
+went. Jarvis is control plane for your machines (D-028), not a host for other projects.
 
 ### The fleet (decided)
 

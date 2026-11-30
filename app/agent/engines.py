@@ -273,6 +273,50 @@ class GeminiEngine:
         )
 
 
+class OpenAICompatibleEngine:
+    """Adapter for user configured OpenAI-compatible provider endpoints."""
+
+    def __init__(self, provider: str, name: str, endpoint: str, model: str, api_key: str) -> None:
+        self.provider = provider.upper()
+        self.name = name
+        self.endpoint = endpoint.rstrip("/")
+        self.model = model
+        self.api_key = api_key
+
+    def complete(self, system_prompt: str, user_prompt: str) -> EngineResult:
+        return self.chat([{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}])
+
+    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None,
+             max_tokens: int = 1200) -> EngineResult:
+        import httpx
+        payload: dict[str, Any] = {"model": self.model, "messages": messages, "max_tokens": max_tokens}
+        if tools:
+            payload.update({"tools": tools, "tool_choice": "auto"})
+        try:
+            response = httpx.post(
+                f"{self.endpoint}/chat/completions", json=payload,
+                headers={"Authorization": f"Bearer {self.api_key}"}, timeout=60,
+            )
+            response.raise_for_status()
+            data = response.json()
+            choice = data["choices"][0]["message"]
+            calls: list[ToolCall] = []
+            for raw in choice.get("tool_calls") or []:
+                fn = raw.get("function", {})
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                except json.JSONDecodeError:
+                    args = {"__malformed__": fn.get("arguments", "")}
+                calls.append(ToolCall(id=raw.get("id", f"{self.provider}_{len(calls)}"),
+                                      name=fn.get("name", ""), arguments=args))
+            usage = data.get("usage") or {}
+            return EngineResult(text=(choice.get("content") or "").strip(), provider=self.provider,
+                                model=self.model, prompt_tokens=usage.get("prompt_tokens", 0),
+                                completion_tokens=usage.get("completion_tokens", 0), tool_calls=calls)
+        except Exception as exc:
+            raise EngineError(f"{self.name} request failed: {exc}") from exc
+
+
 class OllamaEngine:
     provider = "OLLAMA"
 
@@ -405,6 +449,22 @@ class EngineRouter:
         self.groq = GroqEngine(self.settings) if self.settings.groq_enabled else None
         self.gemini = GeminiEngine(self.settings) if self.settings.gemini_enabled else None
         self.ollama = OllamaEngine(self.settings) if self.settings.ollama_enabled else None
+        try:
+            from app.core.provider_secrets import runtime_configs
+            self.extra: list[OpenAICompatibleEngine] = [
+                OpenAICompatibleEngine(
+                    row["provider"],
+                    row.get("display_name") or row["provider"],
+                    row["endpoint"],
+                    row["model"],
+                    row["api_key"],
+                )
+                for row in runtime_configs()
+                if row.get("api_key")
+            ]
+        except Exception:  # noqa: BLE001 -- provider settings load before the database starts
+            # The first router is built before the database lifecycle starts.
+            self.extra = []
         self.echo = EchoEngine()
 
     # -- introspection ---------------------------------------------------
@@ -417,13 +477,14 @@ class EngineRouter:
             names.append("gemini")
         if self.ollama:
             names.append("ollama")
+        names.extend(engine.provider.lower() for engine in self.extra)
         names.append("echo")
         return names
 
     @property
     def is_degraded(self) -> bool:
         """True when no cloud or local model engine is configured."""
-        return self.groq is None and self.gemini is None and self.ollama is None
+        return self.groq is None and self.gemini is None and self.ollama is None and not self.extra
 
     def describe(self) -> dict[str, Any]:
         return {
@@ -448,7 +509,8 @@ class EngineRouter:
 
     def _chain(self, *, deep: bool) -> list[Any]:
         preferred = [self.gemini, self.groq] if deep else [self.groq, self.gemini]
-        chain = [engine for engine in preferred if self._usable(engine)]
+        chain: list[Any] = [engine for engine in preferred if self._usable(engine)]
+        chain.extend(engine for engine in self.extra if self._usable(engine))
         if self._usable(self.ollama):
             chain.append(self.ollama)
         chain.append(self.echo)

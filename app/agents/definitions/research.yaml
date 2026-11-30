@@ -22,7 +22,7 @@ system_prompt: |
   - Report findings, not process narration. No "I will now search for...".
   - Finish with a short, direct answer to the objective you were given.
 
-tools: [web.fetch, web.search, memory.search, memory.read, extract_document]
+tools: [knowledge.lookup, web.fetch, web.search, memory.search, memory.read, extract_document]
 capabilities: [READ]
 
 # Research benefits from a large context window for long pages.

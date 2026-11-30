@@ -4,10 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
   <title>Jarvis</title>
-  <meta name="description" content="Personal AI assistant — chat and daily mood check-ins." />
+  <meta name="description" content="Jarvis personal operations console." />
 
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261129" />
 
   <!-- iOS standalone / home-screen behaviour -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -32,6 +32,31 @@
 
 <div id="app" class="app hidden">
 
+  <aside class="sidebar" aria-label="Main navigation">
+    <a class="brand" href="#overview" aria-label="Jarvis overview"><span class="brand-mark"><span></span></span><span><strong>JARVIS</strong><small>PERSONAL SYSTEMS</small></span></a>
+    <div class="nav-caption">COMMAND</div>
+    <button class="nav-item active" data-page-target="overview"><span class="nav-icon">◈</span>Overview</button>
+    <button class="nav-item" data-page-target="assistant"><span class="nav-icon">✳</span>Assistant</button>
+    <div class="nav-caption">WORKSPACE</div>
+    <button class="nav-item" data-page-target="missions"><span class="nav-icon">⌘</span>Missions <span id="mission-nav-count" class="nav-count"></span></button>
+    <button class="nav-item" data-page-target="tasks"><span class="nav-icon">☷</span>Tasks & todos</button>
+    <button class="nav-item" data-page-target="memory"><span class="nav-icon">◉</span>Memory</button>
+    <div class="nav-caption">OPERATIONS</div>
+    <button class="nav-item" data-page-target="approvals"><span class="nav-icon">⛨</span>Approvals <span id="approval-nav-count" class="nav-count"></span></button>
+    <button class="nav-item" data-page-target="alerts"><span class="nav-icon">⌁</span>Alerts & health</button>
+    <button class="nav-item" data-page-target="fleet"><span class="nav-icon">⌘</span>Fleet & devices</button>
+    <div class="nav-caption">SYSTEM</div>
+    <button class="nav-item" data-page-target="agents"><span class="nav-icon">✣</span>Agents & tools</button>
+    <button class="nav-item" data-page-target="providers"><span class="nav-icon">✧</span>AI gateway</button>
+    <button class="nav-item" data-page-target="agency"><span class="nav-icon">▤</span>Agency studio</button>
+    <button class="nav-item" data-page-target="insights"><span class="nav-icon">▥</span>Insights</button>
+    <button class="nav-item" data-page-target="setup"><span class="nav-icon">⚙</span>Setup walkthrough</button>
+    <button class="nav-item" data-page-target="changelog"><span class="nav-icon">◷</span>Change log</button>
+    <div class="sidebar-bottom"><span class="status-pip"></span><span>LOCAL CONSOLE</span><span class="sidebar-version">v0.1</span></div>
+  </aside>
+
+  <main class="main-shell">
+
   <header class="topbar">
     <div class="topbar-main">
       <h1 id="greeting">Hello</h1>
@@ -43,10 +68,26 @@
     </div>
   </header>
 
+  <div class="page-heading-row"><div><p class="eyebrow">JARVIS / <span id="page-kicker">COMMAND CENTER</span></p><h2 id="page-heading">Overview</h2><p id="page-description">Your personal control plane, at a glance.</p></div><div class="live-indicator"><span class="status-pip"></span> SYSTEM ONLINE</div></div>
+
   <div id="banner" class="banner hidden" role="status"></div>
 
+  <section class="overview-hero" data-page="overview">
+    <div class="hero-copy"><span class="hero-kicker"><i></i> PERSONAL OPERATIONS CONSOLE</span><h2>Good systems.<br><em>Clear signals.</em></h2><p>One place to direct your agents, organize your work, and understand what your system is doing.</p><button class="hero-action" data-go-page="assistant">Open assistant <span>↗</span></button></div>
+    <div class="neural-orb" aria-hidden="true"><div class="orb-core"></div><div class="orb-ring ring-one"></div><div class="orb-ring ring-two"></div><div class="orb-ring ring-three"></div><div class="orb-scan"></div><span class="orb-label orb-top">JARVIS / CORE</span><span class="orb-label orb-bottom">SYSTEM ONLINE</span></div>
+    <div class="hero-index">01 <span>/ 12 MODULES</span></div>
+  </section>
+  <section class="overview-grid" data-page="overview">
+    <button class="overview-tile" data-go-page="missions"><span class="tile-icon">⌘</span><span><strong>Mission control</strong><small>Plan and follow agent work</small></span><b>↗</b></button>
+    <button class="overview-tile" data-go-page="tasks"><span class="tile-icon">☷</span><span><strong>Tasks & todos</strong><small>Keep the next action visible</small></span><b>↗</b></button>
+    <button class="overview-tile" data-go-page="memory"><span class="tile-icon">◉</span><span><strong>Memory</strong><small>Inspect what Jarvis remembers</small></span><b>↗</b></button>
+    <button class="overview-tile" data-go-page="fleet"><span class="tile-icon">⌘</span><span><strong>Fleet & devices</strong><small>Nodes, iPhone reports, health</small></span><b>↗</b></button>
+  </section>
+  <section class="card overview-note" data-page="overview"><div><span class="eyebrow">SYSTEM NOTE</span><strong>Built for real work, with clear boundaries.</strong><p>Approvals gate risky actions. Missions have budgets. Every agent call is recorded.</p></div><button class="text-link" data-go-page="agents">Explore the system <span>→</span></button></section>
+  <section class="card data-page-intro" data-page="assistant"><span class="eyebrow">01 / CONVERSATION</span><p>Talk to Jarvis, record a check-in, and rate the answer to improve future runs.</p></section>
+
   <!-- Mood check-in -->
-  <section class="card" aria-labelledby="mood-heading">
+  <section class="card" data-page="assistant" aria-labelledby="mood-heading">
     <h2 id="mood-heading">How are you doing?</h2>
     <div id="mood-scale" class="mood-scale" role="group" aria-label="Mood score"></div>
     <textarea id="mood-note" rows="2" maxlength="2000"
@@ -60,7 +101,7 @@
   </section>
 
   <!-- Conversation -->
-  <section class="card conversation" aria-labelledby="chat-heading">
+  <section class="card conversation" data-page="assistant" aria-labelledby="chat-heading">
     <h2 id="chat-heading">Conversation</h2>
     <div id="messages" class="messages" aria-live="polite"></div>
     <form id="chat-form" class="chat-form">
@@ -71,20 +112,20 @@
   </section>
 
   <!-- Approvals: rendered only when something is parked awaiting a decision -->
-  <section id="approvals" class="card approvals hidden" aria-labelledby="approvals-heading">
+  <section id="approvals" class="card approvals" data-page="approvals" aria-labelledby="approvals-heading">
     <h2 id="approvals-heading">⚠️ Approval needed</h2>
     <div id="approval-list"></div>
   </section>
 
   <!-- In-app alert inbox. Nothing here sends mail or a push. -->
-  <section class="card" aria-labelledby="alerts-heading">
+  <section class="card" data-page="alerts" aria-labelledby="alerts-heading">
     <h2 id="alerts-heading">Alerts</h2>
     <p class="hint">Delivered trading alerts. Quiet hours are held back and not listed.</p>
     <div id="alert-list" class="alert-list"></div>
   </section>
 
   <!-- Mission control -->
-  <section class="card" aria-labelledby="missions-heading">
+  <section class="card" data-page="missions" aria-labelledby="missions-heading">
     <h2 id="missions-heading">Missions</h2>
     <form id="mission-form" class="chat-form">
       <input id="mission-input" type="text" maxlength="8000" autocomplete="off"
@@ -95,7 +136,7 @@
   </section>
 
   <!-- Todos -->
-  <section class="card" aria-labelledby="todos-heading">
+  <section class="card" data-page="tasks" aria-labelledby="todos-heading">
     <h2 id="todos-heading">Todos</h2>
     <p id="todo-verdict" class="hint"></p>
     <div id="todo-next" class="todo-next hidden"></div>
@@ -106,7 +147,7 @@
     <div id="todo-list" class="todo-list"></div>
   </section>
 
-  <section class="card" aria-labelledby="tasks-heading">
+  <section class="card" data-page="tasks" aria-labelledby="tasks-heading">
     <h2 id="tasks-heading">Tasks</h2>
     <p class="hint">Due times are IST. A suggestion stays off the list until you accept it.</p>
     <form id="task-form" class="task-form">
@@ -119,7 +160,7 @@
   </section>
 
   <!-- Memory -->
-  <section class="card" aria-labelledby="memory-heading">
+  <section class="card" data-page="memory" aria-labelledby="memory-heading">
     <h2 id="memory-heading">Memory</h2>
     <p class="hint">Everything Jarvis believes about you. Search it, correct it, delete it.</p>
 
@@ -144,7 +185,7 @@
   </section>
 
   <!-- Live telemetry -->
-  <section id="logs-panel" class="card logs hidden" aria-labelledby="logs-heading">
+  <section id="logs-panel" class="card logs" data-page="insights" aria-labelledby="logs-heading">
     <h2 id="logs-heading">Live telemetry</h2>
     <p class="hint">Every turn is logged as training data. Rate replies with 👍 / 👎 — that becomes the reward signal.</p>
     <div id="logs" class="logs-stream" aria-live="off"></div>
@@ -154,12 +195,67 @@
     </div>
   </section>
 
+  <section class="card module-card" data-page="fleet" aria-labelledby="fleet-heading"><div class="card-title-row"><div><span class="eyebrow">REMOTE EXECUTION</span><h2 id="fleet-heading">Fleet nodes</h2></div><span class="module-status">API CONNECTED</span></div><p class="hint">Machines dial out to Jarvis. Capabilities and trust status determine where work can run.</p><div id="fleet-list" class="module-list"><div class="empty-state">Loading node registry…</div></div><details class="module-details"><summary>Enroll a node</summary><p>Generate a one-time token, then start the PC agent on the machine you want to join.</p><button id="enroll-node" class="primary">Create enrollment token</button><pre id="enroll-result" class="code-result hidden"></pre></details></section>
+  <section class="card module-card" data-page="fleet" aria-labelledby="devices-heading"><div class="card-title-row"><div><span class="eyebrow">COMPANION DEVICES</span><h2 id="devices-heading">Device reports</h2></div><span class="module-status">IOS CHECK-INS</span></div><p class="hint">Recent health and context reports from the iOS app and Shortcuts.</p><div id="device-list" class="module-list"><div class="empty-state">Loading device reports…</div></div></section>
+  <section class="card module-card" data-page="alerts" aria-labelledby="integrations-heading"><div class="card-title-row"><div><span class="eyebrow">CONNECTED SERVICES</span><h2 id="integrations-heading">Adapters & watchers</h2></div><span class="module-status">READ-ONLY STATUS</span></div><p class="hint">Adapter circuit state plus configured URL watchers. Watchers alert on health changes.</p><div id="adapter-list" class="module-list"><div class="empty-state">Loading integration health…</div></div><div class="watcher-note"><span class="status-pip"></span><span>Watchers are configured in <code>JARVIS_WATCHERS_JSON</code>. See the setup walkthrough.</span></div></section>
+  <section class="card module-card" data-page="agents" aria-labelledby="agents-heading"><div class="card-title-row"><div><span class="eyebrow">DECLARATIVE ORCHESTRATION</span><h2 id="agents-heading">Agents & tools</h2></div><span class="module-status">LIVE REGISTRY</span></div><p class="hint">Agents are YAML definitions. Tool access is filtered by capability and risk.</p><div class="module-tabs"><button class="module-tab active" data-module-tab="agents">Agents</button><button class="module-tab" data-module-tab="tools">Tools</button></div><div id="agent-list" class="module-list"><div class="empty-state">Loading agent registry…</div></div><div id="tool-list" class="module-list hidden"></div></section>
+  <section class="card module-card" data-page="agency" aria-labelledby="agency-heading"><div class="card-title-row"><div><span class="eyebrow">CLIENT WORKSPACE</span><h2 id="agency-heading">Agency studio</h2></div><span class="module-status">API CONNECTED</span></div><p class="hint">Manage brand workspaces, client records, and content drafts. Creating a draft does not send or publish anything.</p><div class="agency-toolbar"><label for="agency-brand-select">Workspace</label><select id="agency-brand-select" aria-label="Agency workspace"></select><button id="agency-refresh" class="ghost" type="button">Refresh</button></div><p id="agency-status" class="hint" role="status" aria-live="polite"></p><div class="agency-grid"><article><h3>Brands</h3><form id="agency-brand-form"><label for="agency-brand-name">New brand name</label><input id="agency-brand-name" maxlength="120" required><label for="agency-brand-kind">Type</label><select id="agency-brand-kind"><option value="agency">Agency</option><option value="personal">Personal</option><option value="client">Client</option></select><button class="primary" type="submit">Create brand</button></form><div id="agency-brand-list" class="module-list"></div></article><article><h3>Clients</h3><form id="agency-client-form"><label for="agency-client-name">Client name</label><input id="agency-client-name" maxlength="120" required><label for="agency-client-website">Website</label><input id="agency-client-website" type="url" maxlength="500" placeholder="https://example.com"><button class="primary" type="submit">Add client</button></form><div id="agency-client-list" class="module-list"></div></article><article><h3>Content drafts</h3><form id="agency-content-form"><label for="agency-content-title">Title</label><input id="agency-content-title" maxlength="300" required><label for="agency-content-body">Draft</label><textarea id="agency-content-body" maxlength="20000" rows="4"></textarea><button class="primary" type="submit">Save draft</button></form><div id="agency-content-list" class="module-list"></div></article></div><div class="watcher-note"><span class="status-pip"></span><span>Publishing, billing, and outbound marketing are not connected here; drafts remain inside Jarvis until you review them.</span></div></section>
+  <section class="card module-card" data-page="insights" aria-labelledby="usage-heading"><div class="card-title-row"><div><span class="eyebrow">COST & QUALITY</span><h2 id="usage-heading">Usage ledger</h2></div><span class="module-status">ESTIMATED USD</span></div><p class="hint">Provider tokens and estimated costs, grouped by day and agent. Estimates can differ from provider invoices.</p><div id="usage-summary" class="usage-summary"><div class="empty-state">Loading usage…</div></div><div class="logs-actions"><span id="usage-caption" class="stats"></span><button id="usage-refresh" class="ghost">Refresh</button></div></section>
+
+  <section class="card module-card provider-page" data-page="providers" aria-labelledby="providers-heading">
+    <div class="card-title-row"><div><span class="eyebrow">PROVIDER SETTINGS</span><h2 id="providers-heading">AI gateway keys</h2></div><span id="provider-live-status" class="module-status">CHECKING</span></div>
+    <p class="hint">Add API credentials without editing code. Keys are encrypted on the Jarvis host. A provider can be saved here even when its API format needs additional adapter support.</p>
+    <div id="provider-runtime" class="provider-runtime"><span class="status-pip"></span><span>Checking configured engines…</span></div>
+    <form id="provider-key-form" class="provider-editor">
+      <div class="provider-form-grid">
+        <label>Provider<select id="provider-preset"><option value="groq">Groq</option><option value="gemini">Google Gemini</option><option value="huggingface">Hugging Face</option><option value="kaggle">Kaggle</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI API</option><option value="anthropic">Anthropic</option><option value="deepseek">DeepSeek</option><option value="mistral">Mistral</option><option value="cerebras">Cerebras</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cohere">Cohere</option><option value="nvidia">NVIDIA NIM</option><option value="cloudflare">Cloudflare Workers AI</option><option value="github-models">GitHub Models</option><option value="custom">Custom provider…</option></select></label>
+        <label id="provider-custom-name-wrap" class="hidden">Provider name<input id="provider-custom-name" type="text" maxlength="80" placeholder="My inference API"></label>
+        <label>API format<select id="provider-protocol"><option value="openai">OpenAI-compatible chat completions</option><option value="gemini">Google Gemini API</option><option value="anthropic">Anthropic Messages API</option><option value="huggingface">Hugging Face Inference API</option><option value="kaggle">Kaggle Models API</option><option value="custom">Other / custom format</option></select></label>
+        <label>Model name<input id="provider-model" type="text" maxlength="160" placeholder="provider/model-name"></label>
+        <label class="provider-endpoint-field">API base URL<input id="provider-endpoint" type="url" maxlength="500" placeholder="https://api.example.com/v1"></label>
+      </div>
+      <label>API key<input id="provider-new-key" type="password" autocomplete="off" maxlength="4096" placeholder="Paste API key"></label>
+      <label class="check-row"><input id="provider-show-plain" type="checkbox"> Show key as plain text while editing</label>
+      <div class="provider-form-actions"><button class="ghost" id="provider-test" type="button">Test key</button><button class="primary provider-save-button" type="submit">Save provider</button></div>
+      <p id="provider-form-status" class="provider-key-status" role="status" aria-live="polite"></p>
+    </form>
+    <h3 class="provider-list-heading">Saved providers</h3><div id="provider-key-list" class="provider-key-list"><div class="empty-state">Loading saved providers…</div></div>
+    <div class="provider-note"><b>Suggestions</b><p>Paste an API key from the provider’s developer console, never your account password or session token. ChatGPT subscriptions do not automatically give you a reusable API key; eligible Pro or Business plans may have claimable API credits tied to a separate API organization. Cursor can use provider keys you supply, but the model provider bills that usage separately from the Cursor plan. Check each provider’s current free-tier and billing terms before using a key.</p><p>For direct routing without code changes, choose <b>OpenAI-compatible chat completions</b>, then set the provider’s base URL and model name. Groq and Google Gemini also use Jarvis’s built-in adapters. Hugging Face and Kaggle keys can be saved here, but their service-specific formats may need an OpenAI-compatible endpoint to be callable by Jarvis.</p><p>Provider key encryption uses a separate local key file at <code>~/.jarvis/provider-keys.key</code>. Back it up securely with the database; without it, saved credentials cannot be decrypted.</p></div>
+  </section>
+
+  <section class="card module-card setup-page" data-page="setup" aria-labelledby="setup-heading"><div class="card-title-row"><div><span class="eyebrow">FROM CLONE TO FULL SYSTEM</span><h2 id="setup-heading">Setup walkthrough</h2></div><span class="module-status">7 STAGES</span></div><p class="hint">This is a manual checklist saved in this browser; it does not report live server health. Each integration is optional and can be enabled as you need it.</p><div class="setup-progress"><span id="setup-progress-label">0 of 7 reviewed on this browser</span><div class="progress-track"><div id="setup-progress-fill" class="progress-fill"></div></div><button id="setup-reset" class="ghost">Reset checklist</button></div>
+    <section class="passcode-panel" aria-labelledby="passcode-change-heading"><div><span class="eyebrow">ACCOUNT SECURITY</span><h3 id="passcode-change-heading">Change Jarvis passcode</h3><p>After signing in, set one strong passcode here. Jarvis stores a salted verifier in its database. Use at least 20 characters; a long random numeric passcode is fine.</p></div><form id="passcode-change-form"><label for="server-passcode-new">New passcode</label><input id="server-passcode-new" type="password" minlength="20" maxlength="500" autocomplete="new-password" required><label for="server-passcode-confirm">Confirm passcode</label><input id="server-passcode-confirm" type="password" minlength="20" maxlength="500" autocomplete="new-password" required><button id="passcode-change-submit" class="primary" type="submit">Save passcode</button><p id="passcode-change-status" class="hint" role="status" aria-live="polite"></p></form></section>
+    <details class="setup-step" data-setup-step><summary><span class="step-number">01</span><span><strong>Install the runtime</strong><small>Python 3.12, virtual environment, dependencies</small></span><span class="step-state">TO DO</span></summary><div class="step-body"><p>From the project root, create an isolated Python environment and install the declared dependencies.</p><pre><code>uv venv --python 3.12
+uv pip install --python .venv/bin/python -r requirements-dev.txt</code></pre><p>Intel Mac note: the project pins a compatible <code>cryptography</code> release only on x86_64 macOS. Linux/AWS uses current wheels.</p><label class="check-row"><input type="checkbox" data-setup-check="runtime"> Python environment ready</label></div></details>
+    <details class="setup-step" data-setup-step><summary><span class="step-number">02</span><span><strong>Set secrets & local settings</strong><small>Passcode, provider keys, storage path</small></span><span class="step-state">TO DO</span></summary><div class="step-body"><p>Copy <code>.env.example</code> to <code>.env</code>. Set a unique passcode. Keep the app on loopback while developing.</p><pre><code>cp .env.example .env
+JARVIS_PASSCODE=use-a-long-private-value
+JARVIS_HOST=127.0.0.1
+# Add GROQ_API_KEY or GEMINI_API_KEY for real model replies</code></pre><p>Current model defaults: Groq <code>openai/gpt-oss-120b</code>; Gemini <code>gemini-3.5-flash-lite</code>. No key configured for this Jarvis process means the local echo fallback.</p><label class="check-row"><input type="checkbox" data-setup-check="secrets"> Passcode configured; secrets kept out of Git</label></div></details>
+    <details class="setup-step" data-setup-step><summary><span class="step-number">03</span><span><strong>Start and verify Jarvis</strong><small>Run FastAPI, sign in, inspect health</small></span><span class="step-state">TO DO</span></summary><div class="step-body"><pre><code>JARVIS_PASSCODE=dev .venv/bin/python -m uvicorn app.main:app --reload
+curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/ready</code></pre><p>Use a temporary passcode only for loopback development. Sign in, then check the engine and storage badges at the bottom of the workspace.</p><label class="check-row"><input type="checkbox" data-setup-check="run"> Local app and health checks work</label></div></details>
+    <details class="setup-step" data-setup-step><summary><span class="step-number">04</span><span><strong>Turn on channels & agency features</strong><small>Telegram, reminders, watchers, OCR, content workflows</small></span><span class="step-state">OPTIONAL</span></summary><div class="step-body"><ul><li><b>Telegram:</b> create a dedicated bot; set <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code>.</li><li><b>Schedule:</b> keep <code>JARVIS_SCHEDULE=1</code> for recurring background jobs.</li><li><b>Watchers:</b> set <code>JARVIS_WATCHERS_JSON</code> to HTTP checks that alert on state changes.</li><li><b>OCR:</b> set <code>OCR_BASE_URL</code> when your OCR service is reachable.</li><li><b>Agency:</b> no separate service is required; startup applies the migrations. The API supports brands, clients, content review, approvals, channel templates, and calendar slots.</li></ul><label class="check-row"><input type="checkbox" data-setup-check="channels"> Enabled or reviewed channels and agency features</label></div></details>
+    <details class="setup-step" data-setup-step><summary><span class="step-number">05</span><span><strong>Add nodes & companion devices</strong><small>PC agent and iOS check-ins</small></span><span class="step-state">OPTIONAL</span></summary><div class="step-body"><p>Use Fleet & devices to inspect enrolled nodes and reports. PC nodes dial out over <code>/ws/node</code>; enroll through a one-time token. The iOS app lives in <code>ios/</code> and reports without getting execution rights.</p><p>Read <a href="https://github.com/dhruvparekhdp/dhruv-ai/blob/main/ios/README.md" target="_blank" rel="noreferrer">the iOS setup notes</a> and <a href="https://github.com/dhruvparekhdp/dhruv-ai/blob/main/docs/SETUP-NODE.md" target="_blank" rel="noreferrer">node guide</a>.</p><label class="check-row"><input type="checkbox" data-setup-check="fleet"> Enrolled a node or configured iOS</label></div></details>
+    <details class="setup-step" data-setup-step><summary><span class="step-number">06</span><span><strong>Choose durable storage & backups</strong><small>SQLite by default; Postgres supported</small></span><span class="step-state">TO DO</span></summary><div class="step-body"><p>Local development uses SQLite. Back up the database file. For a durable shared host, set <code>DATABASE_URL</code> to Postgres and keep database credentials private.</p><pre><code>DATABASE_URL=postgresql://user:password@host:5432/jarvis</code></pre><label class="check-row"><input type="checkbox" data-setup-check="storage"> Storage and backup plan in place</label></div></details>
+    <details class="setup-step" data-setup-step><summary><span class="step-number">07</span><span><strong>Prepare the AWS move</strong><small>Private EC2 host, systemd, Tailscale</small></span><span class="step-state">NEXT MILESTONE</span></summary><div class="step-body"><p>The project includes an account-aware Ubuntu EC2 guide. It keeps Jarvis on loopback and recommends private Tailscale access. Verify account eligibility and current AWS pricing before creating resources.</p><p><a href="https://github.com/dhruvparekhdp/dhruv-ai/blob/main/docs/SETUP-EC2.md" target="_blank" rel="noreferrer">Open the EC2 runbook in the repository ↗</a></p><label class="check-row"><input type="checkbox" data-setup-check="aws"> Read AWS runbook and deployment plan</label></div></details>
+    <div class="docs-links"><a href="https://github.com/dhruvparekhdp/dhruv-ai/blob/main/docs/SETUP-HOST.md" target="_blank" rel="noreferrer">Laptop host runbook ↗</a><a href="https://github.com/dhruvparekhdp/dhruv-ai/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noreferrer">Architecture ↗</a><a href="https://github.com/dhruvparekhdp/dhruv-ai/blob/main/docs/PLAN.md" target="_blank" rel="noreferrer">Current plan ↗</a></div>
+  </section>
+
+  <section class="card module-card changelog-page" data-page="changelog" aria-labelledby="changelog-heading"><div class="card-title-row"><div><span class="eyebrow">PROJECT HISTORY</span><h2 id="changelog-heading">Change log</h2></div><span class="module-status">FROM REPO HISTORY</span></div><p class="hint">Feature history reconstructed from the merged review branch, handoff notes, and project docs. Planned work is marked separately.</p>
+    <div class="release-group"><div class="release-date">18 NOV 2026 <span>HARDENING & DEPLOYMENT</span></div><article class="release-entry"><i></i><div><h3>EC2 setup guide and hosted-check fixes</h3><p>Added an account-aware AWS setup runbook; resolved integration CI issues and hardened the EC2 systemd service.</p><div class="release-tags"><span>Deploy</span><span>Security</span><span>Ops</span></div></div></article></div>
+    <div class="release-group"><div class="release-date">06 NOV 2026 <span>AGENCY, ANALYTICS & OPERATIONS</span></div><article class="release-entry"><i></i><div><h3>Agency workspace foundation</h3><p>Added brands, clients, contacts, profile/access onboarding, brand isolation, content workflow and revisions, approval decisions, channel templates, and a content calendar.</p><div class="release-tags"><span>Agency</span><span>Workflow</span><span>Calendar</span></div></div></article><article class="release-entry"><i></i><div><h3>Personal tasks and suggestions</h3><p>Added due dates, recurrence, IST handling, agent-suggested tasks, and explicit accept/complete actions.</p><div class="release-tags"><span>Tasks</span><span>IST</span></div></div></article><article class="release-entry"><i></i><div><h3>LLM cost ledger and mission budgets</h3><p>Recorded provider, model, token counts, and estimated cost; added daily and per-mission budget checks that pause work before further calls.</p><div class="release-tags"><span>AI operations</span><span>Budgets</span></div></div></article><article class="release-entry"><i></i><div><h3>OCR extraction adapter</h3><p>Added a document extraction adapter and agent tool with confidence-aware review behavior.</p><div class="release-tags"><span>OCR</span><span>Tools</span></div></div></article><article class="release-entry"><i></i><div><h3>Trading read-only analytics and alerts</h3><p>Added the versioned read-only contract, analyst agents, paper/shadow outcome analytics, in-app alerts, and daily briefing. Jarvis does not place broker orders.</p><div class="release-tags"><span>Read only</span><span>Alerts</span><span>Analytics</span></div></div></article></div>
+    <div class="release-group"><div class="release-date">OCT 2026 <span>CHANNELS & FLEET</span></div><article class="release-entry"><i></i><div><h3>Telegram channel, reminders, and watchers</h3><p>Owner-only bot commands, chat, approval buttons, scheduled reminder sweeps, health watchers, and state-change alerts.</p></div></article><article class="release-entry"><i></i><div><h3>Native iOS companion and device reports</h3><p>SwiftUI client for chat, todos, approvals, Siri/Shortcuts, and brief device check-ins; iPhone remains a reporting device, not an execution node.</p></div></article><article class="release-entry"><i></i><div><h3>Fleet node protocol</h3><p>Outbound WebSocket enrollment, capability-based placement, reconnect handling, jailed filesystem tools, allowlisted shell execution, and system stats.</p></div></article></div>
+    <div class="release-group"><div class="release-date">FOUNDATION <span>CORE PLATFORM</span></div><article class="release-entry"><i></i><div><h3>Multi-agent orchestration</h3><p>YAML-defined agents, mission planner, task graphs, audited message bus, per-mission budgets, retry/recovery, capability boundaries, and human approvals for risky actions.</p></div></article><article class="release-entry"><i></i><div><h3>Memory, telemetry, and PWA</h3><p>Hybrid local semantic + keyword memory search, provenance and editing controls, mood history, response feedback, WebSocket telemetry, and ShareGPT dataset export.</p></div></article><article class="release-entry"><i></i><div><h3>Authentication and HTTP hardening</h3><p>Passcode exchange for expiring sessions, throttling, same-origin defaults, strict request limits, generic errors, structured logs, and readiness/health reporting.</p></div></article></div>
+    <div class="planned-box"><span class="eyebrow">ON THE ROADMAP · NOT SHIPPED</span><p>Android companion, visual automation, desktop control, PWA system panels, voice, episodic/procedural memory, and a bootable JarvisOS image. Follow <a href="https://github.com/dhruvparekhdp/dhruv-ai/blob/main/docs/ROADMAP.md" target="_blank" rel="noreferrer">the roadmap ↗</a>.</p></div>
+  </section>
+
   <footer class="footer">
     <span id="engine-badge" class="badge">—</span>
     <span id="storage-badge" class="badge">—</span>
   </footer>
+  </main>
 </div>
 
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=20261129"></script>
 </body>
 </html>

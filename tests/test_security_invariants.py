@@ -31,14 +31,12 @@ def test_node_secrets_are_compared_in_constant_time() -> None:
 
 
 def test_passcode_is_compared_in_constant_time() -> None:
-    source = _source("app/core/security.py")
+    # Passcode verification moved to auth_store with persistent salted hashes.
+    source = _source("app/core/auth_store.py")
     assert "hmac.compare_digest" in source, (
         "The passcode must be compared with hmac.compare_digest, not ==."
     )
-    # compare_digest returns as soon as the lengths differ. Hashing both sides
-    # first makes the inputs equal length, so a short guess cannot leak the
-    # secret one byte at a time.
-    assert "sha256" in source, "Hash the passcode before compare_digest so length cannot leak."
+    assert "pbkdf2_hmac" in source, "Stored passcodes must use a salted password hash."
 
 
 def test_secrets_are_never_stored_in_clear() -> None:

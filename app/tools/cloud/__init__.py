@@ -5,6 +5,18 @@ definitions are validated against that registry at startup, so this import must
 happen before `agent_registry.load()`.
 """
 
-from app.tools.cloud import http_check, memory, ocr, tasks, trading, web
+from app.tools.cloud import (
+    devices,
+    escalation,
+    http_check,
+    knowledge,
+    memory,
+    ocr,
+    tasks,
+    trading,
+    web,
+)
 
-__all__ = ["http_check", "memory", "ocr", "tasks", "trading", "web"]
+__all__ = [
+    "devices", "escalation", "http_check", "knowledge", "memory", "ocr", "tasks", "trading", "web",
+]

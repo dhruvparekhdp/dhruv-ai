@@ -141,6 +141,7 @@
 1	tests/test_auth.py	PT011	`pytest.raises(BaseException)` is too broad, set the `match` parameter or use a more specific exception
 6	tests/test_auth.py	S104	Possible binding to all interfaces
 1	tests/test_auth.py	S105	Possible hardcoded password assigned to: "token_type"
+1	tests/test_conversation_context.py	I001	Import block is un-sorted or un-formatted
 2	tests/test_http_surface.py	S105	Possible hardcoded password assigned to: "secret"
 1	tests/test_memory.py	RUF012	Mutable default value for class attribute
 2	tests/test_memory.py	S105	Possible hardcoded password assigned to: "secret"
@@ -157,6 +158,7 @@
 7	tests/test_permissions.py	PT018	Assertion should be broken down into multiple parts
 1	tests/test_telegram.py	S108	Probable insecure usage of temporary file or directory: "/tmp/x"
 1	tests/test_telemetry.py	C408	Unnecessary `dict()` call (rewrite as a literal)
+1	tests/test_telemetry.py	I001	Import block is un-sorted or un-formatted
 1	tests/test_telemetry.py	PT011	`pytest.raises(ValueError)` is too broad, set the `match` parameter or use a more specific exception
 2	tests/test_trading_adapters.py	C408	Unnecessary `dict()` call (rewrite as a literal)
 1	tests/test_trading_adapters.py	S105	Possible hardcoded password assigned to: "TOKEN"

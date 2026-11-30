@@ -7,11 +7,11 @@
  * The push handler is wired now but inert until Phase 2 registers VAPID keys.
  */
 
-const CACHE = "jarvis-shell-v1";
+const CACHE = "jarvis-shell-v4";
 const SHELL = [
   "/",
-  "/static/styles.css",
-  "/static/app.js",
+  "/static/styles.css?v=20261129",
+  "/static/app.js?v=20261129",
   "/manifest.json",
   "/static/icons/icon-192.png",
   "/static/icons/icon-512.png",
