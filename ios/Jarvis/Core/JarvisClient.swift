@@ -45,6 +45,41 @@ actor JarvisClient {
     /// one-message sessions.
     static let sessionKey = "jarvis.sessionID"
 
+    func providerSettings() async throws -> [String: ProviderCredential] {
+        let response: ProviderSettingsResponse = try await send("GET", "/api/v1/settings/providers")
+        return response.providers
+    }
+
+    func saveProvider(_ provider: String, name: String, key: String, endpoint: String,
+                      model: String, protocolKind: String) async throws {
+        let _: ProviderSettingsResponse = try await send("PUT", "/api/v1/settings/providers",
+            body: ProviderKeyPayload(provider: provider, name: name, apiKey: key,
+                                     endpoint: endpoint, model: model, protocolKind: protocolKind))
+    }
+
+    func testProvider(_ provider: String, name: String, key: String, endpoint: String,
+                      model: String, protocolKind: String) async throws -> String {
+        let response: ProviderTestResponse = try await send("POST", "/api/v1/settings/providers/test",
+            body: ProviderKeyPayload(provider: provider, name: name, apiKey: key,
+                                     endpoint: endpoint, model: model, protocolKind: protocolKind))
+        return response.message
+    }
+
+    func setProviderEnabled(_ provider: String, enabled: Bool) async throws {
+        let _: ProviderSettingsResponse = try await send("PATCH", "/api/v1/settings/providers",
+            body: ProviderTogglePayload(provider: provider, enabled: enabled))
+    }
+
+    func clearProvider(_ provider: String) async throws {
+        let _: ProviderSettingsResponse = try await send("DELETE", "/api/v1/settings/providers/\(provider)")
+    }
+
+    func revealProvider(_ provider: String) async throws -> String {
+        let response: ProviderRevealResponse = try await send("POST", "/api/v1/settings/providers/reveal",
+                                                              body: ProviderNamePayload(provider: provider))
+        return response.apiKey
+    }
+
     init(baseURL: URL, passcode: String) {
         self.baseURL = baseURL
         self.passcode = passcode
@@ -193,4 +228,31 @@ actor JarvisClient {
         }
         return String(data: data.prefix(300), encoding: .utf8) ?? ""
     }
+}
+
+struct ProviderCredential: Decodable, Identifiable, Sendable {
+    let provider: String
+    let name: String
+    let endpoint: String
+    let model: String
+    let protocolKind: String
+    let configured: Bool
+    let enabled: Bool
+    let source: String
+    let masked: String
+    var id: String { provider }
+    enum CodingKeys: String, CodingKey {
+        case provider, name, endpoint, model, configured, enabled, source, masked
+        case protocolKind = "protocol"
+    }
+}
+
+private struct ProviderSettingsResponse: Decodable, Sendable { let providers: [String: ProviderCredential] }
+private struct ProviderRevealResponse: Decodable, Sendable { let apiKey: String; enum CodingKeys: String, CodingKey { case apiKey = "api_key" } }
+private struct ProviderTestResponse: Decodable, Sendable { let ok: Bool; let message: String }
+private struct ProviderNamePayload: Encodable, Sendable { let provider: String }
+private struct ProviderTogglePayload: Encodable, Sendable { let provider: String; let enabled: Bool }
+private struct ProviderKeyPayload: Encodable, Sendable {
+    let provider: String; let name: String; let apiKey: String; let endpoint: String; let model: String; let protocolKind: String
+    enum CodingKeys: String, CodingKey { case provider, name, endpoint, model; case apiKey = "api_key"; case protocolKind = "protocol" }
 }

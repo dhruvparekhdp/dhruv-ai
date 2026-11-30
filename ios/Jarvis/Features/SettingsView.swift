@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
 
@@ -12,6 +13,16 @@ struct SettingsView: View {
     @State private var status: String?
     @State private var testing = false
     @State private var reportStatus: String?
+    @State private var providerRows: [ProviderCredential] = []
+    @State private var selectedProvider = "groq"
+    @State private var customProviderName = ""
+    @State private var providerKey = ""
+    @State private var providerEndpoint = ""
+    @State private var providerModel = ""
+    @State private var providerProtocol = "openai"
+    @State private var showProviderKey = false
+    @State private var providerStatus: String?
+    @State private var providerBusy = false
     @AppStorage(DeviceReporter.deviceNameKey) private var deviceName = ""
 
     var body: some View {
@@ -63,6 +74,55 @@ struct SettingsView: View {
                     Text("Approving a dangerous action always asks for Face ID, whether or not this is on.")
                 }
 
+                Section {
+                    Picker("Provider", selection: $selectedProvider) {
+                        ForEach(providerChoices.indices, id: \.self) { index in
+                            Text(providerChoices[index].name).tag(providerChoices[index].id)
+                        }
+                    }
+                    if selectedProvider == "custom" {
+                        TextField("Provider name", text: $customProviderName)
+                    }
+                    Picker("API format", selection: $providerProtocol) {
+                        Text("OpenAI-compatible").tag("openai")
+                        Text("Gemini").tag("gemini")
+                        Text("Anthropic").tag("anthropic")
+                        Text("Hugging Face").tag("huggingface")
+                        Text("Kaggle").tag("kaggle")
+                        Text("Custom").tag("custom")
+                    }
+                    TextField("Model name", text: $providerModel)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextField("API base URL (optional)", text: $providerEndpoint)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    Group {
+                        if showProviderKey { TextField("API key", text: $providerKey) }
+                        else { SecureField("API key", text: $providerKey) }
+                    }
+                    Toggle("Show key as plain text", isOn: $showProviderKey)
+                    Button(providerBusy ? "Testing…" : "Test key") { Task { await testProvider() } }
+                        .disabled(providerBusy || providerKey.isEmpty)
+                    Button(providerBusy ? "Saving…" : "Save provider") { Task { await saveProvider() } }
+                        .disabled(providerBusy || providerKey.isEmpty || (selectedProvider == "custom" && customProviderName.isEmpty))
+                    if let providerStatus { Text(providerStatus).font(.footnote).foregroundStyle(.secondary) }
+                    ForEach(providerRows) { item in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Toggle(isOn: Binding(get: { item.enabled }, set: { enabled in
+                                Task { await changeProviderEnabled(item.provider, enabled: enabled) }
+                            })) { VStack(alignment: .leading) { Text(item.name); Text(item.masked.isEmpty ? "No saved key" : item.masked).font(.caption).foregroundStyle(.secondary) } }
+                            HStack {
+                                Button("View") { Task { await revealProvider(item.provider) } }
+                                Button("Copy") { Task { await copyProvider(item.provider) } }
+                                Button("Clear", role: .destructive) { Task { await clearProvider(item.provider) } }
+                            }.font(.footnote)
+                        }
+                    }
+                } header: {
+                    Text("AI provider keys")
+                } footer: {
+                    Text("Keys are encrypted on the Jarvis host. ChatGPT and Cursor subscriptions don’t automatically provide API keys or API credits. OpenAI-compatible providers can be routed when endpoint and model are supplied.")
+                }
+
                 Section("Siri and Shortcuts") {
                     Text("\"Hey Siri, ask Jarvis\" · \"What's next in Jarvis\" · \"Add a todo to Jarvis\" · \"Log my mood in Jarvis\"")
                         .font(.subheadline)
@@ -81,7 +141,7 @@ struct SettingsView: View {
             }
         }
         .navigationTitle(isOnboarding ? "Connect to Jarvis" : "Settings")
-        .onAppear { url = connection.serverURL }
+        .onAppear { url = connection.serverURL; if connection.isConfigured { Task { await loadProviderSettings() } } }
     }
 
     /// Tests the typed values *before* saving them, so a typo never replaces a
@@ -118,5 +178,70 @@ struct SettingsView: View {
         } catch {
             reportStatus = error.localizedDescription
         }
+    }
+
+    private var providerChoices: [(id: String, name: String)] {
+        let common: [(id: String, name: String)] = [("groq", "Groq"), ("gemini", "Google Gemini"), ("huggingface", "Hugging Face"),
+         ("kaggle", "Kaggle"), ("openrouter", "OpenRouter"), ("openai", "OpenAI API"),
+         ("anthropic", "Anthropic"), ("deepseek", "DeepSeek"), ("mistral", "Mistral"),
+         ("cerebras", "Cerebras"), ("together", "Together AI"), ("fireworks", "Fireworks AI"),
+         ("cohere", "Cohere"), ("nvidia", "NVIDIA NIM"), ("cloudflare", "Cloudflare Workers AI"),
+         ("github-models", "GitHub Models"), ("custom", "Custom provider…")]
+        let known = Set(common.map(\.id))
+        return common + providerRows.filter { !known.contains($0.provider) }
+            .map { (id: $0.provider, name: "\($0.name) (saved)") }
+    }
+
+    private func loadProviderSettings() async {
+        do {
+            guard let client = ConnectionStore.client() else { return }
+            let all = try await client.providerSettings()
+            providerRows = all.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        } catch { providerStatus = error.localizedDescription }
+    }
+
+    private func saveProvider() async {
+        providerBusy = true; defer { providerBusy = false }
+        do {
+            guard let client = ConnectionStore.client() else { throw JarvisError.notConfigured }
+            let name = selectedProvider == "custom" ? customProviderName : (providerChoices.first { $0.id == selectedProvider }?.name ?? selectedProvider)
+            let providerID = selectedProvider == "custom" ? customProviderName.lowercased().replacingOccurrences(of: "[^a-z0-9_-]+", with: "-", options: .regularExpression) : selectedProvider
+            try await client.saveProvider(providerID, name: name, key: providerKey, endpoint: providerEndpoint,
+                                          model: providerModel, protocolKind: providerProtocol)
+            providerKey = ""; providerStatus = "Saved and encrypted on the Jarvis host."
+            await loadProviderSettings()
+        } catch { providerStatus = error.localizedDescription }
+    }
+
+    private func testProvider() async {
+        providerBusy = true; defer { providerBusy = false }
+        do {
+            guard let client = ConnectionStore.client() else { throw JarvisError.notConfigured }
+            let name = selectedProvider == "custom" ? customProviderName : (providerChoices.first { $0.id == selectedProvider }?.name ?? selectedProvider)
+            let providerID = selectedProvider == "custom" ? customProviderName.lowercased().replacingOccurrences(of: "[^a-z0-9_-]+", with: "-", options: .regularExpression) : selectedProvider
+            providerStatus = try await client.testProvider(providerID, name: name, key: providerKey,
+                                                           endpoint: providerEndpoint, model: providerModel,
+                                                           protocolKind: providerProtocol)
+        } catch { providerStatus = error.localizedDescription }
+    }
+
+    private func changeProviderEnabled(_ provider: String, enabled: Bool) async {
+        do { guard let client = ConnectionStore.client() else { throw JarvisError.notConfigured }; try await client.setProviderEnabled(provider, enabled: enabled); await loadProviderSettings() }
+        catch { providerStatus = error.localizedDescription; await loadProviderSettings() }
+    }
+
+    private func revealProvider(_ provider: String) async {
+        do { guard let client = ConnectionStore.client() else { throw JarvisError.notConfigured }; providerKey = try await client.revealProvider(provider); selectedProvider = provider; showProviderKey = true; providerStatus = "Key revealed in the editor." }
+        catch { providerStatus = error.localizedDescription }
+    }
+
+    private func copyProvider(_ provider: String) async {
+        do { guard let client = ConnectionStore.client() else { throw JarvisError.notConfigured }; UIPasteboard.general.string = try await client.revealProvider(provider); providerStatus = "Copied to clipboard." }
+        catch { providerStatus = error.localizedDescription }
+    }
+
+    private func clearProvider(_ provider: String) async {
+        do { guard let client = ConnectionStore.client() else { throw JarvisError.notConfigured }; try await client.clearProvider(provider); providerStatus = "Provider key cleared."; await loadProviderSettings() }
+        catch { providerStatus = error.localizedDescription }
     }
 }
