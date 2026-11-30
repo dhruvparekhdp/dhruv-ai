@@ -722,12 +722,26 @@ def _local_setup_page(token: str = "", message: str = "", *, done: bool = False)
     )
 
 
+def _local_reset_requested() -> bool:
+    return os.getenv("JARVIS_LOCAL_RESET", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _local_setup_client(request: Request) -> bool:
-    client = request.client
-    if client is None:
+    """The first-passcode page is a local console, never a proxied route.
+
+    A reverse proxy can present 127.0.0.1 as the peer while the real client is
+    elsewhere. Forwarded headers are therefore a refusal, and the configured
+    bind address is not a substitute for a loopback peer. Once a passcode
+    exists, the page stays closed unless the owner set JARVIS_LOCAL_RESET.
+    """
+    if request.headers.get("x-forwarded-for") or request.headers.get("forwarded"):
         return False
-    host = client.host.strip("[]").lower()
-    return is_loopback(host) or host == get_settings().host.lower()
+    client = request.client
+    if client is None or not is_loopback(client.host):
+        return False
+    if _local_reset_requested():
+        return True
+    return not (os.getenv("JARVIS_PASSCODE", "").strip() or auth_store.has_stored_passcode())
 
 
 def _new_local_setup_token(host: str) -> str:

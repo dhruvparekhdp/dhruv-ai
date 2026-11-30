@@ -34,7 +34,7 @@ _TABLES = (
     "tool_executions", "mood_checkins", "agent_trajectories", "sessions",
     "agent_messages", "approvals", "tasks", "missions", "memory_audit", "llm_calls", "memory_entries",
     "nodes", "node_enrolments", "todos", "todo_tracks",
-    "device_reports", "skill_requests", "channel_state",
+    "device_reports", "skill_requests", "channel_state", "auth_settings",
     "watcher_checks", "watchers", "schedule_jobs",
     # Agency tables. CASCADE makes order irrelevant on Postgres; children are
     # listed first anyway so a future drop without CASCADE still works.
@@ -64,6 +64,7 @@ def _reset_postgres() -> None:
 def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Isolated settings + database for one test."""
     monkeypatch.setenv("JARVIS_PASSCODE", TEST_PASSCODE)
+    monkeypatch.delenv("JARVIS_LOCAL_RESET", raising=False)
     monkeypatch.setenv("JARVIS_HOST", "127.0.0.1")
     monkeypatch.delenv("JARVIS_DEV_INSECURE", raising=False)
     monkeypatch.delenv("JARVIS_ALLOW_PUBLIC_BIND", raising=False)
