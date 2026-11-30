@@ -728,3 +728,18 @@ is not retried. A duplicate hash returns the existing document.
 Extracted text is untrusted evidence for the current call. A low-confidence
 or missing field is not a fact. The tool may suggest a memory and does not
 write one. Customer files stay in the OCR tenant store.
+
+---
+
+## D-046 · The daily briefing is opt-in and at most once
+
+The briefing job wakes hourly and then applies the IST clock, quiet hours,
+and a delivery row keyed by the local date. Quiet hours do not write that
+row, so the same day can still send once quiet hours end. A claimed day is
+not sent again after a retry or a restart.
+
+`JARVIS_BRIEFING` must be set to 1. The message lists due todo titles and
+watcher names with their last state. It does not include todo notes or
+watcher URLs. Market and portfolio sections stay unavailable until a verified
+read-only feed exists. A missing read is unavailable, not a zero balance.
+Delivery status is `GET /api/v1/briefing`. The text itself stays on the mission.

@@ -50,6 +50,7 @@ _TABLES = (
     "agy_contacts", "agy_clients", "agy_brands", "agy_schema_migrations",
     "work_tasks",
     "alerts",
+    "briefing_deliveries",
     "project_workspaces",
     "project_workspace_grants",
     "project_workspace_events",

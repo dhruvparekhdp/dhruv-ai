@@ -137,6 +137,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     workspace_store.init_db()
     workspace_access.init_db()
     alert_store.init_db()
+    from app.alerts import briefing as briefing_job
+
+    briefing_job.init_db()
 
     # Only writes on a genuinely empty table, so a restart neither duplicates
     # the backlog nor resurrects finished work.
@@ -221,6 +224,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         schedule_runner.register("reminders", schedule_jobs.run_reminders)
         schedule_runner.register("watchers", schedule_jobs.run_watcher_job)
         schedule_runner.register("consolidate", schedule_jobs.run_consolidation)
+        schedule_runner.register("briefing", schedule_jobs.run_daily_briefing)
         schedule_task = asyncio.create_task(schedule_runner.run_loop(), name="schedule-loop")
     else:
         log.info("Background schedule disabled by JARVIS_SCHEDULE.")
@@ -818,6 +822,14 @@ async def list_agents(_: Guarded) -> dict[str, Any]:
 async def list_tools(_: Guarded) -> dict[str, Any]:
     tools = tool_registry.describe()
     return {"status": "success", "count": len(tools), "tools": tools}
+
+
+@app.get("/api/v1/briefing", tags=["alerts"])
+async def latest_briefing(_: Guarded) -> dict[str, Any]:
+    """Delivery status for the latest daily briefing. The text stays on the mission."""
+    from app.alerts import briefing as briefing_job
+
+    return {"status": "success", "delivery": briefing_job.latest()}
 
 
 @app.get("/api/v1/alerts", tags=["alerts"])
