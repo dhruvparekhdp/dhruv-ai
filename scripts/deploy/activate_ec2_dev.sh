@@ -129,12 +129,13 @@ systemctl restart "$SERVICE"
 
 healthy=0
 for _attempt in $(seq 1 36); do
-  if health_response=$(curl --silent --show-error --fail --max-time 3 "$HEALTH_URL" 2>/dev/null) \\
-    && ready_response=$(curl --silent --show-error --fail --max-time 3 "$READY_URL" 2>/dev/null); then
-    if printf '%s' "$health_response" | python3 -c 'import json,sys; data=json.load(sys.stdin); sys.exit(0 if data.get("auth_enabled") is True else 1)' 2>/dev/null \\
-      && printf '%s' "$ready_response" | python3 -c 'import json,sys; data=json.load(sys.stdin); sys.exit(0 if data.get("status") == "ready" and data.get("checks", {}).get("database") == "ok" else 1)' 2>/dev/null; then
-      healthy=1
-      break
+  if health_response=$(curl --silent --show-error --fail --max-time 3 "$HEALTH_URL" 2>/dev/null); then
+    if ready_response=$(curl --silent --show-error --fail --max-time 3 "$READY_URL" 2>/dev/null); then
+      if printf '%s' "$health_response" | python3 -c 'import json,sys; data=json.load(sys.stdin); sys.exit(0 if data.get("auth_enabled") is True else 1)' 2>/dev/null &&
+        printf '%s' "$ready_response" | python3 -c 'import json,sys; data=json.load(sys.stdin); sys.exit(0 if data.get("status") == "ready" and data.get("checks", {}).get("database") == "ok" else 1)' 2>/dev/null; then
+        healthy=1
+        break
+      fi
     fi
   fi
   sleep 5
