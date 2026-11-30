@@ -25,6 +25,7 @@ _PRIVATE = re.compile(
 )
 
 MAX_FILES = 50
+MAX_ARCHIVE_BYTES = 8 * 1024 * 1024
 MAX_UNCOMPRESSED = 8 * 1024 * 1024
 MAX_MEMBER = 2 * 1024 * 1024
 
@@ -35,6 +36,8 @@ class ArchiveError(ValueError):
 
 def inspect_archive(payload: bytes) -> dict[str, Any]:
     """Reject traversal, absolute paths, and oversized archives before parsing."""
+    if len(payload) > MAX_ARCHIVE_BYTES:
+        raise ArchiveError("compressed archive is too large")
     try:
         archive = zipfile.ZipFile(BytesIO(payload))
     except zipfile.BadZipFile as exc:
@@ -59,7 +62,8 @@ def load_preview(payload: bytes) -> dict[str, Any]:
     if "conversations.json" not in info["names"]:
         raise ArchiveError("conversations.json is missing")
     with zipfile.ZipFile(BytesIO(payload)) as archive:
-        raw = archive.read("conversations.json")
+        with archive.open("conversations.json") as conversation_file:
+            raw = conversation_file.read(MAX_MEMBER + 1)
     if len(raw) > MAX_MEMBER:
         raise ArchiveError("conversations.json is too large")
     try:
