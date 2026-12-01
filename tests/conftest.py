@@ -49,6 +49,9 @@ _TABLES = (
     "agy_contacts", "agy_clients", "agy_brands", "agy_schema_migrations",
     "work_tasks",
     "alerts",
+    "permission_policy_versions",
+    "permission_policy",
+    "trade_proposals",
 )
 
 
@@ -65,6 +68,8 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Isolated settings + database for one test."""
     monkeypatch.setenv("JARVIS_PASSCODE", TEST_PASSCODE)
     monkeypatch.delenv("JARVIS_LOCAL_RESET", raising=False)
+    monkeypatch.delenv("JARVIS_PERSONA_FILE", raising=False)
+    monkeypatch.delenv("JARVIS_HEALTH_SIGNALS", raising=False)
     monkeypatch.setenv("JARVIS_HOST", "127.0.0.1")
     monkeypatch.delenv("JARVIS_DEV_INSECURE", raising=False)
     monkeypatch.delenv("JARVIS_ALLOW_PUBLIC_BIND", raising=False)
