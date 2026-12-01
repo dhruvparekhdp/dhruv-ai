@@ -230,6 +230,16 @@ Postgres was not run.
 | COV-02 | in-progress | Engine routes are unconfigured. Key management is off. |
 | GRD-04 | in-progress | A claim is supported only when a source contains it. |
 | UI-markdown | in-progress | Model text is escaped. No new page yet. |
-| AGS-10 | in-progress | The 15 model-only entities are listed. Stores for them are not written. |
+| AGS-01 | in-progress | Projects, tasks, and deliverables are brand-scoped. |
+| AGS-02 | in-progress | Lead stage changes append history. |
+| AGS-03 | in-progress | Campaigns and content ideas can be stored. |
+| AGS-04 | in-progress | Templates and service templates can be stored. |
+| AGS-05 | in-progress | Estimate totals are decimal sums. No GST field exists. |
+| AGS-06 | in-progress | A metric requires an entered value. |
+| AGS-07 | in-progress | Competitors and research notes can be stored. |
+| AGS-10 | in-progress | Every agency model is listed as implemented. |
+| CON-02 | in-progress | Episode search matches summary text and keeps the date. |
+| PRV-03 | in-progress | Delete previews locations, then removes rows. The audit is a count. |
+| TPX-04 | blocked-external | Approving a paper proposal still cannot execute. That route is the engine repository. |
 | RJ-01 | blocked-external | A research job needs a connected node. |
 | HS-01 | blocked-owner | The day-1 runbook has not been run. |
