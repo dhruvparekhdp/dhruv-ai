@@ -696,3 +696,30 @@ and chat never sees mission scratch. `extract_document` reads only
 already exist. Follow-up tasks stop at `Budget.max_depth`. Watchers wait for
 their own interval. Logs redact bot tokens, bearer values, database URLs, and
 configured provider keys. There is no JWT signing secret in this build.
+
+## D-051 · The next sprints start as local contracts, not as finished products
+
+D-044 through D-050 stay reserved for the projects track (trading reads, control-v1,
+and the permission center). This decision does not take those numbers.
+
+Owner request, 1 Dec 2026: start every remaining sprint. The ones that need a
+machine, an engine repository, AWS, or a model download are recorded as
+blocked. The local contracts that can be tested here are:
+
+- The persona is `config/persona.yaml`, loaded at startup and appended to the
+  chat and mood prompts. A bad file refuses to load.
+- Session context is assembled per source, capped, and wrapped so source text
+  cannot grant a tool. Private sources are dropped for a public-only provider.
+- Times shown to the owner use Asia/Kolkata.
+- `validate_plan` rejects a cycle, an unknown agent, a dangling dependency,
+  and a plan over the budget. The planner still flattens a bad graph until
+  the existing mission test is replaced with a one-shot re-plan.
+- `permission_policy` is seeded from the current tool levels and never
+  overwrites a row. `check_permission` is unchanged.
+- A trade proposal is stored only for a paper book. Live is refused. Risk
+  checks are pure functions and hash the same verdict for the same inputs.
+- The privacy inventory counts tables that exist and says "not created" for
+  the rest. Health signals stay off. A dataset id must be on the allowlist.
+  An import zip cannot contain `..`. A procedure record is not executable.
+  The fleet kill switch refuses new dispatch. Other projects report
+  unconfigured until they are connected.

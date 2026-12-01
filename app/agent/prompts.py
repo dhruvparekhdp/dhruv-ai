@@ -83,6 +83,20 @@ than talking to you.
 """
 
 
+def chat_system_prompt() -> str:
+    """The chat prompt plus the persona file. A bad persona file fails the turn."""
+    from app.agent.persona import render_persona
+
+    return f"{BASE_SYSTEM_PROMPT}\n\n{render_persona()}"
+
+
+def mood_system_prompt() -> str:
+    """Mood replies use the same persona as chat."""
+    from app.agent.persona import render_persona
+
+    return f"{MOOD_SYSTEM_PROMPT}\n\n{render_persona()}"
+
+
 def greeting_for(now: datetime | None = None) -> str:
     """Time-of-day greeting. UTC-based -- the client sends its own local hour
     once timezone handling lands in Phase 2."""
