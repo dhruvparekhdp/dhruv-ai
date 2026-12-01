@@ -167,3 +167,35 @@ Run on the current host, then paste the results back into this row:
 | S18-04 | todo | Update the catalog and current state. |
 | S18-05 | todo | Review document. |
 | S18-06 | todo | Final pull request stays unmerged. |
+
+## Sprints 12–44
+
+Started 1 Dec 2026 on `sprint/next-foundations`, stacked on `sprint/20-security`.
+A row marked started has a local contract and a test. It is not a finished sprint.
+Postgres was not run.
+
+| ID | Status | Notes |
+|---|---|---|
+| GRD-01 | in-progress | Persona file loads at startup and is appended to chat and mood. |
+| GRD-02 | in-progress | Context assembler caps sources and fences them. Not wired into the chat turn yet, so the conversation-context helper stays as it is. |
+| GRD-03 | blocked-external | Evidence records need the OCR contract on the other product. |
+| GRD-04 | todo | Verify step not started. |
+| GRD-05 | blocked-owner | `python.run` needs the sandbox node. It is not declared as working. |
+| GRD-06 | todo | Router still marks non-chat intents unsupported. `tests/test_router.py` stays. |
+| GRD-07 | in-progress | `format_ist` exists. Memory, devices, tasks, and todos do not use it yet. |
+| PLN-03 | in-progress | `validate_plan` is tested. The planner still flattens cycles because `test_cyclic_plan_is_flattened_rather_than_deadlocking` requires that. |
+| PCC-01 | in-progress | Policy rows are seeded and an existing row is not overwritten. Enforcement is unchanged. |
+| RSK-01 | in-progress | Tick, lot, size, stale live data, and the kill switch are pure checks with a stable hash. |
+| PRV-01 | in-progress | Inventory counts real tables. Missing stores are not created. |
+| TPX-01 | in-progress | A paper proposal is stored as `proposed`. Nothing executes it. |
+| LIV-01 | in-progress | A live book is refused. `live_trading_open` stays false. |
+| STR-02 | in-progress | Win rate is withheld below 30 trades. |
+| MKW-02 | in-progress | A missing price is unavailable, not a move. |
+| DAT-01 | in-progress | Unknown dataset ids are refused. Nothing is downloaded. |
+| HLT-01 | in-progress | Health signals default off. |
+| IMP-01 | in-progress | Zip members with `..` or an absolute path are refused. |
+| PROC-01 | in-progress | A reviewed procedure is stored as not executable. |
+| FLT-02 | in-progress | The kill switch refuses new dispatch in this process. |
+| PRJ-02 | in-progress | Crypto, NSE, and DocAI report unconfigured. |
+| SPD-04 | in-progress | Over-budget latency is reported. |
+| HS-03 | done | Already the netguard allowlist from sprint 20. |
