@@ -196,7 +196,7 @@ def assert_public_url(url: str, *, resolver: Resolver | None = None) -> tuple[st
     if parsed.username or parsed.password:
         raise SearchError("url must not contain credentials")
     try:
-        parsed.port
+        _ = parsed.port
     except ValueError as exc:
         raise SearchError("url has an invalid port") from exc
     host = (parsed.hostname or "").strip().lower().rstrip(".")
@@ -363,15 +363,23 @@ def _configured_endpoint(url: str) -> None:
 
 
 def _client(
-    transport: httpx.BaseTransport | None, *, follow_redirects: bool = True
+    transport: httpx.BaseTransport | None,
+    *,
+    follow_redirects: bool = True,
+    trust_env: bool = True,
 ) -> httpx.AsyncClient:
     # MockTransport is a sync transport that AsyncClient accepts at runtime.
     if transport is None:
-        return httpx.AsyncClient(timeout=TIMEOUT_SECONDS, follow_redirects=follow_redirects, trust_env=trust_env)
+        return httpx.AsyncClient(
+            timeout=TIMEOUT_SECONDS,
+            follow_redirects=follow_redirects,
+            trust_env=trust_env,
+        )
     return httpx.AsyncClient(
         transport=transport,  # type: ignore[arg-type]
         timeout=TIMEOUT_SECONDS,
         follow_redirects=follow_redirects,
+        trust_env=trust_env,
     )
 
 

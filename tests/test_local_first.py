@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import zipfile
-from collections.abc import Coroutine
+from collections.abc import AsyncIterator, Coroutine
 from io import BytesIO
 from typing import Any
 
@@ -132,7 +132,7 @@ def test_fetch_pins_dns_and_caps_streamed_response() -> None:
         def __init__(self) -> None:
             self.chunks_yielded = 0
 
-        async def __aiter__(self):
+        async def __aiter__(self) -> AsyncIterator[bytes]:
             for _ in range(1000):
                 self.chunks_yielded += 1
                 yield b"x" * (64 * 1024)
@@ -163,9 +163,10 @@ def test_fetch_pins_dns_and_caps_streamed_response() -> None:
     assert seen[0].url.port == 8443
     assert seen[0].headers["host"] == "example.com:8443"
     assert seen[0].extensions["sni_hostname"] == "example.com"
-    assert page.startswith("source: fetched\\nurl: https://example.com:8443/a?b=1")
+    assert page.startswith("source: fetched\nurl: https://example.com:8443/a?b=1")
     assert "[truncated at 6000 characters]" in page
-    assert body.chunks_yielded == 17
+    # Sixteen 64 KiB chunks cross the one-megabyte cap, so the reader stops.
+    assert body.chunks_yielded == 16
 
 
 

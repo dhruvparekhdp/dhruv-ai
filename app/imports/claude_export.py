@@ -61,9 +61,8 @@ def load_preview(payload: bytes) -> dict[str, Any]:
     info = inspect_archive(payload)
     if "conversations.json" not in info["names"]:
         raise ArchiveError("conversations.json is missing")
-    with zipfile.ZipFile(BytesIO(payload)) as archive:
-        with archive.open("conversations.json") as conversation_file:
-            raw = conversation_file.read(MAX_MEMBER + 1)
+    with zipfile.ZipFile(BytesIO(payload)) as archive, archive.open("conversations.json") as conversation_file:
+        raw = conversation_file.read(MAX_MEMBER + 1)
     if len(raw) > MAX_MEMBER:
         raise ArchiveError("conversations.json is too large")
     try:
