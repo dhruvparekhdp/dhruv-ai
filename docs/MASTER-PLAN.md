@@ -70,6 +70,8 @@ The parity target is reached domain by domain from M3 onward. The scorecard show
 
 ## Sprints
 
+**Run order for all 25 sprint documents** (one by one, with owner needs and estimates): [`sprints/README.md`](sprints/README.md). Sprints 12–19 below are now written in full, and Sprints 20–32 were added on 1 Dec 2026. The index supersedes the "outlined" notes in this section.
+
 **One-go execution.** [`sprints/CURSOR-SPRINT-ALL-IN-ONE.md`](sprints/CURSOR-SPRINT-ALL-IN-ONE.md) runs everything below as 19 gated, resumable stages on one branch, ending in a review package for a single final merge. Its extra scope:
 - the **UI revamp** with Ambient and Command modes (stage S10, from the Codex handoff);
 - the security findings from the external review (stage S1);
