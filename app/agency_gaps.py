@@ -11,19 +11,15 @@ IMPLEMENTED = {
     "Brand",
     "BrandProfile",
     "CalendarSlot",
+    "Campaign",
     "Channel",
     "ChannelTemplate",
     "Client",
+    "Competitor",
     "Contact",
+    "ContentIdea",
     "ContentItem",
     "ContentRevision",
-    "TemplateField",
-}
-
-MISSING = {
-    "Campaign",
-    "Competitor",
-    "ContentIdea",
     "Deliverable",
     "Estimate",
     "EstimateLine",
@@ -36,7 +32,10 @@ MISSING = {
     "ServiceTemplate",
     "Task",
     "Template",
+    "TemplateField",
 }
+
+MISSING: set[str] = set()
 
 
 def gaps() -> dict[str, list[str]]:

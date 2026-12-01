@@ -12,6 +12,10 @@ class LiveRefusedError(RuntimeError):
     """Live trading is closed until the owner runs the go-live ceremony."""
 
 
+class ExecuteRefusedError(RuntimeError):
+    """Placing the order is the engine repository, not this process."""
+
+
 def live_trading_open() -> bool:
     """Live orders stay closed. The ceremony that opens them is an owner act."""
     return False
@@ -62,3 +66,20 @@ def create(raw: dict[str, Any]) -> dict[str, str]:
     if row is None:
         raise LiveRefusedError("the proposal was not stored")
     return {"proposal_id": proposal_id, "status": str(row["status"])}
+
+
+def approve(proposal_id: str) -> dict[str, str]:
+    """Mark a paper proposal approved. Approval still does not place an order."""
+    init_db()
+    with get_conn() as conn:
+        row = fetch_one(conn, "SELECT status, book FROM trade_proposals WHERE proposal_id = ?", (proposal_id,))
+        if row is None or row["status"] != "proposed" or row["book"] != "paper":
+            raise LiveRefusedError("only a proposed paper trade can be approved")
+        execute(conn, "UPDATE trade_proposals SET status = 'approved' WHERE proposal_id = ?", (proposal_id,))
+    return {"proposal_id": proposal_id, "status": "approved"}
+
+
+def execute_proposal(proposal_id: str) -> None:
+    """The engine execute route is not in this repository."""
+    del proposal_id
+    raise ExecuteRefusedError("paper execution stays in the engine repository")

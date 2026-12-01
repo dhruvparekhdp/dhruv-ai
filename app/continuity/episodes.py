@@ -153,6 +153,23 @@ def consolidate(
     return _row(stored)
 
 
+def search(query: str) -> list[dict[str, Any]]:
+    """Text match over summaries and decisions. The date stays on the row."""
+    needle = query.strip().lower()
+    if not needle:
+        return []
+    init_db()
+    with get_conn() as conn:
+        rows = fetch_all(conn, "SELECT * FROM episodes")
+    found: list[dict[str, Any]] = []
+    for row in rows:
+        public = _row(row)
+        haystack = " ".join([public["summary"], *public["decisions"]]).lower()
+        if needle in haystack:
+            found.append(public)
+    return found
+
+
 def mark_source_deleted(turn_id: str) -> int:
     """A deleted turn marks every episode that cited it. The row stays."""
     init_db()

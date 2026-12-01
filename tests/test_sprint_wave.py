@@ -15,6 +15,7 @@ from app.content.draft import draft
 from app.continuity.brief import build, deliver
 from app.continuity.candidates import accept, category, consider
 from app.continuity.episodes import EpisodeError, consolidate, mark_source_deleted
+from app.continuity.episodes import search as search_episodes
 from app.core.cost import visible
 from app.coverage.inventory import coverage
 from app.documents.draft import DraftError, fill, provider_request
@@ -25,6 +26,9 @@ from app.knowledge.packs import add_chunk, search
 from app.mail.config import MailUnconfiguredError, require_configured
 from app.missions.roster import capability_roster
 from app.privacy.classify import allowed_for_provider, allowed_in_export
+from app.privacy.erase import EraseError
+from app.privacy.erase import apply as erase_apply
+from app.privacy.erase import preview as erase_preview
 from app.privacy.export import ExportError, export_archive
 from app.privacy.retention import after_source_deleted, due
 from app.procedures.registry import listed, save
@@ -32,7 +36,7 @@ from app.research.jobs import ResearchRefusedError, enqueue
 from app.tools.cloud.search_plan import choose_backend, dedupe, unavailable_message
 from app.trading.ceremony import apply_switch, switch_status
 from app.trading.copilot import portfolio
-from app.trading.proposals import LiveRefusedError
+from app.trading.proposals import ExecuteRefusedError, LiveRefusedError, approve, create, execute_proposal
 from app.ui.markdown import render
 from app.voice.session import daily_session_id, fresh_session_id
 from app.workshop.guard import WorkshopRefusedError, allow_clone, refuse_publish, workspace_dir
@@ -288,8 +292,48 @@ def test_a_claim_needs_a_source_and_html_stays_text() -> None:
 def test_agency_models_are_listed_once() -> None:
     report = gaps()
     assert report["unlisted"] == []
-    assert "Lead" in report["missing"]
+    assert report["missing"] == []
+    assert "Lead" in report["implemented"]
     assert "Brand" in report["implemented"]
+
+
+def test_episode_search_cites_the_decision(env: object) -> None:
+    del env
+    consolidate(
+        period="day",
+        starts_at="2026-11-24",
+        ends_at="2026-11-25",
+        summary="Kept the crawler token local.",
+        decisions=["crawler token stays local"],
+        open_threads=[],
+        source_turn_ids=["turn-9"],
+    )
+    found = search_episodes("crawler token")
+    assert found[0]["starts_at"] == "2026-11-24"
+
+
+def test_delete_preview_removes_the_fact_and_keeps_the_audit_empty(env: object) -> None:
+    del env
+    stores = {
+        "memory": [{"body": "lives in Pune"}],
+        "episodes": [{"summary": "lives in Pune"}],
+    }
+    assert len(erase_preview(stores, "Pune")) == 2
+    with pytest.raises(EraseError):
+        erase_apply(stores, "Pune", confirmation="yes")
+    kept, audit = erase_apply(stores, "Pune", confirmation="delete")
+    assert kept["memory"] == []
+    assert kept["episodes"] == []
+    assert audit == {"removed": 2}
+    assert "Pune" not in str(audit)
+
+
+def test_an_approved_paper_proposal_still_cannot_execute(env: object) -> None:
+    del env
+    saved = create({"book": "paper", "engine": "crypto", "instrument": "BTC", "side": "buy", "quantity": "1"})
+    assert approve(saved["proposal_id"])["status"] == "approved"
+    with pytest.raises(ExecuteRefusedError):
+        execute_proposal(saved["proposal_id"])
 
 
 def test_research_and_home_server_stay_unstarted() -> None:

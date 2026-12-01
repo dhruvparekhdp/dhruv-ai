@@ -48,6 +48,7 @@ from agency.schemas import (
     TemplateValidateRequest,
     TransitionRequest,
 )
+from agency.studio_router import router as studio_router
 from app.core.security import require_passcode
 
 
@@ -86,6 +87,7 @@ router = APIRouter(
     dependencies=[Depends(require_passcode)],
     route_class=_AgencyRoute,
 )
+router.include_router(studio_router)
 
 
 def _call(fn):
