@@ -52,6 +52,11 @@ _TABLES = (
     "permission_policy_versions",
     "permission_policy",
     "trade_proposals",
+    "episodes",
+    "memory_candidates",
+    "brief_deliveries",
+    "knowledge_chunks",
+    "procedures",
 )
 
 
@@ -70,6 +75,8 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.delenv("JARVIS_LOCAL_RESET", raising=False)
     monkeypatch.delenv("JARVIS_PERSONA_FILE", raising=False)
     monkeypatch.delenv("JARVIS_HEALTH_SIGNALS", raising=False)
+    monkeypatch.delenv("SEARXNG_URL", raising=False)
+    monkeypatch.delenv("JARVIS_MAIL_URL", raising=False)
     monkeypatch.setenv("JARVIS_HOST", "127.0.0.1")
     monkeypatch.delenv("JARVIS_DEV_INSECURE", raising=False)
     monkeypatch.delenv("JARVIS_ALLOW_PUBLIC_BIND", raising=False)
