@@ -199,3 +199,76 @@ Postgres was not run.
 | PRJ-02 | in-progress | Crypto, NSE, and DocAI report unconfigured. |
 | SPD-04 | in-progress | Over-budget latency is reported. |
 | HS-03 | done | Already the netguard allowlist from sprint 20. |
+
+## Next wave
+
+Started 1 Dec 2026 on `sprint/next-wave`, stacked on `sprint/next-foundations`.
+Postgres was not run.
+
+| ID | Status | Notes |
+|---|---|---|
+| CON-01 | in-progress | Episodes are idempotent. A deleted turn marks the episode stale. A week cites day episodes. |
+| CON-03 | in-progress | "I moved to Pune" stays pending. "I feel low" is dropped. |
+| CON-04 | in-progress | A missing trading feed is unavailable. One brief per date. |
+| PRV-02 | in-progress | Retention decides which rows are due. Episodes are kept. |
+| PRV-04 | in-progress | Export refuses provider keys. |
+| PRV-07 | in-progress | Sensitive text is excluded from a public-only provider unless consented for export. |
+| DOC-05 | in-progress | Three fixture slips match hand totals. |
+| DOC-06 | in-progress | The provider request has placeholder names. Values are filled locally. |
+| EVL-001 | in-progress | A case needs a rubric, domain, and holdout flag. Holdout stays out of training. |
+| KNW-001 | in-progress | Chunks dedupe by hash. Search is a stored-text match. Full-text indexes wait for a Postgres run. |
+| WEB-003 | in-progress | Backend choice is SearXNG, then Tavily, then unavailable. No scraping. |
+| WKS-01 | in-progress | Push, merge, deploy, and a non-GitHub clone are refused. |
+| BIZ-03 | in-progress | A content draft is unpublished. |
+| MAIL-01 | in-progress | Mail tools refuse while `JARVIS_MAIL_URL` is blank. |
+| VOC-06 | in-progress | Channels share one IST-day session id until a new conversation. |
+| PROC-02 | in-progress | A reviewed procedure can be listed and is not executable. |
+| PLN-01 | in-progress | The capability roster omits the planner. |
+| TRD-02 | in-progress | A disconnected engine has no balance. |
+| SPD-05 | in-progress | Today's spend is read from a usage report. |
+| LIV-04 | in-progress | The live switch cannot skip the 24-hour cooldown, and applying it stays refused. |
+| COV-02 | in-progress | Engine routes are unconfigured. Key management is off. |
+| GRD-04 | in-progress | A claim is supported only when a source contains it. |
+| UI-markdown | in-progress | Model text is escaped. No new page yet. |
+| AGS-01 | in-progress | Projects, tasks, and deliverables are brand-scoped. |
+| AGS-02 | in-progress | Lead stage changes append history. |
+| AGS-03 | in-progress | Campaigns and content ideas can be stored. |
+| AGS-04 | in-progress | Templates and service templates can be stored. |
+| AGS-05 | in-progress | Estimate totals are decimal sums. No GST field exists. |
+| AGS-06 | in-progress | A metric requires an entered value. |
+| AGS-07 | in-progress | Competitors and research notes can be stored. |
+| AGS-10 | in-progress | Every agency model is listed as implemented. |
+| CON-02 | in-progress | Episode search matches summary text and keeps the date. |
+| PRV-03 | in-progress | Delete previews locations, then removes rows. The audit is a count. |
+| TPX-04 | blocked-external | Approving a paper proposal still cannot execute. That route is the engine repository. |
+| RJ-01 | blocked-external | A research job needs a connected node. |
+| HS-01 | blocked-owner | The day-1 runbook has not been run. |
+
+## Sprints 41–44
+
+Started 1 Dec 2026 on `sprint/41-44`, stacked on `sprint/agency-closeout`.
+The projects sequence ends at sprint 44. There is no sprint 45 document.
+Postgres was not run. Engine repositories and the Lenovo were not called.
+
+| ID | Status | Notes |
+|---|---|---|
+| STR-02 | in-progress | Expectancy, profit factor and drawdown. Under 30 trades has no recommendation. Currencies are not mixed. |
+| STR-03 | in-progress | A resampled paper mean must leave the comparison value outside before it is a finding. |
+| STR-04 | in-progress | Narration that introduces a new number is refused. |
+| STR-05 | blocked-external | A confirmed change stays unapplied until the engine is connected. |
+| MKW-01 | in-progress | NSE hours are 09:00–15:30 IST on weekdays. |
+| MKW-02 | in-progress | A missing price or ATR is unavailable. |
+| MKW-03 | in-progress | The move score names the rules. Cooldown is two hours unless the score jumps. |
+| MKW-04 | in-progress | An advisory has no order fields. |
+| MKW-05 | in-progress | A paper proposal is created only when the owner asks. |
+| RJ-01 | in-progress | A job must be declared. The command is an argument list. |
+| RJ-04 | in-progress | A batch runs one job at a time. Cancel skips the rest. |
+| RJ-05 | in-progress | Trade-list figures are labelled as computed here. |
+| RJ-06 | in-progress | Twenty or more variants add an overfitting warning. |
+| RJ-07 | in-progress | A research result cannot change an engine setting. |
+| RJ-02 | blocked-owner | The Lenovo research workspace is not set up. |
+| COV-02 | in-progress | Every named route, setting, job and folder has a disposition. Exclusions say why. |
+| COV-03 | in-progress | `mode`, `live_orders` and secrets are refused on the settings path. |
+| COV-05 | in-progress | Key rotation is off. A value is not stored. The cooldown is 24 hours. |
+| COV-08 | in-progress | `india_equity_engine` is excluded until its relation to the NSE engine is recorded. |
+| COV-01 | blocked-external | The live inventory script belongs in each engine repository. |

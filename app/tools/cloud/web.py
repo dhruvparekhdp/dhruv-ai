@@ -90,16 +90,22 @@ async def web_fetch_tool(url: str, **_: Any) -> str:
     policy=PolicyLevel.EXTERNAL,
 )
 async def web_search_tool(query: str, **_: Any) -> str:
-    settings = get_settings()
-    if not settings.search_api_key:
-        # Honest failure. Inventing plausible-looking results would poison both
-        # the answer and the training data collected from it.
-        raise ToolError(
-            "Web search is not configured (no SEARCH_API_KEY). "
-            "Ask the user for a specific URL and use web.fetch instead."
-        )
+    import os
 
     from app.core.netguard import NetGuardError, request
+    from app.tools.cloud.search_plan import choose_backend, unavailable_message
+
+    settings = get_settings()
+    backend = choose_backend(
+        searxng_url=os.environ.get("SEARXNG_URL", ""),
+        search_api_key=settings.search_api_key,
+    )
+    if backend == "none":
+        # Honest failure. Inventing plausible-looking results would poison both
+        # the answer and the training data collected from it.
+        raise ToolError(unavailable_message())
+    if backend == "searxng":
+        raise ToolError("search unavailable (SearXNG is named and the host service is not up in this process)")
 
     try:
         response = await request(
