@@ -40,6 +40,7 @@ from app.agent import prompts
 from app.agent.orchestrator import orchestrator
 from app.agents.registry import registry as agent_registry
 from app.alerts import store as alert_store
+from app.brain.routes import router as brain_router
 from app.channels import telegram as telegram_channel
 from app.core import auth_store, provider_secrets
 from app.core import usage as usage_ledger
@@ -97,6 +98,17 @@ from app.tools.registry import registry as tool_registry
 from app.watchers import store as watcher_store
 from app.work_tasks import store as work_task_store
 from app.work_tasks.models import TaskError
+from app.workspaces import access as workspace_access
+from app.workspaces import changes as workspace_changes
+from app.workspaces import checks as workspace_checks
+from app.workspaces import inspect as workspace_inspector
+from app.workspaces import intake as workspace_intake
+from app.workspaces import lifecycle as workspace_lifecycle
+from app.workspaces import manager as workspace_manager
+from app.workspaces import repair as workspace_repair
+from app.workspaces import repo as workspace_repo
+from app.workspaces import store as workspace_store
+from app.workspaces.models import WorkspaceError
 
 configure_logging()
 log = logging.getLogger("jarvis")
@@ -128,6 +140,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     provider_secrets.init_db()
     orchestrator.reload_provider_engines()
     auth_store.init_db()
+    from app.brain import init_db as init_brain
+
+    init_brain()
     usage_ledger.init_db()
     mission_store.init_db()
     memory_store.init_db()
@@ -139,7 +154,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     schedule_store.init_db()
     watcher_store.init_db()
     work_task_store.init_db()
+    workspace_store.init_db()
+    workspace_access.init_db()
     alert_store.init_db()
+    from app.alerts import briefing as briefing_job
+
+    briefing_job.init_db()
 
     # Only writes on a genuinely empty table, so a restart neither duplicates
     # the backlog nor resurrects finished work.
@@ -223,6 +243,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if schedule_enabled:
         schedule_runner.register("reminders", schedule_jobs.run_reminders)
         schedule_runner.register("watchers", schedule_jobs.run_watcher_job)
+        schedule_runner.register("consolidate", schedule_jobs.run_consolidation)
+        schedule_runner.register("briefing", schedule_jobs.run_daily_briefing)
         schedule_task = asyncio.create_task(schedule_runner.run_loop(), name="schedule-loop")
     else:
         log.info("Background schedule disabled by JARVIS_SCHEDULE.")
@@ -269,6 +291,7 @@ app.add_middleware(CorrelationMiddleware)
 # itself: this path is not under /api/v1, where the rest of the gate lives,
 # and leaving it open would expose client records on a reachable host.
 app.include_router(agency_router, prefix="/api/agency")
+app.include_router(brain_router, prefix="/api/v1")
 
 Guarded = Annotated[None, Depends(require_passcode)]
 
@@ -330,6 +353,8 @@ class CommandRequest(BaseModel):
     session_id: str = Field(min_length=1, max_length=100)
     prompt: str = Field(min_length=1, max_length=8000)
     intent_override: str | None = Field(default=None, max_length=32)
+    # Omitted means the existing fast path. research and local are opt-in.
+    mode: str = Field(default="fast", pattern="^(fast|research|local)$")
 
 
 class MoodRequest(BaseModel):
@@ -341,6 +366,7 @@ class MoodRequest(BaseModel):
 class FeedbackRequest(BaseModel):
     trajectory_id: str = Field(min_length=1, max_length=100)
     rating: int = Field(ge=-1, le=1)
+    reason: str = Field(default="", max_length=32)
 
 
 class MissionRequest(BaseModel):
@@ -451,6 +477,41 @@ class NodeDispatchRequest(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
     node_id: str | None = Field(default=None, max_length=100)
     timeout: float = Field(default=60, ge=1, le=300)
+
+
+class ProjectWorkspaceRequest(BaseModel):
+    mission_id: str = Field(min_length=1, max_length=100)
+    task_id: str = Field(min_length=1, max_length=100)
+    source_url: str = Field(default="", max_length=2048)
+    source_repo_id: str = Field(default="", max_length=200)
+
+
+class WorkspaceGrantRequest(BaseModel):
+    category: str = Field(min_length=1, max_length=40)
+    ttl_seconds: int = Field(default=3600, ge=60, le=86400)
+
+
+class WorkspaceIntakeRequest(BaseModel):
+    local_path: str = Field(default="", max_length=2048)
+
+
+class WorkspacePatchRequest(BaseModel):
+    diff: str = Field(min_length=1, max_length=200_000)
+
+
+class WorkspaceCheckRequest(BaseModel):
+    profile: str = Field(min_length=1, max_length=40)
+    network: bool = False
+    preview: bool = False
+
+
+class WorkspaceChecksRequest(BaseModel):
+    profiles: list[str] = Field(min_length=1, max_length=8)
+    network: bool = False
+
+
+class WorkspaceCleanupRequest(BaseModel):
+    confirm: bool = False
 
 
 # --------------------------------------------------------------------------
@@ -846,6 +907,7 @@ async def execute_command(req: CommandRequest, _: Guarded) -> dict[str, Any]:
             session_id=req.session_id,
             user_prompt=req.prompt,
             intent_override=req.intent_override,
+            mode=req.mode,
         )
     except Exception as exc:
         log.exception("command failed")
@@ -863,6 +925,13 @@ async def execute_command(req: CommandRequest, _: Guarded) -> dict[str, Any]:
         "latency_ms": turn.latency_ms,
         "degraded": turn.degraded,
         "mission_id": turn.mission_id,
+        "persona_version": turn.persona_version,
+        "route": turn.route,
+        "escalations": turn.escalations,
+        "truncated": turn.truncated,
+        "memory_candidate_id": turn.memory_candidate_id,
+        "mode": turn.mode,
+        "stop_reason": turn.stop_reason,
     }
 
 
@@ -914,7 +983,11 @@ async def mood_history(
 @app.post("/api/v1/feedback", tags=["telemetry"])
 async def record_feedback(req: FeedbackRequest, _: Guarded) -> dict[str, Any]:
     """Attach a reward signal to a turn -- the preference data for later tuning."""
-    if not telemetry.record_feedback(req.trajectory_id, req.rating):
+    try:
+        stored = telemetry.record_feedback(req.trajectory_id, req.rating, reason=req.reason)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    if not stored:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown trajectory_id.")
     await ws_manager.broadcast(
         "feedback",
@@ -922,7 +995,12 @@ async def record_feedback(req: FeedbackRequest, _: Guarded) -> dict[str, Any]:
         trajectory_id=req.trajectory_id,
         rating=req.rating,
     )
-    return {"status": "success", "trajectory_id": req.trajectory_id, "rating": req.rating}
+    return {
+        "status": "success",
+        "trajectory_id": req.trajectory_id,
+        "rating": req.rating,
+        "reason": req.reason.strip().lower(),
+    }
 
 
 # --------------------------------------------------------------------------
@@ -1040,6 +1118,14 @@ async def list_tools(_: Guarded) -> dict[str, Any]:
     return {"status": "success", "count": len(tools), "tools": tools}
 
 
+@app.get("/api/v1/briefing", tags=["alerts"])
+async def latest_briefing(_: Guarded) -> dict[str, Any]:
+    """Delivery status for the latest daily briefing. The text stays on the mission."""
+    from app.alerts import briefing as briefing_job
+
+    return {"status": "success", "delivery": briefing_job.latest()}
+
+
 @app.get("/api/v1/alerts", tags=["alerts"])
 async def list_alerts(_: Guarded) -> dict[str, Any]:
     """Delivered in-app alerts. Quiet-hours rows are stored and not listed."""
@@ -1104,17 +1190,21 @@ async def search_memory(
     _: Guarded,
     q: str = Query(min_length=1, max_length=1000),
     scope: str = Query(default="", max_length=16),
+    scope_key: str = Query(default="", max_length=128),
     limit: int = Query(default=8, ge=1, le=50),
 ) -> dict[str, Any]:
-    if scope == "all":
-        outcome = memory_search.search(q, owner_all=True, limit=limit)
-    elif scope == "mission":
-        outcome = memory_search.search(q, owner_mission=True, limit=limit)
-    else:
-        try:
-            outcome = memory_search.search(q, scope=scope, limit=limit)
-        except memory_store.MemoryError_ as exc:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    # Empty scope is the safe recall set. "all" is the owner's explicit browse.
+    try:
+        if scope == "all":
+            outcome = memory_search.search(q, owner_all=True, limit=limit)
+        elif scope == "mission" and not scope_key:
+            outcome = memory_search.search(q, owner_mission=True, owner_inspect=True, limit=limit)
+        else:
+            outcome = memory_search.search(
+                q, scope=scope, scope_key=scope_key, limit=limit,
+            )
+    except memory_store.MemoryError_ as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     return {"status": "success", "query": q, **outcome}
 
 
@@ -1444,6 +1534,257 @@ async def complete_work_task(task_id: str, _: Guarded) -> dict[str, Any]:
 # --------------------------------------------------------------------------
 # Fleet
 # --------------------------------------------------------------------------
+
+
+@app.post("/api/v1/project-workspaces", tags=["project-workspaces"], status_code=status.HTTP_201_CREATED)
+async def create_project_workspace(req: ProjectWorkspaceRequest, _: Guarded) -> dict[str, Any]:
+    """Reserve a private empty workspace for an explicitly requested task.
+
+    This endpoint does not clone a repository, download dependencies, or run
+    code. Those actions require the later task-scoped permission flow.
+    """
+    try:
+        workspace = workspace_manager.create_empty_workspace(
+            mission_id=req.mission_id,
+            task_id=req.task_id,
+            source_url=req.source_url,
+            source_repo_id=req.source_repo_id,
+        )
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return {"status": "success", "workspace": workspace.describe()}
+
+
+@app.get("/api/v1/project-workspaces", tags=["project-workspaces"])
+async def list_project_workspaces(
+    _: Guarded,
+    task_id: str = Query(min_length=1, max_length=100),
+) -> dict[str, Any]:
+    workspaces = workspace_store.list_for_task(task_id)
+    return {
+        "status": "success",
+        "count": len(workspaces),
+        "workspaces": [workspace.describe() for workspace in workspaces],
+    }
+
+
+@app.get("/api/v1/project-workspaces/{workspace_id}", tags=["project-workspaces"])
+async def get_project_workspace(workspace_id: str, _: Guarded) -> dict[str, Any]:
+    workspace = workspace_store.get(workspace_id)
+    if workspace is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found.")
+    return {"status": "success", "workspace": workspace.describe()}
+
+
+@app.get("/api/v1/project-workspaces/{workspace_id}/inspect", tags=["project-workspaces"])
+async def inspect_project_workspace(workspace_id: str, _: Guarded) -> dict[str, Any]:
+    workspace = workspace_store.get(workspace_id)
+    if workspace is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found.")
+    if workspace.state.value != "READY":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Workspace is not ready for inspection.")
+    try:
+        summary = workspace_inspector.inspect_workspace(workspace)
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return {"status": "success", "inspection": summary}
+
+
+@app.get("/api/v1/project-workspaces/{workspace_id}/read", tags=["project-workspaces"])
+async def read_project_workspace_file(
+    workspace_id: str,
+    _: Guarded,
+    path: str = Query(min_length=1, max_length=2048),
+    start_line: int = Query(default=1, ge=1),
+    line_count: int = Query(default=200, ge=1, le=500),
+) -> dict[str, Any]:
+    workspace = workspace_store.get(workspace_id)
+    if workspace is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found.")
+    if workspace.state.value != "READY":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Workspace is not ready for reading.")
+    try:
+        result = workspace_repo.read_file(
+            workspace, path, start_line=start_line, line_count=line_count
+        )
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return {"status": "success", "file": result}
+
+
+@app.get("/api/v1/project-workspaces/{workspace_id}/search", tags=["project-workspaces"])
+async def search_project_workspace(
+    workspace_id: str,
+    _: Guarded,
+    query: str = Query(min_length=1, max_length=300),
+    file_glob: str = Query(default="", max_length=200),
+    mode: str = Query(default="text", pattern="^(text|path|symbol)$"),
+    max_results: int = Query(default=50, ge=1, le=100),
+) -> dict[str, Any]:
+    workspace = workspace_store.get(workspace_id)
+    if workspace is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found.")
+    if workspace.state.value != "READY":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Workspace is not ready for search.")
+    try:
+        result = workspace_repo.search_text(
+            workspace, query, file_glob=file_glob, max_results=max_results, mode=mode,
+        )
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return {"status": "success", "search": result}
+
+
+def _project_workspace(workspace_id: str) -> Any:
+    workspace = workspace_store.get(workspace_id)
+    if workspace is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found.")
+    return workspace
+
+
+@app.post("/api/v1/project-workspaces/{workspace_id}/grants", tags=["project-workspaces"])
+async def grant_project_workspace(
+    workspace_id: str, req: WorkspaceGrantRequest, _: Guarded,
+) -> dict[str, Any]:
+    workspace = _project_workspace(workspace_id)
+    try:
+        created = workspace_access.grant(workspace, req.category, ttl_seconds=req.ttl_seconds)
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return {"status": "success", "grant": created}
+
+
+@app.get("/api/v1/project-workspaces/{workspace_id}/grants", tags=["project-workspaces"])
+async def list_project_workspace_grants(workspace_id: str, _: Guarded) -> dict[str, Any]:
+    _project_workspace(workspace_id)
+    return {"status": "success", "grants": workspace_access.list_grants(workspace_id)}
+
+
+@app.post("/api/v1/project-workspaces/{workspace_id}/grants/{grant_id}/revoke", tags=["project-workspaces"])
+async def revoke_project_workspace_grant(workspace_id: str, grant_id: str, _: Guarded) -> dict[str, Any]:
+    _project_workspace(workspace_id)
+    if not workspace_access.revoke(grant_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Grant not found.")
+    return {"status": "success", "grant_id": grant_id}
+
+
+@app.post("/api/v1/project-workspaces/{workspace_id}/intake", tags=["project-workspaces"])
+async def intake_project_workspace(
+    workspace_id: str, req: WorkspaceIntakeRequest, _: Guarded,
+) -> dict[str, Any]:
+    workspace = _project_workspace(workspace_id)
+    try:
+        updated = (
+            workspace_intake.intake_local(workspace, req.local_path)
+            if req.local_path else workspace_intake.intake_public(workspace)
+        )
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return {"status": "success", "workspace": updated.describe()}
+
+
+@app.get("/api/v1/project-workspaces/{workspace_id}/diff", tags=["project-workspaces"])
+async def diff_project_workspace(workspace_id: str, _: Guarded) -> dict[str, Any]:
+    workspace = _project_workspace(workspace_id)
+    try:
+        return {"status": "success", "diff": workspace_changes.workspace_diff(workspace)}
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+
+@app.post("/api/v1/project-workspaces/{workspace_id}/patch", tags=["project-workspaces"])
+async def patch_project_workspace(
+    workspace_id: str, req: WorkspacePatchRequest, _: Guarded,
+) -> dict[str, Any]:
+    workspace = _project_workspace(workspace_id)
+    try:
+        return {"status": "success", "patch": workspace_changes.apply_patch(workspace, req.diff)}
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+
+@app.post("/api/v1/project-workspaces/{workspace_id}/checks", tags=["project-workspaces"])
+async def check_project_workspace(
+    workspace_id: str, req: WorkspaceCheckRequest, _: Guarded,
+) -> dict[str, Any]:
+    workspace = _project_workspace(workspace_id)
+    try:
+        result = workspace_checks.run_check(
+            workspace, req.profile, network=req.network, preview=req.preview,
+        )
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return {"status": "success", "check": result}
+
+
+@app.post("/api/v1/project-workspaces/{workspace_id}/repair", tags=["project-workspaces"])
+async def repair_project_workspace(
+    workspace_id: str, req: WorkspaceChecksRequest, _: Guarded,
+) -> dict[str, Any]:
+    workspace = _project_workspace(workspace_id)
+    try:
+        result = workspace_repair.run_approved_checks(
+            workspace, req.profiles, network=req.network,
+        )
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return {"status": "success", "repair": result}
+
+
+@app.get("/api/v1/project-workspaces/{workspace_id}/activity", tags=["project-workspaces"])
+async def project_workspace_activity(workspace_id: str, _: Guarded) -> dict[str, Any]:
+    _project_workspace(workspace_id)
+    return {"status": "success", "events": workspace_access.list_events(workspace_id)}
+
+
+@app.post("/api/v1/project-workspaces/{workspace_id}/pause", tags=["project-workspaces"])
+async def pause_project_workspace(workspace_id: str, _: Guarded) -> dict[str, Any]:
+    workspace = _project_workspace(workspace_id)
+    try:
+        updated = workspace_lifecycle.pause(workspace)
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    return {"status": "success", "workspace": updated.describe()}
+
+
+@app.post("/api/v1/project-workspaces/{workspace_id}/resume", tags=["project-workspaces"])
+async def resume_project_workspace(workspace_id: str, _: Guarded) -> dict[str, Any]:
+    workspace = _project_workspace(workspace_id)
+    try:
+        updated = workspace_lifecycle.resume(workspace)
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    return {"status": "success", "workspace": updated.describe()}
+
+
+@app.post("/api/v1/project-workspaces/{workspace_id}/cancel", tags=["project-workspaces"])
+async def cancel_project_workspace(workspace_id: str, _: Guarded) -> dict[str, Any]:
+    workspace = _project_workspace(workspace_id)
+    try:
+        updated = workspace_lifecycle.cancel(workspace)
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    return {"status": "success", "workspace": updated.describe()}
+
+
+@app.get("/api/v1/project-workspaces/{workspace_id}/cleanup", tags=["project-workspaces"])
+async def preview_project_workspace_cleanup(workspace_id: str, _: Guarded) -> dict[str, Any]:
+    workspace = _project_workspace(workspace_id)
+    try:
+        return {"status": "success", "cleanup": workspace_lifecycle.cleanup_preview(workspace)}
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+
+@app.post("/api/v1/project-workspaces/{workspace_id}/cleanup", tags=["project-workspaces"])
+async def cleanup_project_workspace(
+    workspace_id: str, req: WorkspaceCleanupRequest, _: Guarded,
+) -> dict[str, Any]:
+    workspace = _project_workspace(workspace_id)
+    try:
+        return {"status": "success", **workspace_lifecycle.cleanup(workspace, confirm=req.confirm)}
+    except WorkspaceError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
 @app.get("/api/v1/nodes", tags=["fleet"])

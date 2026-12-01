@@ -34,6 +34,9 @@ def init_db() -> None:
         defaults = (
             ("reminders", 300),
             ("watchers", 60),
+            ("consolidate", 86_400),
+            # Hourly wake-up. The calendar gate is briefing_due, not this interval.
+            ("briefing", 3_600),
         )
         for name, interval in defaults:
             if fetch_one(conn, "SELECT name FROM schedule_jobs WHERE name = ?", (name,)):

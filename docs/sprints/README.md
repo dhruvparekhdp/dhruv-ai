@@ -4,6 +4,15 @@
 
 Give Cursor one sprint at a time: the kickoff prompt at the bottom of each document. Start the next one only after the previous PR is merged. The "Needs from Dhruv" column lists what Cursor will stop and ask for.
 
+## Now: the development marathon
+
+**[`CURSOR-MARATHON.md`](CURSOR-MARATHON.md)** (1 Dec 2026). The first pass built one starter ticket per sprint. The marathon:
+1. consolidates both PR stacks;
+2. gets Postgres running;
+3. builds every ticket that can be fully developed and tested locally, in Jarvis and in the crypto, NSE and DocAI repositories, across 10 parallel workstreams.
+
+Live steps are left as `done-local` items for integration with Dhruv afterwards.
+
 ## Two ways to run the same work
 
 - **One by one (recommended):** the 25 sprints below, each its own branch and PR.

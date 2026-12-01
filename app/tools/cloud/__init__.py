@@ -12,11 +12,21 @@ from app.tools.cloud import (
     knowledge,
     memory,
     ocr,
+    project,
     tasks,
     trading,
     web,
 )
 
 __all__ = [
-    "devices", "escalation", "http_check", "knowledge", "memory", "ocr", "tasks", "trading", "web",
+    "devices",
+    "escalation",
+    "http_check",
+    "knowledge",
+    "memory",
+    "ocr",
+    "project",
+    "tasks",
+    "trading",
+    "web",
 ]
