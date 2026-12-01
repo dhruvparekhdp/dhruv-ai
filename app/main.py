@@ -121,6 +121,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         log.error("%s", exc)
         raise
 
+    from app.agent.persona import load_persona
+
+    load_persona()
     telemetry.init_db()
     provider_secrets.init_db()
     orchestrator.reload_provider_engines()
