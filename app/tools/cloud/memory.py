@@ -26,6 +26,25 @@ def _scope_key(scope: str, mission_id: str) -> str:
     return mission_id if scope == "mission" else ""
 
 
+def resolve_scopes(
+    scope: str, mission_id: str, granted: list[str] | None
+) -> list[tuple[str, str]]:
+    """Chat never sees mission scratch. A mission sees only its grants."""
+    allowed = ["user", "project"] if not mission_id else list(granted or ["mission"])
+    chosen = [scope] if scope else list(allowed)
+    if scope and scope not in allowed:
+        raise MemoryError_(f"scope {scope} is not granted")
+    pairs: list[tuple[str, str]] = []
+    for item in chosen:
+        if item == "mission":
+            if not mission_id:
+                raise MemoryError_("mission scope requires a mission")
+            pairs.append(("mission", mission_id))
+        elif item in VALID_SCOPES:
+            pairs.append((item, ""))
+    return pairs
+
+
 @tool(
     name="memory.search",
     description=(
@@ -40,7 +59,7 @@ def _scope_key(scope: str, mission_id: str) -> str:
             "scope": {
                 "type": "string",
                 "enum": list(VALID_SCOPES),
-                "description": "Optional. Omit to search every scope.",
+                "description": "Optional. Omit to search only the scopes this agent is granted.",
             },
         },
         "required": ["query"],
@@ -50,11 +69,15 @@ def _scope_key(scope: str, mission_id: str) -> str:
     policy=PolicyLevel.READ,
 )
 async def memory_search_tool(
-    query: str, scope: str = "", _mission_id: str = "", **_: Any
+    query: str,
+    scope: str = "",
+    _mission_id: str = "",
+    _memory_scopes: list[str] | None = None,
+    **_: Any,
 ) -> str:
     try:
         outcome = memory_search.search(
-            query, scope=scope, scope_key=_scope_key(scope, _mission_id)
+            query, scopes=resolve_scopes(scope, _mission_id, _memory_scopes)
         )
     except MemoryError_ as exc:
         raise ToolError(str(exc)) from exc

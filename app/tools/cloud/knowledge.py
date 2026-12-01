@@ -47,14 +47,18 @@ _WORD = re.compile(r"[a-z0-9]+")
 
 
 async def _get_json(url: str, params: dict[str, str] | None = None) -> Any:
-    import httpx
+    from app.core.netguard import NetGuardError, request
 
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS, follow_redirects=False) as client:
-            response = await client.get(
-                url, params=params,
-                headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
-            )
+        response = await request(
+            "GET",
+            url,
+            params=params,
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+            timeout_seconds=TIMEOUT_SECONDS,
+        )
+    except NetGuardError as exc:
+        raise ToolError(str(exc)) from exc
     except Exception as exc:
         raise ToolError(f"Wikipedia/Wikidata unreachable: {type(exc).__name__}") from exc
     if response.status_code == 404:

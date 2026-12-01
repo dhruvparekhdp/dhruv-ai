@@ -17,8 +17,6 @@ from __future__ import annotations
 import os
 from typing import Any
 
-import httpx
-
 from app.todos import store
 from app.todos.models import Todo
 
@@ -60,14 +58,18 @@ async def deliver(text: str) -> bool:
     """Send one message. Returns whether Telegram accepted it."""
     if not configured():
         return False
+    from app.core.netguard import request
+
     url = f"{TELEGRAM_API}/bot{_token()}/sendMessage"
     try:
-        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            response = await client.post(
-                url, json={"chat_id": _chat_id(), "text": text, "disable_web_page_preview": True}
-            )
+        response = await request(
+            "POST",
+            url,
+            json={"chat_id": _chat_id(), "text": text, "disable_web_page_preview": True},
+            timeout_seconds=_TIMEOUT,
+        )
         return response.status_code == 200
-    except httpx.HTTPError:
+    except Exception:  # noqa: BLE001 - a failed send must retry next sweep
         # A flaky network must not consume the reminder — leaving reminded_at
         # unset means the next sweep retries it.
         return False

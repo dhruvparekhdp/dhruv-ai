@@ -678,3 +678,21 @@ there is no article. For a person, current roles come from Wikidata and the
 ones Wikipedia's own description mentions are explained first, so a Prime
 Minister is not introduced by a parliament seat. A Wikidata outage drops the
 roles, not the answer.
+
+## D-043 · Outbound HTTP is public, pinned, and explicit
+
+Every outbound call except the adapter's own retry loop goes through
+`app/core/netguard.py`. The adapter pins its base URL with the same rules
+before it connects. A name is resolved once per hop and the connection uses
+that address. Private, loopback, link-local, CGNAT, metadata, and IPv6
+unique-local addresses are refused, including on redirects. An owner allowlist
+(`JARVIS_NET_ALLOW`, `host:port`) is the only exception, so a tailnet Ollama
+can be named without opening the rest of the private network.
+
+The first-passcode page also refuses `X-Real-IP`. Memory search with no scope
+is user and project only; a mission sees only the scopes in its agent file,
+and chat never sees mission scratch. `extract_document` reads only
+`JARVIS_UPLOAD_DIR`. A missing provider-key file is not replaced when rows
+already exist. Follow-up tasks stop at `Budget.max_depth`. Watchers wait for
+their own interval. Logs redact bot tokens, bearer values, database URLs, and
+configured provider keys. There is no JWT signing secret in this build.

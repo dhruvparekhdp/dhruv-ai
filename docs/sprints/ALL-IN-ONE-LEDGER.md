@@ -33,13 +33,13 @@ Run on the current host, then paste the results back into this row:
 | S1-02 | todo | — | — | — | Relative paths and overwrite approval. |
 | S1-03 | todo | — | — | — | Direct dispatch audit after S1-01 and S1-02. |
 | S1-04 | todo | — | — | — | Move `node.json` to `~/.config/jarvis-node/`. |
-| S1-05 | todo | — | — | — | Shared `app/core/netguard.py`. |
+| S1-05 | done | sprint 20 | `tests/security/test_hardening.py` | SQLite | Shared `app/core/netguard.py`. Postgres not run. |
 | S1-06 | done | `c9f52f1` | `tests/test_local_passcode.py` | SQLite pass | Forwarded headers, non-loopback peers, and an existing passcode close the page. |
-| S1-07 | todo | — | — | — | Constant signing-secret fallback. |
-| S1-08 | todo | — | — | — | Empty memory scope must not mean every scope. |
-| S1-09 | todo | — | — | — | Redact Telegram tokens in logs. |
-| S1-10 | todo | — | — | — | Restrict document reads to the upload directory. |
-| S1-11 | todo | — | — | — | Provider-secret key must stay put. |
+| S1-07 | done | sprint 20 | — | — | No JWT signing code exists. Recorded in the closure note. |
+| S1-08 | done | sprint 20 | `tests/security/test_hardening.py` | SQLite | Omitted search is user and project only. |
+| S1-09 | done | sprint 20 | `tests/security/test_hardening.py` | — | httpx logs at WARNING and bot tokens are redacted. |
+| S1-10 | done | sprint 20 | `tests/security/test_hardening.py` | — | `extract_document` stays inside `JARVIS_UPLOAD_DIR`. |
+| S1-11 | done | sprint 20 | `tests/security/test_hardening.py` | SQLite | Missing key with stored rows is `unreadable`, not a new key. |
 | S1-12 | blocked-owner | — | — | — | IMDSv2 on the EC2 instance. Cursor does not change AWS settings. |
 | S1-13 | todo | — | — | — | Live node bypass replay. |
 
@@ -52,7 +52,7 @@ Run on the current host, then paste the results back into this row:
 | S2-03 | todo | Remove stale refusals. |
 | S2-04 | todo | Mood path off the event loop. |
 | S2-05 | todo | Skill smoke suite. |
-| S2-06 | todo | Mission depth and watcher interval. |
+| S2-06 | done | Follow-up depth and watcher interval are enforced. Postgres not run. |
 | S3-01 | todo | CI on both databases. |
 | S3-02 | todo | Deploy workflow and script. |
 | S3-03 | todo | Deploy script tests. |

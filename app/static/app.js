@@ -1088,7 +1088,7 @@
       let entries;
       if (memoryQuery) {
         const params = new URLSearchParams({ q: memoryQuery });
-        if (scopeParam) params.set("scope", memoryScope);
+        params.set("scope", memoryScope === "all" ? "all" : memoryScope);
         const found = await api(`/api/v1/memory/search?${params}`);
         entries = found.results;
         // Say plainly when semantic matching was unavailable, so a thin result

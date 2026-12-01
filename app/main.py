@@ -507,6 +507,7 @@ async def ready() -> JSONResponse:
         "search": "configured" if settings.search_api_key else "unconfigured",
         "telegram": "configured" if todo_reminders.configured() else "unconfigured",
     }
+    provider_keys = provider_secrets.key_state()
     ok = database_ok and memory_database_ok and scheduler_ok
     return JSONResponse(
         status_code=200 if ok else 503,
@@ -517,6 +518,7 @@ async def ready() -> JSONResponse:
                 "memory_database": "ok" if memory_database_ok else "error",
                 "scheduler": "ok" if scheduler_ok else "error",
                 "integrations": integrations,
+                "provider_keys": provider_keys,
             },
         },
     )
@@ -584,6 +586,9 @@ async def test_provider_key(req: ProviderKeyRequest, _: Guarded) -> dict[str, An
     """Check a credential against the provider without saving or logging it."""
     import httpx
 
+    from app.core.netguard import NetGuardError
+    from app.core.netguard import request as guarded_request
+
     if req.provider == "groq":
         url = "https://api.groq.com/openai/v1/models"
         headers = {"Authorization": f"Bearer {req.api_key.strip()}"}
@@ -591,11 +596,6 @@ async def test_provider_key(req: ProviderKeyRequest, _: Guarded) -> dict[str, An
         url = "https://generativelanguage.googleapis.com/v1beta/models"
         headers = {"x-goog-api-key": req.api_key.strip()}
     elif req.protocol == "openai" and req.endpoint:
-        if not req.endpoint.startswith(("https://", "http://127.0.0.1")):
-            raise HTTPException(
-                status_code=422,
-                detail="Provider endpoint must use HTTPS (or local loopback).",
-            )
         url = req.endpoint.rstrip("/") + "/models"
         headers = {"Authorization": f"Bearer {req.api_key.strip()}"}
     else:
@@ -607,8 +607,9 @@ async def test_provider_key(req: ProviderKeyRequest, _: Guarded) -> dict[str, An
             ),
         }
     try:
-        async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
-            response = await client.get(url, headers=headers)
+        response = await guarded_request("GET", url, headers=headers, timeout_seconds=15)
+    except NetGuardError as exc:
+        return {"ok": False, "message": str(exc)}
     except httpx.TimeoutException:
         return {"ok": False, "message": "Provider check timed out. Check the endpoint and try again."}
     except httpx.HTTPError:
@@ -734,7 +735,11 @@ def _local_setup_client(request: Request) -> bool:
     bind address is not a substitute for a loopback peer. Once a passcode
     exists, the page stays closed unless the owner set JARVIS_LOCAL_RESET.
     """
-    if request.headers.get("x-forwarded-for") or request.headers.get("forwarded"):
+    if (
+        request.headers.get("x-forwarded-for")
+        or request.headers.get("forwarded")
+        or request.headers.get("x-real-ip")
+    ):
         return False
     client = request.client
     if client is None or not is_loopback(client.host):
@@ -1098,7 +1103,15 @@ async def search_memory(
     scope: str = Query(default="", max_length=16),
     limit: int = Query(default=8, ge=1, le=50),
 ) -> dict[str, Any]:
-    outcome = memory_search.search(q, scope=scope, limit=limit)
+    if scope == "all":
+        outcome = memory_search.search(q, owner_all=True, limit=limit)
+    elif scope == "mission":
+        outcome = memory_search.search(q, owner_mission=True, limit=limit)
+    else:
+        try:
+            outcome = memory_search.search(q, scope=scope, limit=limit)
+        except memory_store.MemoryError_ as exc:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     return {"status": "success", "query": q, **outcome}
 
 

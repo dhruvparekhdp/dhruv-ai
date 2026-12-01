@@ -55,18 +55,18 @@ async def web_fetch_tool(url: str, **_: Any) -> str:
     if not url.startswith(("http://", "https://")):
         raise ToolError("url must start with http:// or https://")
 
-    try:
-        import httpx
-    except ImportError as exc:  # pragma: no cover - httpx ships with the app
-        raise ToolError("httpx is not installed") from exc
+    from app.core.netguard import NetGuardError, request
 
     try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=TIMEOUT_SECONDS) as client:
-            response = await client.get(url, headers={"User-Agent": "Jarvis/0.2 (personal assistant)"})
+        response = await request(
+            "GET", url, headers={"User-Agent": "Jarvis/0.2 (personal assistant)"}, timeout_seconds=TIMEOUT_SECONDS
+        )
+    except NetGuardError as exc:
+        raise ToolError(str(exc)) from exc
     except TimeoutError as exc:
         raise ToolError(f"timed out after {TIMEOUT_SECONDS}s fetching {url}") from exc
     except Exception as exc:
-        raise ToolError(f"could not fetch {url}: {exc}") from exc
+        raise ToolError(f"could not fetch {url}: {type(exc).__name__}") from exc
 
     if response.status_code >= 400:
         raise ToolError(f"{url} returned HTTP {response.status_code}")
@@ -99,18 +99,21 @@ async def web_search_tool(query: str, **_: Any) -> str:
             "Ask the user for a specific URL and use web.fetch instead."
         )
 
-    try:
-        import httpx
+    from app.core.netguard import NetGuardError, request
 
-        async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
-            response = await client.post(
-                "https://api.tavily.com/search",
-                json={"api_key": settings.search_api_key, "query": query, "max_results": 5},
-            )
+    try:
+        response = await request(
+            "POST",
+            "https://api.tavily.com/search",
+            json={"api_key": settings.search_api_key, "query": query, "max_results": 5},
+            timeout_seconds=TIMEOUT_SECONDS,
+        )
         response.raise_for_status()
         results = response.json().get("results", [])
+    except NetGuardError as exc:
+        raise ToolError(str(exc)) from exc
     except Exception as exc:
-        raise ToolError(f"search failed: {exc}") from exc
+        raise ToolError(f"search failed: {type(exc).__name__}") from exc
 
     if not results:
         return f"No results for '{query}'."

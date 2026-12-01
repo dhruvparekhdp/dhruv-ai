@@ -50,7 +50,6 @@
 1	app/agent/engines.py	RUF012	Mutable default value for class attribute
 1	app/agent/engines.py	S311	Standard pseudo-random generators are not suitable for cryptographic purposes
 1	app/agents/registry.py	S101	Use of `assert` detected
-1	app/agents/runner.py	N818	Exception name `ApprovalRequired` should be named with an Error suffix
 1	app/agents/trading_summary.py	B905	`zip()` without an explicit `strict=` parameter
 1	app/agents/trading_summary.py	E501	Line too long (125 > 120)
 1	app/agents/trading_summary.py	E501	Line too long (159 > 120)
@@ -112,7 +111,6 @@
 1	app/todos/models.py	UP042	Class TodoStatus inherits from both `str` and `enum.Enum`
 1	app/todos/models.py	UP042	Class Track inherits from both `str` and `enum.Enum`
 3	app/todos/store.py	S608	Possible SQL injection vector through string-based query construction
-3	app/tools/cloud/ocr.py	ASYNC240	Async functions should not perform blocking pathlib.Path operations
 1	app/tools/node/_base.py	ARG001	Unused function argument: `kwargs`
 1	app/tools/policy.py	UP042	Class PolicyLevel inherits from both `str` and `enum.Enum`
 1	app/tools/registry.py	UP042	Class Capability inherits from both `str` and `enum.Enum`

@@ -88,6 +88,9 @@ def search(
     *,
     scope: str = "",
     scope_key: str = "",
+    scopes: list[tuple[str, str]] | None = None,
+    owner_all: bool = False,
+    owner_mission: bool = False,
     limit: int = 8,
 ) -> dict[str, Any]:
     """Hybrid search over memory.
@@ -99,7 +102,13 @@ def search(
     if not query:
         return {"results": [], "methods": [], "semantic": False}
 
-    docs = store.candidates(scope=scope, scope_key=scope_key)
+    docs = store.candidates(
+        scope=scope,
+        scope_key=scope_key,
+        scopes=scopes,
+        owner_all=owner_all,
+        owner_mission=owner_mission,
+    )
     if not docs:
         return {"results": [], "methods": [], "semantic": False}
 
