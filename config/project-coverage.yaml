@@ -1,0 +1,35 @@
+# One disposition for every item in config/engine-inventory.yaml.
+items:
+  crypto.status: {disposition: read}
+  crypto.signals: {disposition: read}
+  crypto.paper: {disposition: read}
+  crypto.swing: {disposition: read}
+  crypto.portal: {disposition: ui_link}
+  crypto.charts: {disposition: ui_link}
+  crypto.delta.live: {disposition: read}
+  crypto.settings.toggle: {disposition: control}
+  crypto.paper.config: {disposition: control}
+  crypto.strategy.config: {disposition: control}
+  crypto.app_settings: {disposition: control}
+  crypto.keys: {disposition: excluded, reason: "secret rotation is disabled and the value is never stored here"}
+  crypto.simulator: {disposition: control}
+  crypto.shadow_now: {disposition: control}
+  crypto.collectors: {disposition: job}
+  crypto.angular: {disposition: ui_link}
+  crypto.india_equity_engine: {disposition: excluded, reason: "the folder was not in this workspace; its relation to the NSE engine is unrecorded"}
+  nse.health: {disposition: read}
+  nse.today: {disposition: read}
+  nse.market: {disposition: read}
+  nse.paper: {disposition: read}
+  nse.swing: {disposition: read}
+  nse.portal.signals: {disposition: read}
+  nse.golive: {disposition: excluded, reason: "live mode is the go-live ceremony, not a settings write"}
+  nse.guard: {disposition: read}
+  nse.login: {disposition: excluded, reason: "engine login stays on the engine"}
+  nse.kill: {disposition: control}
+  nse.settings: {disposition: control}
+  nse.keys: {disposition: excluded, reason: "secret rotation is disabled and the value is never stored here"}
+  nse.quotes.refresh: {disposition: control}
+  nse.universe.exclude: {disposition: control}
+  nse.news_scores: {disposition: job}
+  nse.data_lake: {disposition: job}
