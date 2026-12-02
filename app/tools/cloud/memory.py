@@ -75,7 +75,11 @@ async def memory_search_tool(
     _memory_scopes: list[str] | None = None,
     **_: Any,
 ) -> str:
+    # The model picks a scope. The mission id is injected by the runner, so a
+    # model cannot point this search at another mission's scratch notes.
     try:
+        if scope == "mission" and not _mission_id:
+            raise ToolError("mission search is only available inside a mission")
         outcome = memory_search.search(
             query, scopes=resolve_scopes(scope, _mission_id, _memory_scopes)
         )

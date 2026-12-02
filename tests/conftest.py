@@ -32,7 +32,8 @@ TEST_DATABASE_URL = os.getenv("JARVIS_TEST_DATABASE_URL", "").strip()
 # Dropped and recreated between tests so each one starts empty.
 _TABLES = (
     "tool_executions", "mood_checkins", "agent_trajectories", "sessions",
-    "agent_messages", "approvals", "tasks", "missions", "memory_audit", "llm_calls", "memory_entries",
+    "agent_messages", "approvals", "tasks", "missions", "memory_audit", "llm_calls",
+    "memory_candidates", "episodes", "procedures", "memory_entries",
     "nodes", "node_enrolments", "todos", "todo_tracks",
     "device_reports", "skill_requests", "channel_state", "auth_settings",
     "watcher_checks", "watchers", "schedule_jobs",
@@ -55,8 +56,12 @@ _TABLES = (
     "episodes",
     "memory_candidates",
     "brief_deliveries",
+    "briefing_deliveries",
     "knowledge_chunks",
     "procedures",
+    "project_workspaces",
+    "project_workspace_grants",
+    "project_workspace_events",
 )
 
 
@@ -94,6 +99,11 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.delenv("JARVIS_MISSION_RATE_LIMIT", raising=False)
     monkeypatch.delenv("JARVIS_LLM_RATE_LIMIT", raising=False)
     monkeypatch.delenv("JARVIS_APPROVAL_TTL_SECONDS", raising=False)
+    monkeypatch.setenv("JARVIS_WORKSPACE_ROOT", str(tmp_path / "workspaces"))
+    monkeypatch.setenv("JARVIS_LOCAL_REPOS", str(tmp_path / "local-repos"))
+    monkeypatch.setenv("JARVIS_SANDBOX_RUNTIME", "none")
+    monkeypatch.delenv("JARVIS_GITHUB_READ_TOKEN", raising=False)
+    monkeypatch.delenv("JARVIS_SANDBOX_IMAGE", raising=False)
 
     if TEST_DATABASE_URL:
         monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)

@@ -11,6 +11,7 @@ greeting still costs one model round and never creates a mission.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass, replace
@@ -19,12 +20,20 @@ from typing import Any
 from app.agent import prompts
 from app.agent import router as intent_router
 from app.agent.engines import EngineResult, EngineRouter
+from app.brain import candidates as memory_candidates
+from app.brain import context as brain_context
+from app.brain import init_db as init_brain
+from app.brain import procedures as brain_procedures
+from app.brain.direct import direct_answer
+from app.brain.routing import escalation_count, max_external_calls, route_name
 from app.core import usage as usage_ledger
 from app.core.telemetry import telemetry
 from app.memory import search as memory_search
 from app.services.websocket_manager import ws_manager
 
 log = logging.getLogger("jarvis.orchestrator")
+
+MODES = ("fast", "research", "local")
 
 # Appended when the router recognises an intent this build cannot execute, so
 # the model is told about its own missing subsystems rather than improvising.
@@ -157,6 +166,13 @@ class TurnResult:
     completion_tokens: int = 0
     #: Set when chat handed the request to a background mission.
     mission_id: str = ""
+    persona_version: str = ""
+    route: str = ""
+    escalations: int = 0
+    truncated: bool = False
+    memory_candidate_id: str = ""
+    mode: str = "fast"
+    stop_reason: str = ""
 
 
 class Orchestrator:
@@ -246,9 +262,13 @@ class Orchestrator:
         user_prompt: str,
         system_prompt: str | None = None,
         intent_override: str | None = None,
+        mode: str = "fast",
     ) -> TurnResult:
         """Execute one complete turn, logging it whether it succeeds or fails."""
         started = time.perf_counter()
+        init_brain()
+        if mode not in MODES:
+            mode = "fast"
 
         intent = intent_override or intent_router.classify_intent(user_prompt)
         await ws_manager.broadcast(
@@ -263,23 +283,65 @@ class Orchestrator:
         effective_prompt += _memory_context(user_prompt)
         if not intent_router.is_supported(intent):
             effective_prompt += _UNSUPPORTED_NOTE.format(intent=intent)
+        if mode == "local":
+            effective_prompt += (
+                "\n\nThis turn is local only. Do not claim you searched the web "
+                "or called Groq or Gemini."
+            )
+
+        # Mood check-ins pass their own capability prompt and must not pull memory.
+        assembled = brain_context.assemble(
+            session_id=session_id,
+            user_prompt=user_prompt,
+            capability_prompt=effective_prompt,
+            include_memory=system_prompt is None,
+        )
+        deterministic = (
+            brain_procedures.deterministic_reply(user_prompt) if system_prompt is None else None
+        )
+        direct = (
+            direct_answer(user_prompt)
+            if system_prompt is None and deterministic is None
+            else None
+        )
+        deep = mode == "research" or intent in (
+            intent_router.CODING_AGENT, intent_router.QUANT_TRADING,
+        )
 
         try:
-            # Mood replies keep the plain completion: they need no tools.
+            # A reviewed procedure or a Python fact does not call a model.
+            # Ordinary chat still climbs the assistant's tool ladder. Mood
+            # replies keep the plain completion: they need no tools.
             result: EngineResult | None = None
             mission_id = ""
-            if system_prompt is None:
-                laddered = await self._run_chat_agent(effective_prompt, user_prompt, session_id)
-                if laddered is not None:
-                    result, mission_id = laddered
-            if result is None:
-                # Chat is not a mission. It still counts toward the daily budget
-                # and toward the "chat" agent budget.
-                with usage_ledger.scope("", "chat"):
-                    result = self.engines.complete(
-                        intent=intent,
-                        system_prompt=effective_prompt,
-                        user_prompt=user_prompt,
+            with usage_ledger.scope("", "chat"):
+                if deterministic is not None:
+                    procedure = deterministic["procedure"]
+                    result = EngineResult(
+                        text=procedure["reply"],
+                        provider="PROCEDURE",
+                        model=procedure["name"],
+                        reasoning="Answered from a reviewed procedure. No model call.",
+                    )
+                elif direct is not None:
+                    result = EngineResult(
+                        text=direct.text,
+                        provider="DIRECT",
+                        model="python",
+                        reasoning=f"stop: {direct.reason}. No model call.",
+                    )
+                elif system_prompt is None:
+                    laddered = await self._run_chat_agent(effective_prompt, user_prompt, session_id)
+                    if laddered is not None:
+                        result, mission_id = laddered
+                if result is None:
+                    result = await asyncio.to_thread(
+                        self.engines.chat,
+                        messages=assembled.messages,
+                        prefer="deep" if deep else "fast",
+                        local_only=(mode == "local"),
+                        research=(mode == "research"),
+                        max_external=max_external_calls(mode),
                     )
         except Exception as exc:
             latency_ms = int((time.perf_counter() - started) * 1000)
@@ -288,7 +350,7 @@ class Orchestrator:
                 session_id=session_id,
                 intent_category=intent,
                 user_prompt=user_prompt,
-                system_prompt=effective_prompt,
+                system_prompt=assembled.system,
                 model_provider="NONE",
                 model_name="none",
                 agent_reasoning=f"Execution failed: {exc}",
@@ -296,27 +358,53 @@ class Orchestrator:
                 latency_ms=latency_ms,
                 execution_success=False,
                 error_message=str(exc),
+                persona_version=assembled.persona_version,
+                context_truncated=assembled.truncated,
+                route="echo",
+                escalations=0,
             )
             await ws_manager.broadcast("error", f"Turn failed: {exc}", session_id=session_id)
             raise
 
         latency_ms = int((time.perf_counter() - started) * 1000)
-
+        answered = deterministic is not None or direct is not None
+        route = route_name(
+            provider=result.provider, mode=mode, deterministic=answered,
+        )
+        escalations = 0 if answered else escalation_count(result.provider)
+        if deterministic is not None:
+            stop_reason = "procedure"
+        elif direct is not None:
+            stop_reason = direct.reason
+        else:
+            stop_reason = "model"
+        answer = result.text
+        candidate_id = ""
         trajectory_id = telemetry.log_trajectory(
             session_id=session_id,
             intent_category=intent,
             user_prompt=user_prompt,
-            system_prompt=effective_prompt,
+            system_prompt=assembled.system,
             model_provider=result.provider,
             model_name=result.model,
             agent_reasoning=result.reasoning,
-            raw_llm_response=result.text,
+            raw_llm_response=answer,
             prompt_tokens=result.prompt_tokens,
             completion_tokens=result.completion_tokens,
             latency_ms=latency_ms,
             ttft_ms=result.ttft_ms,
             execution_success=True,
+            persona_version=assembled.persona_version,
+            context_truncated=assembled.truncated,
+            route=route,
+            escalations=escalations,
         )
+        if system_prompt is None:
+            candidate_id = memory_candidates.propose_from_user(user_prompt, trajectory_id)
+            if candidate_id:
+                answer += (
+                    "\n\nI saved that as a memory proposal. It is not a fact until you accept it."
+                )
 
         await ws_manager.broadcast(
             "telemetry",
@@ -331,7 +419,7 @@ class Orchestrator:
         return TurnResult(
             trajectory_id=trajectory_id,
             intent=intent,
-            response=result.text,
+            response=answer,
             provider=result.provider,
             model=result.model,
             latency_ms=latency_ms,
@@ -339,6 +427,13 @@ class Orchestrator:
             prompt_tokens=result.prompt_tokens,
             completion_tokens=result.completion_tokens,
             mission_id=mission_id,
+            persona_version=assembled.persona_version,
+            route=route,
+            escalations=escalations,
+            truncated=assembled.truncated,
+            memory_candidate_id=candidate_id,
+            mode=mode,
+            stop_reason=stop_reason,
         )
 
     async def run_mood_checkin(

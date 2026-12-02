@@ -5,6 +5,39 @@
 **Status:** Ready for Cursor  
 **Purpose:** Let Dhruv-AI safely take a software project from a repository URL to a built, tested, reviewable result.
 
+
+**Status:** In review — intake, grants, diff, patch, sandbox checks, and the repair stop are implemented  
+**Purpose:** Let Dhruv-AI safely take a software project from a repository URL to a built, tested, reviewable result.
+
+## Current implementation and handoff
+
+`codex/project-workshop-complete` continues the foundation branch. It now contains:
+
+- Durable workspace records, authenticated create/list/get, and read-only inspect, read, and search.
+- Shallow public clone and a granted local copy. The source checkout is not written.
+- Mission-scoped grants, bounded diff, and unified patches inside the task directory.
+- Allowlisted checks that run only in a rootless container. Without that runtime, execution is refused.
+- A repair loop that stops on a repeated failure and does not invent a passing result.
+- Pause, resume, cancel, confirmed cleanup, and a project workshop panel on the Missions page.
+
+Preserve the current working tree. Do not merge or deploy.
+
+## ChatGPT to Cursor handoff
+
+Use GitHub as the shared work queue and review record:
+
+1. ChatGPT turns the next sprint item into a GitHub issue with scope, acceptance criteria, constraints, and links to this plan.
+2. Cursor opens the issue in Agent mode or starts a Cloud Agent from the repository. A `.cursor/rules` file should tell it to read this sprint plan, work on a task branch, preserve unrelated changes, and open a PR without merging or deploying.
+3. Cursor's PR includes the change summary, checks run with results, manual acceptance notes, and any remaining risks. GitHub Actions runs the repository's standard checks.
+4. ChatGPT reviews the PR through the connected GitHub repository. Cursor addresses review findings on the same branch; the PR is merged only after the user approves it.
+5. Once that loop is stable, Cursor Automations can trigger an agent from selected GitHub events. Keep merge and deploy outside the automation.
+
+ChatGPT and Cursor do not share a single live agent session in this workflow; GitHub issues, branches, and PRs carry the work between them.
+
+Cursor kickoff prompt:
+
+> Use `@project-workshop`. Read `docs/sprints/SPRINT-PROJECT-WORKSHOP.md` and continue the next unfinished work package on the provided branch. First inspect the existing mission, tool, approval, and workspace code. Preserve unrelated changes. Implement only the next cohesive slice, add focused tests, run the required checks, and open a PR with results. Do not merge or deploy. Do not run project code outside the approved sandbox flow.
+
 ## Outcome
 
 When Dhruv asks for a project change, Dhruv-AI can inspect the repository, explain a plan, create an isolated workspace, make the requested changes, build and test them inside a sandbox, repair failures within a bounded budget, and present the diff and results for review.

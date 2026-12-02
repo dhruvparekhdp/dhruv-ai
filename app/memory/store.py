@@ -473,20 +473,23 @@ def candidates(
     scope_key: str = "",
     *,
     scopes: list[tuple[str, str]] | None = None,
+    mission_id: str = "",
     owner_all: bool = False,
     owner_mission: bool = False,
+    owner_inspect: bool = False,
 ) -> list[dict[str, Any]]:
     """Current rows plus embeddings, for search to score in memory.
 
     An omitted scope is user and project only. Mission scratch is included
-    only when a scope list names that mission's key, or when the owner panel
-    passes `owner_all`. An empty list means no rows, not every row.
+    only when a scope list or mission id names that mission, or when the
+    owner panel asks. An empty scope list means no rows, not every row.
     """
     sql = f"SELECT {_FIELDS}, embedding FROM memory_entries WHERE {_CURRENT}"
     params: list[Any] = [_now()]
     if owner_all:
-        pass
-    elif owner_mission:
+        if scope not in ("", "all") or scope_key or mission_id or scopes or owner_mission:
+            raise MemoryError_("an owner-wide search cannot be combined with another filter")
+    elif owner_mission or (owner_inspect and scope == "mission" and not scope_key):
         sql += " AND scope = 'mission'"
     elif scopes is not None:
         if not scopes:
@@ -503,17 +506,21 @@ def candidates(
                 clauses.append("scope = ?")
                 params.append(item_scope)
         sql += " AND (" + " OR ".join(clauses) + ")"
-    elif not scope:
-        sql += " AND scope IN ('user', 'project')"
-    else:
+    elif scope == "mission" and not scope_key:
+        raise MemoryError_("mission scope requires a scope_key")
+    elif scope:
         validate_scope(scope)
         sql += " AND scope = ?"
         params.append(scope)
         if scope == "mission":
-            if not scope_key:
-                raise MemoryError_("mission scope requires a scope_key")
             sql += " AND scope_key = ?"
             params.append(scope_key)
+    elif mission_id:
+        sql += " AND (scope IN (?, ?) OR (scope = ? AND scope_key = ?))"
+        params.extend(["user", "project", "mission", mission_id])
+    else:
+        sql += " AND scope IN (?, ?)"
+        params.extend(["user", "project"])
     sql += " LIMIT 5000"
 
     with get_conn() as conn:

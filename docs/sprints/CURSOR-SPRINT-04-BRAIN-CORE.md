@@ -94,6 +94,18 @@ This is one program-level sprint, delivered as separate reviewable changes. Comp
 - [ ] Gemini's app can continue using a documented, stable API contract; no unnecessary UI rewrite is included.
 - [ ] No provider key, raw voice sample or sensitive memory is exposed in logs or sent externally by default.
 
+- [x] Current review findings are labeled confirmed, fixed, or out of scope in `docs/brain/B0-FINDINGS.md`. Unrelated security work stayed out of this sprint.
+- [x] Memory search has no cross-mission leakage, including omitted scope and empty scope edge cases. Covered by `tests/test_memory.py` on this branch.
+- [x] Same-session follow-up uses server-verified history; other sessions remain isolated. Covered by `tests/test_brain.py`.
+- [x] Retrieved items carry provenance and sensitivity; private, mission, and stale items are excluded from chat context.
+- [x] New memory is a reviewable proposal; accepted, corrected, rejected, and deleted states are covered.
+- [x] Episode consolidation is replay-safe, source-linked, and does not erase raw telemetry.
+- [x] The character contract requires a plain disagreement, evidence, uncertainty, and a next step.
+- [x] The evaluation set has 36 versioned cases and `evaluate.run()` reports pass/fail by category. `GET /api/v1/brain/evaluate` lists them and does not write rows.
+- [x] SQLite: full `pytest -q` passed, 458 tests, including brain, memory, API, and schedule. Postgres was not run: no local server, no `psql`, and `JARVIS_TEST_DATABASE_URL` is unset.
+- [x] Gemini's app can keep the existing command, mood, and feedback calls. New fields are additive and documented in `docs/brain/APP-CONTRACT.md`. No app UI was edited.
+- [x] A labeled secret is refused as a memory candidate. Chat context skips private and mission rows. No provider key is returned by the new routes.
+
 ## Not in this sprint
 
 - Android app completion/voice cloning; Dhruv says Gemini is completing the app and no voice sample was supplied.

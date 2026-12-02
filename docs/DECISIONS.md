@@ -1,5 +1,20 @@
 # Decision log
 
+## Decision id map (1 Dec 2026)
+
+The brain stack and the sprint stack both numbered from D-041. The sprint-stack numbers stay. The brain-stack numbers moved:
+
+| Former id on `cursor/local-first-thinking` | Current id |
+|---|---|
+| D-041 task workspace | D-052 |
+| D-042 project sandbox | D-053 |
+| D-043 omitted memory scope | stated in D-043 |
+| D-044 brain continuity | D-054 |
+| D-045 OCR evidence | D-055 |
+| D-046 daily briefing | D-056 |
+| D-047 keyless search | D-057 |
+
+
 Why this system is shaped the way it is. Read before changing architecture — several entries exist
 because the obvious choice was wrong for a non-obvious reason.
 
@@ -723,3 +738,112 @@ blocked. The local contracts that can be tested here are:
   An import zip cannot contain `..`. A procedure record is not executable.
   The fleet kill switch refuses new dispatch. Other projects report
   unconfigured until they are connected.
+
+---
+
+## D-052 · A task workspace is read before it is run
+
+`POST /api/v1/project-workspaces` reserves one empty directory under
+`JARVIS_WORKSPACE_ROOT` and records it for a mission and task. The directory
+starts durable as `PREPARING` and becomes `READY` once that row is stored.
+Ready means the directory can be inspected. It does not mean a repository was
+cloned or a command was run.
+
+`repo.inspect`, `repo.read`, and `repo.search` are capability READ and risk
+SAFE. They accept a workspace id from the same mission, resolve the path, and
+refuse `..`, a symlink, or a path that leaves that directory. Secret-shaped
+paths (`.env`, keys, `.git`) are skipped. README text, manifests, and search
+lines are returned as untrusted data and are redacted. Nothing in those tools
+starts a process.
+
+---
+
+## D-053 · Project checks run in a sandbox or not at all
+
+Repository intake copies a public HTTPS repository, or a directory under
+`JARVIS_LOCAL_REPOS`, into the task workspace. The copy is shallow for a
+remote: no submodules, no Git LFS, no hooks, and no credentials in the URL. A
+read-only GitHub token, when set, is given to that clone through an askpass
+helper's environment. It is not placed on the git command line, written to the
+workspace, or passed into a sandbox. Only `github.com` on port 443 is accepted,
+and that name must resolve entirely to public addresses. Redirects are
+disabled. The original directory is not modified.
+
+`repo.diff` and `workspace.write_patch` stay inside the task directory.
+`workspace.run_check` accepts a profile name. The server builds the container
+command: no privileged mode, no host network, no Docker socket, and no host
+home mount. Network and a localhost preview port require their own grants.
+If Podman or rootless Docker is not configured, the check is refused and the
+README is not executed. A repeated failing check stops the repair loop. The
+loop does not invent a passing result. Push, pull request, merge, and release
+are not grant categories.
+
+---
+
+## D-054 · Brain continuity stays reviewable and bounded
+
+Session history is read from telemetry for that session. It is not a second
+conversation log, and the client does not submit it. The character contract
+is a versioned file, snapshotted onto the trajectory.
+
+"Remember that ..." creates a memory candidate. Accepting it writes a fact
+through the existing memory store. Consolidation may propose preferences. It
+does not write facts, and the same trajectory set returns the same episode.
+
+A reviewed procedure can answer with a fixed reply. It cannot run a tool or
+skip a dangerous-tool approval. Research mode may make one external call
+after the local model, plus one failover if that call fails. Fast chat keeps
+the existing provider chain. Local mode does not leave the machine.
+
+---
+
+## D-055 · OCR evidence stays in the OCR service
+
+Jarvis does not parse documents itself. It uploads one file to the OCR
+service's `/v1/documents` API, polls that document, and reads evidence.
+The API key stays in `OCR_API_TOKEN` and is sent as `X-API-Key`. The upload
+is not retried. A duplicate hash returns the existing document.
+
+Extracted text is untrusted evidence for the current call. A low-confidence
+or missing field is not a fact. The tool may suggest a memory and does not
+write one. Customer files stay in the OCR tenant store.
+
+---
+
+## D-056 · The daily briefing is opt-in and at most once
+
+The briefing job wakes hourly and then applies the IST clock, quiet hours,
+and a delivery row keyed by the local date. Quiet hours do not write that
+row, so the same day can still send once quiet hours end. A claimed day is
+not sent again after a retry or a restart.
+
+`JARVIS_BRIEFING` must be set to 1. The message lists due todo titles and
+watcher names with their last state. It does not include todo notes or
+watcher URLs. Market and portfolio sections stay unavailable until a verified
+read-only feed exists. A missing read is unavailable, not a zero balance.
+Delivery status is `GET /api/v1/briefing`. The text itself stays on the mission.
+
+---
+
+## D-057 · Search does not require a paid key
+
+`web.search` uses `SEARXNG_URL` when it is set. That URL is the operator's
+choice, so a loopback SearXNG is allowed. If it is unset and `SEARCH_API_KEY`
+is set, the call uses Tavily. If both are unset, the query is not sent and
+the result says unavailable. Page scraping is not the basic path. A failed
+response is reported. Results are not invented.
+
+Snippets are not page reads. `web.fetch` follows redirects one hop at a time
+and refuses private, loopback, and metadata addresses. Page text and search
+text are untrusted evidence.
+
+A query that looks like a secret or a private identifier is not transmitted.
+Ordinary searches still require approval because the tool is external.
+
+Arithmetic and one exact stored user fact are answered in Python. Those turns
+do not call Groq or Gemini. Research mode is still one deliberate external
+model call, plus one failover.
+
+A Claude export is quarantined and previewed. Only an accepted user proposal
+becomes memory. Assistant text does not. Deleting the import deletes the
+derived fact, and the memory audit keeps the deletion.
