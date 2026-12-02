@@ -35,6 +35,7 @@ from app.agent import prompts
 from app.agent.orchestrator import orchestrator
 from app.agents.registry import registry as agent_registry
 from app.alerts import store as alert_store
+from app.brain.routes import router as brain_router
 from app.channels import telegram as telegram_channel
 from app.core import usage as usage_ledger
 from app.core.config import get_settings
@@ -120,6 +121,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         raise
 
     telemetry.init_db()
+    from app.brain import init_db as init_brain
+
+    init_brain()
     usage_ledger.init_db()
     mission_store.init_db()
     memory_store.init_db()
@@ -133,6 +137,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     workspace_store.init_db()
     workspace_access.init_db()
     alert_store.init_db()
+    from app.alerts import briefing as briefing_job
+
+    briefing_job.init_db()
 
     # Only writes on a genuinely empty table, so a restart neither duplicates
     # the backlog nor resurrects finished work.
@@ -216,6 +223,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if schedule_enabled:
         schedule_runner.register("reminders", schedule_jobs.run_reminders)
         schedule_runner.register("watchers", schedule_jobs.run_watcher_job)
+        schedule_runner.register("consolidate", schedule_jobs.run_consolidation)
+        schedule_runner.register("briefing", schedule_jobs.run_daily_briefing)
         schedule_task = asyncio.create_task(schedule_runner.run_loop(), name="schedule-loop")
     else:
         log.info("Background schedule disabled by JARVIS_SCHEDULE.")
@@ -262,6 +271,7 @@ app.add_middleware(CorrelationMiddleware)
 # itself: this path is not under /api/v1, where the rest of the gate lives,
 # and leaving it open would expose client records on a reachable host.
 app.include_router(agency_router, prefix="/api/agency")
+app.include_router(brain_router, prefix="/api/v1")
 
 Guarded = Annotated[None, Depends(require_passcode)]
 
@@ -299,6 +309,8 @@ class CommandRequest(BaseModel):
     session_id: str = Field(min_length=1, max_length=100)
     prompt: str = Field(min_length=1, max_length=8000)
     intent_override: str | None = Field(default=None, max_length=32)
+    # Omitted means the existing fast path. research and local are opt-in.
+    mode: str = Field(default="fast", pattern="^(fast|research|local)$")
 
 
 class MoodRequest(BaseModel):
@@ -310,6 +322,7 @@ class MoodRequest(BaseModel):
 class FeedbackRequest(BaseModel):
     trajectory_id: str = Field(min_length=1, max_length=100)
     rating: int = Field(ge=-1, le=1)
+    reason: str = Field(default="", max_length=32)
 
 
 class MissionRequest(BaseModel):
@@ -602,6 +615,7 @@ async def execute_command(req: CommandRequest, _: Guarded) -> dict[str, Any]:
             session_id=req.session_id,
             user_prompt=req.prompt,
             intent_override=req.intent_override,
+            mode=req.mode,
         )
     except Exception as exc:
         log.exception("command failed")
@@ -618,6 +632,13 @@ async def execute_command(req: CommandRequest, _: Guarded) -> dict[str, Any]:
         "model": turn.model,
         "latency_ms": turn.latency_ms,
         "degraded": turn.degraded,
+        "persona_version": turn.persona_version,
+        "route": turn.route,
+        "escalations": turn.escalations,
+        "truncated": turn.truncated,
+        "memory_candidate_id": turn.memory_candidate_id,
+        "mode": turn.mode,
+        "stop_reason": turn.stop_reason,
     }
 
 
@@ -669,7 +690,11 @@ async def mood_history(
 @app.post("/api/v1/feedback", tags=["telemetry"])
 async def record_feedback(req: FeedbackRequest, _: Guarded) -> dict[str, Any]:
     """Attach a reward signal to a turn -- the preference data for later tuning."""
-    if not telemetry.record_feedback(req.trajectory_id, req.rating):
+    try:
+        stored = telemetry.record_feedback(req.trajectory_id, req.rating, reason=req.reason)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    if not stored:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown trajectory_id.")
     await ws_manager.broadcast(
         "feedback",
@@ -677,7 +702,12 @@ async def record_feedback(req: FeedbackRequest, _: Guarded) -> dict[str, Any]:
         trajectory_id=req.trajectory_id,
         rating=req.rating,
     )
-    return {"status": "success", "trajectory_id": req.trajectory_id, "rating": req.rating}
+    return {
+        "status": "success",
+        "trajectory_id": req.trajectory_id,
+        "rating": req.rating,
+        "reason": req.reason.strip().lower(),
+    }
 
 
 # --------------------------------------------------------------------------
@@ -793,6 +823,14 @@ async def list_agents(_: Guarded) -> dict[str, Any]:
 async def list_tools(_: Guarded) -> dict[str, Any]:
     tools = tool_registry.describe()
     return {"status": "success", "count": len(tools), "tools": tools}
+
+
+@app.get("/api/v1/briefing", tags=["alerts"])
+async def latest_briefing(_: Guarded) -> dict[str, Any]:
+    """Delivery status for the latest daily briefing. The text stays on the mission."""
+    from app.alerts import briefing as briefing_job
+
+    return {"status": "success", "delivery": briefing_job.latest()}
 
 
 @app.get("/api/v1/alerts", tags=["alerts"])

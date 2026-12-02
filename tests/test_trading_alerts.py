@@ -329,7 +329,9 @@ def test_briefing_sections_carry_as_of_and_do_not_invent(inbox) -> None:
         generated_at=generated,
     )
     sections = {section.name: section for section in briefing.assemble(inputs)}
-    assert set(sections) == {"market", "signals", "positions", "performance", "alerts"}
+    assert set(sections) == {
+        "market", "signals", "positions", "performance", "alerts", "todos", "watchers",
+    }
     assert sections["market"].as_of == "unknown"
     assert sections["market"].text == "unavailable"
     assert "100.00" not in sections["market"].render()
@@ -347,10 +349,10 @@ def test_briefing_sections_carry_as_of_and_do_not_invent(inbox) -> None:
     mission = mission_store.get_mission(mission_id)
     assert mission is not None
     assert mission.status.value == "COMPLETED"
-    for name in ("market", "signals", "positions", "performance", "alerts"):
+    for name in ("market", "signals", "positions", "performance", "alerts", "todos", "watchers"):
         assert f"[{name}] as_of" in mission.summary
     tasks = mission_store.list_tasks(mission_id)
-    assert len(tasks) == 5
+    assert len(tasks) == 7
     assert {task.status for task in tasks} == {TaskStatus.SUCCESS}
     assert "ETHUSDT" not in mission.summary
     assert "100.00" not in mission.summary
@@ -365,7 +367,7 @@ def test_unavailable_reads_do_not_invent_a_performance_figure() -> None:
         generated_at=_at(8, 0),
     )
     rendered = "\n".join(section.render() for section in briefing.assemble(inputs))
-    assert rendered.count("as_of unknown") == 4
+    assert rendered.count("as_of unknown") == 6
     assert "unavailable" in rendered
     assert "sample size" not in rendered
     assert "BTCUSDT" not in rendered
