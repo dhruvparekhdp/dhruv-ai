@@ -62,12 +62,12 @@ def test_claude_import_api_requires_owner_review_and_never_exposes_assistant_tex
     assert accepted.json()["candidate"]["status"] == "accepted"
     assert any(row["value"] == "my project is cedar" for row in memory_store.list_all("user"))
 
-    needs_confirmation = client.delete(
-        f"/api/v1/imports/claude/{body['batch_id']}", json={"confirm": False}
+    needs_confirmation = client.request(
+        "DELETE", f"/api/v1/imports/claude/{body['batch_id']}", json={"confirm": False}
     )
     assert needs_confirmation.status_code == 400
-    deleted = client.delete(
-        f"/api/v1/imports/claude/{body['batch_id']}", json={"confirm": True}
+    deleted = client.request(
+        "DELETE", f"/api/v1/imports/claude/{body['batch_id']}", json={"confirm": True}
     )
     assert deleted.status_code == 200
     assert deleted.json()["removed"] == 1
