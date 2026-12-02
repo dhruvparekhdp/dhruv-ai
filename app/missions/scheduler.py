@@ -30,6 +30,7 @@ from app.missions.models import (
     Task,
     TaskStatus,
     new_mission_id,
+    new_task_id,
 )
 from app.missions.planner import plan_mission
 from app.services.websocket_manager import ws_manager
@@ -78,6 +79,31 @@ class MissionScheduler:
                 mission_id=mission.mission_id, status=mission.status.value,
             )
         return mission
+
+    def admit_follow_up(self, mission: Mission, parent: Task, *, agent_id: str, objective: str) -> str:
+        """Record a follow-up task, or refuse it when it would pass `max_depth`."""
+        nxt = parent.depth + 1
+        if nxt > mission.budget.max_depth:
+            store.log_message(
+                mission_id=mission.mission_id,
+                task_id=parent.task_id,
+                sender=agent_id,
+                receiver="orchestrator",
+                action="task.refused",
+                payload={"reason": f"depth {nxt} exceeds max_depth {mission.budget.max_depth}"},
+                status="FAILED",
+            )
+            return ""
+        task = Task(
+            task_id=new_task_id(),
+            mission_id=mission.mission_id,
+            agent_id=agent_id,
+            objective=objective,
+            depth=nxt,
+            status=TaskStatus.PENDING,
+        )
+        store.create_tasks([task])
+        return task.task_id
 
     def start(self, mission_id: str) -> None:
         """Run a mission in the background so the API returns immediately."""

@@ -118,8 +118,12 @@ class Upstream:
 
 
 @pytest.fixture
-def upstream() -> Any:
+def upstream(monkeypatch: pytest.MonkeyPatch) -> Any:
     server = Upstream().start()
+    from urllib.parse import urlsplit
+
+    parsed = urlsplit(server.url)
+    monkeypatch.setenv("JARVIS_NET_ALLOW", f"{parsed.hostname}:{parsed.port}")
     try:
         yield server
     finally:

@@ -27,8 +27,10 @@ from app.core.db import (
     execute_script,
     fetch_all,
     fetch_one,
-    get_conn,
     is_postgres,
+)
+from app.core.db import (
+    get_memory_conn as get_conn,
 )
 from app.memory.embeddings import embedder, pack
 from app.memory.secrets import secret_label
@@ -470,32 +472,42 @@ def candidates(
     scope: str = "",
     scope_key: str = "",
     *,
+    scopes: list[tuple[str, str]] | None = None,
     mission_id: str = "",
     owner_all: bool = False,
+    owner_mission: bool = False,
     owner_inspect: bool = False,
 ) -> list[dict[str, Any]]:
     """Current rows plus embeddings, for search to score in memory.
 
-    An omitted scope is user and project facts only. It is not every mission.
-    A mission search without its own key fails closed. The owner panel opts
-    into a wider read with `owner_all` or `owner_inspect`; agent tools cannot.
-
-    Fetching and ranking in Python keeps one implementation across both
-    backends. At personal scale this is trivially fast -- a few thousand
-    384-float vectors score in milliseconds. Revisit only if the corpus grows
-    past ~100k entries.
+    An omitted scope is user and project only. Mission scratch is included
+    only when a scope list or mission id names that mission, or when the
+    owner panel asks. An empty scope list means no rows, not every row.
     """
     sql = f"SELECT {_FIELDS}, embedding FROM memory_entries WHERE {_CURRENT}"
     params: list[Any] = [_now()]
     if owner_all:
-        if scope not in ("", "all") or scope_key or mission_id:
+        if scope not in ("", "all") or scope_key or mission_id or scopes or owner_mission:
             raise MemoryError_("an owner-wide search cannot be combined with another filter")
+    elif owner_mission or (owner_inspect and scope == "mission" and not scope_key):
+        sql += " AND scope = 'mission'"
+    elif scopes is not None:
+        if not scopes:
+            return []
+        clauses: list[str] = []
+        for item_scope, item_key in scopes:
+            validate_scope(item_scope)
+            if item_scope == "mission":
+                if not item_key:
+                    raise MemoryError_("mission scope requires a scope_key")
+                clauses.append("(scope = ? AND scope_key = ?)")
+                params.extend([item_scope, item_key])
+            else:
+                clauses.append("scope = ?")
+                params.append(item_scope)
+        sql += " AND (" + " OR ".join(clauses) + ")"
     elif scope == "mission" and not scope_key:
-        if not owner_inspect:
-            raise MemoryError_("mission search requires a scope_key")
-        validate_scope(scope)
-        sql += " AND scope = ?"
-        params.append(scope)
+        raise MemoryError_("mission scope requires a scope_key")
     elif scope:
         validate_scope(scope)
         sql += " AND scope = ?"

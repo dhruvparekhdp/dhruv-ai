@@ -1,5 +1,7 @@
 # Plan — October 2026
 
+> **Superseded for build order by [`MASTER-PLAN.md`](MASTER-PLAN.md) (1 Dec 2026); kept as history.**
+
 The current plan. Supersedes the phase ordering in [`ROADMAP.md`](ROADMAP.md) where they disagree;
 the roadmap stays as the long list of what Jarvis could become.
 

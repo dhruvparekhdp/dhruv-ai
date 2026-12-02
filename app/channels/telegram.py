@@ -33,8 +33,6 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
-import httpx
-
 from app.core.db import ddl_types, execute, execute_script, fetch_one, get_conn
 from app.todos import reminders
 from app.todos import store as todo_store
@@ -378,9 +376,10 @@ class ConflictError(RuntimeError):
 
 
 async def _http_transport(method: str, payload: dict[str, Any]) -> dict[str, Any]:
+    from app.core.netguard import request
+
     url = f"{TELEGRAM_API}/bot{reminders._token()}/{method}"
-    async with httpx.AsyncClient(timeout=POLL_SECONDS + 10) as client:
-        response = await client.post(url, json=payload)
+    response = await request("POST", url, json=payload, timeout_seconds=POLL_SECONDS + 10)
     if response.status_code == 409:
         raise ConflictError(response.text)
     response.raise_for_status()

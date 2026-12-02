@@ -88,8 +88,10 @@ def search(
     *,
     scope: str = "",
     scope_key: str = "",
+    scopes: list[tuple[str, str]] | None = None,
     mission_id: str = "",
     owner_all: bool = False,
+    owner_mission: bool = False,
     owner_inspect: bool = False,
     limit: int = 8,
 ) -> dict[str, Any]:
@@ -107,8 +109,10 @@ def search(
     docs = store.candidates(
         scope=scope,
         scope_key=scope_key,
+        scopes=scopes,
         mission_id=mission_id,
         owner_all=owner_all,
+        owner_mission=owner_mission,
         owner_inspect=owner_inspect,
     )
     if not docs:

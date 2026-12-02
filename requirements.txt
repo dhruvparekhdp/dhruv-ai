@@ -7,11 +7,15 @@ pydantic==2.12.5
 PyYAML==6.0.2                  # declarative agent definitions
 httpx==0.28.1                  # web.fetch, and fastapi.testclient
 Pillow==13.0.0                  # pinned above vulnerable transitive versions
+cryptography>=42               # Fernet encryption for provider credentials at rest
 
 # LLM providers. Both are optional at runtime: the engine router degrades to a
 # local fallback when no key is configured.
 groq==0.15.0
 google-genai==2.34.0
+
+# Intel macOS currently needs the last release line with published wheels.
+cryptography<49; sys_platform == "darwin" and platform_machine == "x86_64"
 
 # Postgres driver. Unused while DATABASE_URL is unset, but present so pointing
 # at a Postgres instance is a one-env-var change with no code edit.
@@ -21,3 +25,4 @@ psycopg[binary]==3.2.3
 # runtime: if the model cannot be fetched, memory search falls back to
 # keyword-only rather than failing.
 fastembed==0.9.1
+

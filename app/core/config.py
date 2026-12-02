@@ -109,6 +109,9 @@ class Settings:
     # Empty  -> local SQLite file (ephemeral on Render's free tier).
     # postgres://... -> Neon/any Postgres, and telemetry survives redeploys.
     database_url: str
+    # Optional separate Neon project for user/project memory. When unset,
+    # memory shares the primary application database.
+    memory_database_url: str
     sqlite_path: str
 
     # --- HTTP surface ----------------------------------------------------
@@ -161,7 +164,7 @@ def get_settings() -> Settings:
         groq_api_key=_env("GROQ_API_KEY"),
         gemini_api_key=_env("GEMINI_API_KEY"),
         groq_model=_env("GROQ_MODEL", "openai/gpt-oss-120b"),
-        gemini_model=_env("GEMINI_MODEL", "gemini-2.5-flash"),
+        gemini_model=_env("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         search_api_key=_env("SEARCH_API_KEY"),
         ollama_base_url=_env("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
         ollama_model=_env("OLLAMA_MODEL", "qwen2.5:7b-instruct"),
@@ -182,6 +185,7 @@ def get_settings() -> Settings:
             "JARVIS_LOGIN_BACKOFF_MAX_SECONDS", 15 * 60, minimum=1
         ),
         database_url=_env("DATABASE_URL"),
+        memory_database_url=_env("MEMORY_DATABASE_URL"),
         sqlite_path=_env("JARVIS_DB_PATH", "jarvis_system.db"),
         cors_origins=origins,
         cors_wildcard_ignored=wildcard_ignored,

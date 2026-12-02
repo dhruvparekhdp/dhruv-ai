@@ -29,13 +29,14 @@ _ASSIGNMENT = re.compile(r"^([A-Z][A-Z0-9_]*)=(.*)$")
 _COMMENTED_ASSIGNMENT = re.compile(r"^\s*#\s*[A-Z][A-Z0-9_]*=")
 _SKIP_DIRS = frozenset({
     ".git", ".venv", ".tools", "__pycache__", ".mypy_cache", ".ruff_cache", ".pytest_cache",
+    "dhruv-ai", "tmp", "output",
 })
 
 
 def _python_files() -> list[Path]:
     files: list[Path] = []
     for path in ROOT.rglob("*.py"):
-        if any(part in _SKIP_DIRS for part in path.parts):
+        if any(part in _SKIP_DIRS for part in path.relative_to(ROOT).parts):
             continue
         files.append(path)
     return files

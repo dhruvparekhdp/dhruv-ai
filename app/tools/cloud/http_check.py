@@ -5,8 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-import httpx
-
+from app.core.netguard import NetGuardError, request
 from app.tools.policy import PolicyLevel
 from app.tools.registry import Capability, Risk, ToolError, tool
 
@@ -53,12 +52,14 @@ async def http_check(
     url: str,
     expect_status: int = 200,
     expect_json_path: str = "",
+    **_: Any,
 ) -> str:
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
-            response = await client.get(url)
-    except httpx.HTTPError as exc:
-        raise ToolError(f"request failed: {exc}") from exc
+        response = await request("GET", url, timeout_seconds=TIMEOUT)
+    except NetGuardError as exc:
+        raise ToolError(str(exc)) from exc
+    except Exception as exc:
+        raise ToolError(f"request failed: {type(exc).__name__}") from exc
 
     ok = response.status_code == expect_status
     detail = f"status={response.status_code}"

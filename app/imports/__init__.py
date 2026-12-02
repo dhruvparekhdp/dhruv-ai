@@ -1,1 +1,1 @@
-"""Private import quarantine. Nothing here is a fact until it is accepted."""
+"""Archive intake. Members are inspected, and nothing is a fact until it is accepted."""

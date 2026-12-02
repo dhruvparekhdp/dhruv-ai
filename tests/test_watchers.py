@@ -24,17 +24,11 @@ async def test_watcher_alerts_only_on_state_change(watchers_db, monkeypatch):
         def json(self):
             return {}
 
-    class FakeClient:
-        async def __aenter__(self):
-            return self
+    async def fake_request(method: str, url: str, **kwargs: object) -> FakeResponse:
+        del method, url, kwargs
+        return FakeResponse()
 
-        async def __aexit__(self, *args):
-            return False
-
-        async def get(self, url):
-            return FakeResponse()
-
-    monkeypatch.setattr("app.watchers.runner.httpx.AsyncClient", lambda **kw: FakeClient())
+    monkeypatch.setattr("app.watchers.runner.request", fake_request)
 
     first = await run_watchers()
     assert first["checked"] == 1
