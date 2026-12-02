@@ -36,6 +36,7 @@ from app.agent.orchestrator import orchestrator
 from app.agents.registry import registry as agent_registry
 from app.alerts import store as alert_store
 from app.brain.routes import router as brain_router
+from app.imports.routes import router as import_router
 from app.channels import telegram as telegram_channel
 from app.core import usage as usage_ledger
 from app.core.config import get_settings
@@ -272,6 +273,7 @@ app.add_middleware(CorrelationMiddleware)
 # and leaving it open would expose client records on a reachable host.
 app.include_router(agency_router, prefix="/api/agency")
 app.include_router(brain_router, prefix="/api/v1")
+app.include_router(import_router, prefix="/api/v1")
 
 Guarded = Annotated[None, Depends(require_passcode)]
 
