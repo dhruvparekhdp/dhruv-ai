@@ -32,7 +32,8 @@ TEST_DATABASE_URL = os.getenv("JARVIS_TEST_DATABASE_URL", "").strip()
 # Dropped and recreated between tests so each one starts empty.
 _TABLES = (
     "tool_executions", "mood_checkins", "agent_trajectories", "sessions",
-    "agent_messages", "approvals", "tasks", "missions", "memory_audit", "llm_calls", "memory_entries",
+    "agent_messages", "approvals", "tasks", "missions", "memory_audit", "llm_calls",
+    "memory_candidates", "episodes", "procedures", "memory_entries",
     "nodes", "node_enrolments", "todos", "todo_tracks",
     "device_reports", "channel_state",
     "watcher_checks", "watchers", "schedule_jobs",
@@ -49,6 +50,7 @@ _TABLES = (
     "agy_contacts", "agy_clients", "agy_brands", "agy_schema_migrations",
     "work_tasks",
     "alerts",
+    "briefing_deliveries",
     "project_workspaces",
     "project_workspace_grants",
     "project_workspace_events",

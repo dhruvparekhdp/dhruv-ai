@@ -200,14 +200,14 @@ def test_oversize_body_is_rejected(client, monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_upload_content_types_are_rejected(client) -> None:
-    """No route accepts a file. A file-shaped body is a type error, not a parse."""
+    """Disallowed file-shaped bodies are rejected as unsupported media types."""
     png = client.post(
         "/api/v1/session/start",
         content=b"\x89PNG\r\n",
         headers={"Content-Type": "image/png"},
     )
     assert png.status_code == 415
-    assert png.json()["detail"] == "This server does not accept file uploads."
+    assert png.json()["detail"] == "This server does not accept this file type."
 
     form = client.post(
         "/api/v1/session/start",

@@ -5,8 +5,8 @@ Anything else has to be named in JARVIS_CORS_ORIGINS. A `*` is ignored: pairing
 it with Access-Control-Allow-Credentials would let any website call the API
 with the operator's cookies.
 
-There is no upload route. Bodies that claim to be a file are rejected, and
-every body is capped, so a client cannot pin the worker with a huge payload.
+The sole file route accepts a bounded Claude export for owner review. Other
+file-shaped bodies are rejected, and every request is capped.
 
 Mission starts and model calls share one process-local window each. This is a
 single-user system; a per-IP bucket would let a client rotate addresses around
@@ -226,11 +226,19 @@ class RequestGuardMiddleware:
             return
 
         headers = Headers(scope=scope)
-        if is_disallowed_upload(headers.get("content-type")):
-            await _send_json(send, 415, "This server does not accept file uploads.")
+        claude_import = (
+            scope.get("method") == "POST"
+            and scope.get("path") == "/api/v1/imports/claude/preview"
+        )
+        media_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        allowed_claude_types = {"application/zip", "application/x-zip-compressed"}
+        if is_disallowed_upload(media_type) and not (
+            claude_import and media_type in allowed_claude_types
+        ):
+            await _send_json(send, 415, "This server does not accept this file type.")
             return
 
-        max_bytes = get_settings().max_body_bytes
+        max_bytes = 8 * 1024 * 1024 if claude_import else get_settings().max_body_bytes
         raw_length = headers.get("content-length")
         if raw_length is not None:
             try:
