@@ -65,8 +65,8 @@ from app.core.security import (
 from app.core.structured_log import configure_logging
 from app.core.telemetry import telemetry
 from app.devices import store as device_store
-from app.imports.routes import router as import_router
 from app.devices.store import DeviceError
+from app.imports.routes import router as import_router
 from app.memory import search as memory_search
 from app.memory import store as memory_store
 from app.missions import store as mission_store
