@@ -5,7 +5,7 @@ import Security
 /// app's port (crypto-signal-engine/ios-port), which is where this was first
 /// written and reviewed.
 ///
-/// `kSecAttrAccessibleAfterFirstUnlockThisDevice`: readable once the phone has
+/// `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`: readable once the phone has
 /// been unlocked since boot, so a Shortcuts automation can use the passcode
 /// while the phone sits locked in a pocket. `ThisDevice` means it never syncs
 /// to iCloud Keychain and never reappears on another phone.
@@ -32,7 +32,7 @@ struct KeychainStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: key,
             kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDevice,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
         let status = SecItemAdd(query as CFDictionary, nil)
         guard status == errSecSuccess else { throw KeychainError.unexpectedStatus(status) }

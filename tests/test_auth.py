@@ -23,6 +23,7 @@ NO_AUTH = {"X-Jarvis-Passcode": ""}
 
 # The lock screen has to load, and uptime probes have to run. Nothing else.
 _PUBLIC_EXACT = {"/health", "/", "/favicon.ico", "/manifest.json", "/sw.js"}
+_LOCAL_ONLY_EXACT = {"/local/passcode"}
 
 
 def _clear_settings() -> None:
@@ -244,7 +245,7 @@ def test_every_protected_route_is_401_without_auth(client) -> None:
         if not isinstance(route, APIRoute):
             continue
         path = _filled(route.path)
-        if route.path in _PUBLIC_EXACT or route.path.startswith("/static/"):
+        if route.path in _PUBLIC_EXACT or route.path in _LOCAL_ONLY_EXACT or route.path.startswith("/static/"):
             continue
         for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
             kwargs: dict = {"headers": NO_AUTH}
@@ -254,6 +255,9 @@ def test_every_protected_route_is_401_without_auth(client) -> None:
             assert response.status_code == 401, f"{method} {path} -> {response.status_code} {response.text}"
             assert response.json()["detail"]
             seen.append(f"{method} {route.path}")
+
+    # Local recovery is deliberately concealed from non-loopback callers.
+    assert client.get("/local/passcode").status_code == 404
 
     # The sweep has to actually cover the surface, not an empty router.
     assert "GET /api/v1/greeting" in seen
@@ -298,6 +302,14 @@ def test_login_issues_a_bearer_token_that_authorizes(client) -> None:
 
     with client.websocket_connect(f"/ws/logs?token={token}") as ws:
         assert json.loads(ws.receive_text())["event"] == "system"
+
+
+def test_log_socket_answers_application_heartbeat(client: TestClient) -> None:
+    token = client.post("/api/v1/auth/login", json={"passcode": TEST_PASSCODE}).json()["token"]
+    with client.websocket_connect(f"/ws/logs?token={token}") as ws:
+        assert json.loads(ws.receive_text())["message"] == "Log stream connected."
+        ws.send_text(json.dumps({"type": "ping"}))
+        assert json.loads(ws.receive_text()) == {"type": "pong"}
 
 
 def test_logout_revokes_the_token_only(client) -> None:

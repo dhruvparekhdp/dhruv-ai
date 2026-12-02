@@ -8,6 +8,7 @@ import Observation
 /// so App Intents, which run without any SwiftUI environment, see exactly what
 /// the app sees.
 enum ConnectionStore {
+    static let defaultServerURL = "https://52.62.37.4/jarvis"
     private static let urlKey = "jarvis.serverURL"
     private static let passcodeKey = "jarvis.passcode"
     private static let keychain = KeychainStore()

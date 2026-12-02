@@ -1,5 +1,20 @@
 # Decision log
 
+## Decision id map (1 Dec 2026)
+
+The brain stack and the sprint stack both numbered from D-041. The sprint-stack numbers stay. The brain-stack numbers moved:
+
+| Former id on `cursor/local-first-thinking` | Current id |
+|---|---|
+| D-041 task workspace | D-052 |
+| D-042 project sandbox | D-053 |
+| D-043 omitted memory scope | stated in D-043 |
+| D-044 brain continuity | D-054 |
+| D-045 OCR evidence | D-055 |
+| D-046 daily briefing | D-056 |
+| D-047 keyless search | D-057 |
+
+
 Why this system is shaped the way it is. Read before changing architecture — several entries exist
 because the obvious choice was wrong for a non-obvious reason.
 
@@ -643,9 +658,90 @@ reported as unavailable or invalid, and the field list stays empty.
 The token is `OCR_API_TOKEN`, read at call time. The local path is not sent;
 only the file's base name is. The tool is capability READ and risk SAFE.
 
+## D-041 · Chat answers through the assistant's tools and climbs a ladder
+
+Chat used a single completion with no tools, so "what is my iPhone's battery"
+was answered from general knowledge while the check-in sat in the database.
+Chat now runs the assistant definition through `AgentRunner`, renamed `chat`
+for budgeting, with no approval hook: external and dangerous tools are refused
+in chat and stay mission-only. Mood replies keep the plain completion.
+
+When a turn cannot finish with its own tools and knowledge, the model climbs:
+`brain.escalate` (one re-run on the deep chain, which cannot escalate again),
+`missions.propose` (the orchestrator, not the model, dispatches it through
+`MissionScheduler` under the missions rate limit), then `skills.request`
+(filed in `skill_requests`, one row per skill, ranked by `times_hit`, read at
+`GET /api/v1/skill-requests` for sprint planning). The first two are requests
+read from the run's tool log after the turn; their handlers act on nothing.
+These three tools are added to chat at runtime and are never in an agent YAML,
+because inside a mission there is nobody downstream to act on them.
+
+## D-042 · Wikipedia and Wikidata are read without an approval
+
+Owner decision, 1 Dec 2026. "Who is Narendra Modi" should not wait on an
+approval card. `knowledge.lookup` is policy READ, not EXTERNAL, and runs in
+chat. That is safe only because of how narrow it is: the three endpoints are
+constants in `app/tools/cloud/knowledge.py`, redirects are not followed, the
+model supplies nothing but the topic text, and the response is read-only
+encyclopedic content. Any tool where the model chooses the URL (`web.fetch`,
+`web.search`, a browser) stays EXTERNAL and parks for approval.
+
+Two honesty rules come with it. Search ranking is not trusted for names (the
+top hit for "Narendra Modi India" is his wife's article), so a title must
+match the words asked; otherwise the extract is withheld and the user is told
+there is no article. For a person, current roles come from Wikidata and the
+ones Wikipedia's own description mentions are explained first, so a Prime
+Minister is not introduced by a parliament seat. A Wikidata outage drops the
+roles, not the answer.
+
+## D-043 · Outbound HTTP is public, pinned, and explicit
+
+Every outbound call except the adapter's own retry loop goes through
+`app/core/netguard.py`. The adapter pins its base URL with the same rules
+before it connects. A name is resolved once per hop and the connection uses
+that address. Private, loopback, link-local, CGNAT, metadata, and IPv6
+unique-local addresses are refused, including on redirects. An owner allowlist
+(`JARVIS_NET_ALLOW`, `host:port`) is the only exception, so a tailnet Ollama
+can be named without opening the rest of the private network.
+
+The first-passcode page also refuses `X-Real-IP`. Memory search with no scope
+is user and project only; a mission sees only the scopes in its agent file,
+and chat never sees mission scratch. `extract_document` reads only
+`JARVIS_UPLOAD_DIR`. A missing provider-key file is not replaced when rows
+already exist. Follow-up tasks stop at `Budget.max_depth`. Watchers wait for
+their own interval. Logs redact bot tokens, bearer values, database URLs, and
+configured provider keys. There is no JWT signing secret in this build.
+
+## D-051 · The next sprints start as local contracts, not as finished products
+
+D-044 through D-050 stay reserved for the projects track (trading reads, control-v1,
+and the permission center). This decision does not take those numbers.
+
+Owner request, 1 Dec 2026: start every remaining sprint. The ones that need a
+machine, an engine repository, AWS, or a model download are recorded as
+blocked. The local contracts that can be tested here are:
+
+- The persona is `config/persona.yaml`, loaded at startup and appended to the
+  chat and mood prompts. A bad file refuses to load.
+- Session context is assembled per source, capped, and wrapped so source text
+  cannot grant a tool. Private sources are dropped for a public-only provider.
+- Times shown to the owner use Asia/Kolkata.
+- `validate_plan` rejects a cycle, an unknown agent, a dangling dependency,
+  and a plan over the budget. The planner still flattens a bad graph until
+  the existing mission test is replaced with a one-shot re-plan.
+- `permission_policy` is seeded from the current tool levels and never
+  overwrites a row. `check_permission` is unchanged.
+- A trade proposal is stored only for a paper book. Live is refused. Risk
+  checks are pure functions and hash the same verdict for the same inputs.
+- The privacy inventory counts tables that exist and says "not created" for
+  the rest. Health signals stay off. A dataset id must be on the allowlist.
+  An import zip cannot contain `..`. A procedure record is not executable.
+  The fleet kill switch refuses new dispatch. Other projects report
+  unconfigured until they are connected.
+
 ---
 
-## D-041 · A task workspace is read before it is run
+## D-052 · A task workspace is read before it is run
 
 `POST /api/v1/project-workspaces` reserves one empty directory under
 `JARVIS_WORKSPACE_ROOT` and records it for a mission and task. The directory
@@ -662,7 +758,7 @@ starts a process.
 
 ---
 
-## D-042 · Project checks run in a sandbox or not at all
+## D-053 · Project checks run in a sandbox or not at all
 
 Repository intake copies a public HTTPS repository, or a directory under
 `JARVIS_LOCAL_REPOS`, into the task workspace. The copy is shallow for a
@@ -684,17 +780,70 @@ are not grant categories.
 
 ---
 
-## D-043 · An omitted memory scope is not every mission
+## D-054 · Brain continuity stays reviewable and bounded
 
-`memory.search` used to treat a missing scope as the whole store. A mission
-agent could then read another mission's scratch notes. Retrieval now filters
-before ranking:
+Session history is read from telemetry for that session. It is not a second
+conversation log, and the client does not submit it. The character contract
+is a versioned file, snapshotted onto the trajectory.
 
-- no scope: current `user` and `project` facts only
-- no scope, inside a mission: those facts plus that mission's own `scope_key`
-- `scope=mission` without a key: refused, except the authenticated owner panel
-  when it explicitly asks to inspect mission notes
-- `scope=all`: the owner panel only, and only when that value is sent
+"Remember that ..." creates a memory candidate. Accepting it writes a fact
+through the existing memory store. Consolidation may propose preferences. It
+does not write facts, and the same trajectory set returns the same episode.
 
-The Memory panel's unfiltered list is still the owner's inspection view. Agent
-tools cannot ask for it.
+A reviewed procedure can answer with a fixed reply. It cannot run a tool or
+skip a dangerous-tool approval. Research mode may make one external call
+after the local model, plus one failover if that call fails. Fast chat keeps
+the existing provider chain. Local mode does not leave the machine.
+
+---
+
+## D-055 · OCR evidence stays in the OCR service
+
+Jarvis does not parse documents itself. It uploads one file to the OCR
+service's `/v1/documents` API, polls that document, and reads evidence.
+The API key stays in `OCR_API_TOKEN` and is sent as `X-API-Key`. The upload
+is not retried. A duplicate hash returns the existing document.
+
+Extracted text is untrusted evidence for the current call. A low-confidence
+or missing field is not a fact. The tool may suggest a memory and does not
+write one. Customer files stay in the OCR tenant store.
+
+---
+
+## D-056 · The daily briefing is opt-in and at most once
+
+The briefing job wakes hourly and then applies the IST clock, quiet hours,
+and a delivery row keyed by the local date. Quiet hours do not write that
+row, so the same day can still send once quiet hours end. A claimed day is
+not sent again after a retry or a restart.
+
+`JARVIS_BRIEFING` must be set to 1. The message lists due todo titles and
+watcher names with their last state. It does not include todo notes or
+watcher URLs. Market and portfolio sections stay unavailable until a verified
+read-only feed exists. A missing read is unavailable, not a zero balance.
+Delivery status is `GET /api/v1/briefing`. The text itself stays on the mission.
+
+---
+
+## D-057 · Search does not require a paid key
+
+`web.search` uses `SEARXNG_URL` when it is set. That URL is the operator's
+choice, so a loopback SearXNG is allowed. If it is unset and `SEARCH_API_KEY`
+is set, the call uses Tavily. If both are unset, the query is not sent and
+the result says unavailable. Page scraping is not the basic path. A failed
+response is reported. Results are not invented.
+
+Snippets are not page reads. `web.fetch` follows redirects one hop at a time
+and refuses private, loopback, and metadata addresses. Page text and search
+text are untrusted evidence.
+
+A query that looks like a secret or a private identifier is not transmitted.
+Ordinary searches still require approval because the tool is external.
+
+Arithmetic and one exact stored user fact are answered in Python. Those turns
+do not call Groq or Gemini. Research mode is still one deliberate external
+model call, plus one failover.
+
+A Claude export is quarantined and previewed. Only an accepted user proposal
+becomes memory. Assistant text does not. Deleting the import deletes the
+derived fact, and the memory audit keeps the deletion.

@@ -51,6 +51,8 @@ class AgentDefinition:
     budget: Budget = field(default_factory=Budget)
     #: Empty for ordinary agents. "trading_summary" turns on output checks.
     output_contract: str = ""
+    #: Scopes this agent may search while it is inside a mission.
+    memory_scopes: list[str] = field(default_factory=lambda: ["mission"])
 
     def describe(self) -> dict[str, Any]:
         return {
@@ -61,6 +63,7 @@ class AgentDefinition:
             "capabilities": sorted(c.value for c in self.capabilities),
             "model_preference": self.model_preference,
             "budget": self.budget.as_dict(),
+            "memory_scopes": list(self.memory_scopes),
         }
 
 
@@ -107,6 +110,11 @@ def _parse(raw: dict[str, Any], source: str) -> AgentDefinition:
             f"{source}: output_contract must be empty or 'trading_summary'"
         )
 
+    memory_scopes = [str(item) for item in (raw.get("memory_scopes") or ["mission"])]
+    unknown_scopes = [item for item in memory_scopes if item not in {"user", "project", "mission"}]
+    if unknown_scopes:
+        raise AgentDefinitionError(f"{source}: unknown memory scope(s) {unknown_scopes}")
+
     return AgentDefinition(
         id=raw["id"],
         name=raw["name"],
@@ -117,6 +125,7 @@ def _parse(raw: dict[str, Any], source: str) -> AgentDefinition:
         model_preference=preference,
         budget=Budget.from_dict(raw.get("budget")),
         output_contract=output_contract,
+        memory_scopes=memory_scopes,
     )
 
 

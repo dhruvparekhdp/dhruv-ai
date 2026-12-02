@@ -121,6 +121,19 @@ def set_state(name: str, state: State) -> None:
         )
 
 
+def last_checked_at(name: str) -> str | None:
+    with get_conn() as conn:
+        row = fetch_one(
+            conn,
+            "SELECT checked_at FROM watcher_checks WHERE watcher_name = ?"
+            " ORDER BY checked_at DESC, check_id DESC LIMIT 1",
+            (name,),
+        )
+    if row is None:
+        return None
+    return str(row["checked_at"])
+
+
 def record_check(
     *,
     watcher_name: str,

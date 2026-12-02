@@ -63,6 +63,10 @@ async def execute_tool(
     call = dict(arguments)
     call["_mission_id"] = mission_id
     call["_agent_id"] = agent_id
+    from app.agents.registry import registry as agent_registry
+
+    definition = agent_registry.get(agent_id)
+    call["_memory_scopes"] = list(definition.memory_scopes) if definition is not None else ["mission"]
 
     if tool.requires_node:
         return await _dispatch_to_node(tool.name, tool.node_capability, tool.untrusted, call)

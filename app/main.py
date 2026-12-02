@@ -12,21 +12,26 @@ replaced without touching the backend.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 import os
+import secrets
+import threading
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import parse_qs
 
 from agency.migrate import migrate_up
 from agency.router import router as agency_router
 from agency.seed import seed_if_empty
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -35,11 +40,13 @@ from app.agent import prompts
 from app.agent.orchestrator import orchestrator
 from app.agents.registry import registry as agent_registry
 from app.alerts import store as alert_store
+from app.brain.routes import router as brain_router
 from app.channels import telegram as telegram_channel
+from app.core import auth_store, provider_secrets
 from app.core import usage as usage_ledger
 from app.core.config import get_settings
 from app.core.correlation import CorrelationMiddleware
-from app.core.db import ping_database
+from app.core.db import ping_database, ping_memory_database
 from app.core.http_guard import (
     RequestGuardMiddleware,
     SecurityHeadersMiddleware,
@@ -56,15 +63,19 @@ from app.core.security import (
     auth_error,
     authorize,
     enforce_startup_policy,
+    is_loopback,
     issue_token,
     presented_token,
     require_passcode,
+    reset_auth_state,
     revoke_token,
 )
 from app.core.structured_log import configure_logging
 from app.core.telemetry import telemetry
 from app.devices import store as device_store
 from app.devices.store import DeviceError
+from app.gaps import store as gap_store
+from app.gaps.store import GapError
 from app.memory import search as memory_search
 from app.memory import store as memory_store
 from app.missions import store as mission_store
@@ -103,6 +114,9 @@ configure_logging()
 log = logging.getLogger("jarvis")
 
 STATIC_DIR = Path(__file__).parent / "static"
+_LOCAL_SETUP_TOKENS: dict[str, tuple[str, float]] = {}
+_LOCAL_SETUP_LOCK = threading.Lock()
+_LOCAL_SETUP_TTL_SECONDS = 15 * 60
 
 
 @asynccontextmanager
@@ -119,13 +133,23 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         log.error("%s", exc)
         raise
 
+    from app.agent.persona import load_persona
+
+    load_persona()
     telemetry.init_db()
+    provider_secrets.init_db()
+    orchestrator.reload_provider_engines()
+    auth_store.init_db()
+    from app.brain import init_db as init_brain
+
+    init_brain()
     usage_ledger.init_db()
     mission_store.init_db()
     memory_store.init_db()
     node_store.init_db()
     todo_store.init_db()
     device_store.init_db()
+    gap_store.init_db()
     telegram_channel.init_db()
     schedule_store.init_db()
     watcher_store.init_db()
@@ -133,6 +157,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     workspace_store.init_db()
     workspace_access.init_db()
     alert_store.init_db()
+    from app.alerts import briefing as briefing_job
+
+    briefing_job.init_db()
 
     # Only writes on a genuinely empty table, so a restart neither duplicates
     # the backlog nor resurrects finished work.
@@ -216,6 +243,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if schedule_enabled:
         schedule_runner.register("reminders", schedule_jobs.run_reminders)
         schedule_runner.register("watchers", schedule_jobs.run_watcher_job)
+        schedule_runner.register("consolidate", schedule_jobs.run_consolidation)
+        schedule_runner.register("briefing", schedule_jobs.run_daily_briefing)
         schedule_task = asyncio.create_task(schedule_runner.run_loop(), name="schedule-loop")
     else:
         log.info("Background schedule disabled by JARVIS_SCHEDULE.")
@@ -262,6 +291,7 @@ app.add_middleware(CorrelationMiddleware)
 # itself: this path is not under /api/v1, where the rest of the gate lives,
 # and leaving it open would expose client records on a reachable host.
 app.include_router(agency_router, prefix="/api/agency")
+app.include_router(brain_router, prefix="/api/v1")
 
 Guarded = Annotated[None, Depends(require_passcode)]
 
@@ -290,6 +320,30 @@ class LoginRequest(BaseModel):
     passcode: str = Field(default="", max_length=500)
 
 
+class PasscodeChangeRequest(BaseModel):
+    # A long numeric passcode is supported; require enough length for a
+    # public endpoint rather than accepting a short PIN such as 112233.
+    new_passcode: str = Field(min_length=20, max_length=500)
+
+
+class ProviderKeyRequest(BaseModel):
+    provider: str = Field(pattern="^[a-z0-9][a-z0-9_-]{0,39}$")
+    api_key: str = Field(min_length=1, max_length=4096)
+    name: str = Field(default="", max_length=80)
+    endpoint: str = Field(default="", max_length=500)
+    model: str = Field(default="", max_length=160)
+    protocol: str = Field(default="openai", pattern="^(openai|gemini|anthropic|huggingface|kaggle|custom)$")
+
+
+class ProviderToggleRequest(BaseModel):
+    provider: str = Field(pattern="^[a-z0-9][a-z0-9_-]{0,39}$")
+    enabled: bool
+
+
+class ProviderRequest(BaseModel):
+    provider: str = Field(pattern="^[a-z0-9][a-z0-9_-]{0,39}$")
+
+
 class SessionStartRequest(BaseModel):
     client_type: str = Field(default="WEB_PWA", max_length=32)
     user_agent: str = Field(default="", max_length=500)
@@ -299,6 +353,8 @@ class CommandRequest(BaseModel):
     session_id: str = Field(min_length=1, max_length=100)
     prompt: str = Field(min_length=1, max_length=8000)
     intent_override: str | None = Field(default=None, max_length=32)
+    # Omitted means the existing fast path. research and local are opt-in.
+    mode: str = Field(default="fast", pattern="^(fast|research|local)$")
 
 
 class MoodRequest(BaseModel):
@@ -310,6 +366,7 @@ class MoodRequest(BaseModel):
 class FeedbackRequest(BaseModel):
     trajectory_id: str = Field(min_length=1, max_length=100)
     rating: int = Field(ge=-1, le=1)
+    reason: str = Field(default="", max_length=32)
 
 
 class MissionRequest(BaseModel):
@@ -473,6 +530,12 @@ async def health() -> dict[str, Any]:
         "time": datetime.now(UTC).isoformat(timespec="seconds"),
         "storage": settings.storage_backend,
         "storage_durable": settings.storage_backend == "postgres",
+        "memory_storage": (
+            "postgres" if settings.memory_database_url.startswith("postgres") else settings.storage_backend
+        ),
+        "memory_storage_durable": (
+            settings.memory_database_url.startswith("postgres") or settings.storage_backend == "postgres"
+        ),
         "auth_enabled": settings.auth_enabled,
         "engines": orchestrator.engines.describe(),
     }
@@ -498,6 +561,7 @@ async def ready() -> JSONResponse:
     only configured / unconfigured.
     """
     database_ok = ping_database()
+    memory_database_ok = ping_memory_database()
     scheduler_ok = hasattr(scheduler, "_running")
     settings = get_settings()
     integrations = {
@@ -507,15 +571,18 @@ async def ready() -> JSONResponse:
         "search": "configured" if settings.search_api_key else "unconfigured",
         "telegram": "configured" if todo_reminders.configured() else "unconfigured",
     }
-    ok = database_ok and scheduler_ok
+    provider_keys = provider_secrets.key_state()
+    ok = database_ok and memory_database_ok and scheduler_ok
     return JSONResponse(
         status_code=200 if ok else 503,
         content={
             "status": "ready" if ok else "not_ready",
             "checks": {
                 "database": "ok" if database_ok else "error",
+                "memory_database": "ok" if memory_database_ok else "error",
                 "scheduler": "ok" if scheduler_ok else "error",
                 "integrations": integrations,
+                "provider_keys": provider_keys,
             },
         },
     )
@@ -554,6 +621,244 @@ async def logout(
     """Revoke the presented session token. A passcode-only call has nothing to revoke."""
     revoke_token(presented_token(x_jarvis_token, authorization))
     return {"status": "success"}
+
+
+@app.post("/api/v1/auth/passcode", tags=["auth"])
+async def change_passcode(req: PasscodeChangeRequest, _: Guarded) -> dict[str, str]:
+    """Change the shared passcode after authenticating; persist only its verifier."""
+    auth_store.set_passcode(req.new_passcode)
+    # A passcode rotation invalidates every browser/API session immediately.
+    reset_auth_state()
+    return {"status": "success"}
+
+
+@app.get("/api/v1/settings/providers", tags=["settings"])
+async def provider_settings(_: Guarded) -> dict[str, Any]:
+    return {"providers": provider_secrets.status()}
+
+
+@app.post("/api/v1/settings/providers/reveal", tags=["settings"])
+async def reveal_provider_key(req: ProviderRequest, _: Guarded) -> dict[str, str]:
+    try:
+        return {"api_key": provider_secrets.reveal(req.provider)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/settings/providers/test", tags=["settings"])
+async def test_provider_key(req: ProviderKeyRequest, _: Guarded) -> dict[str, Any]:  # noqa: PT019
+    """Check a credential against the provider without saving or logging it."""
+    import httpx
+
+    from app.core.netguard import NetGuardError
+    from app.core.netguard import request as guarded_request
+
+    if req.provider == "groq":
+        url = "https://api.groq.com/openai/v1/models"
+        headers = {"Authorization": f"Bearer {req.api_key.strip()}"}
+    elif req.provider == "gemini":
+        url = "https://generativelanguage.googleapis.com/v1beta/models"
+        headers = {"x-goog-api-key": req.api_key.strip()}
+    elif req.protocol == "openai" and req.endpoint:
+        url = req.endpoint.rstrip("/") + "/models"
+        headers = {"Authorization": f"Bearer {req.api_key.strip()}"}
+    else:
+        return {
+            "ok": False,
+            "message": (
+                "Test is available for Groq, Gemini, and OpenAI-compatible endpoints. "
+                "For this API format, check its provider console before saving."
+            ),
+        }
+    try:
+        response = await guarded_request("GET", url, headers=headers, timeout_seconds=15)
+    except NetGuardError as exc:
+        return {"ok": False, "message": str(exc)}
+    except httpx.TimeoutException:
+        return {"ok": False, "message": "Provider check timed out. Check the endpoint and try again."}
+    except httpx.HTTPError:
+        return {"ok": False, "message": "Could not reach the provider. Check the base URL and try again."}
+    if response.is_success:
+        return {"ok": True, "message": "Provider accepted the key."}
+    if response.status_code in {401, 403}:
+        return {
+            "ok": False,
+            "message": "Provider rejected this API key. Create or copy a valid key from that provider's API console.",
+        }
+    if response.status_code == 429:
+        return {"ok": False, "message": "Provider rate-limited the check. Wait briefly and test again."}
+    if response.status_code in {404, 405}:
+        return {
+            "ok": False,
+            "message": "The endpoint did not expose a models check. Verify the base URL and API format.",
+        }
+    return {
+        "ok": False,
+        "message": (
+            f"Provider check returned HTTP {response.status_code}. "
+            "Verify the key and provider settings."
+        ),
+    }
+
+
+@app.put("/api/v1/settings/providers", tags=["settings"])
+async def save_provider_key(req: ProviderKeyRequest, _: Guarded) -> dict[str, Any]:
+    try:
+        provider_secrets.save(
+            req.provider,
+            req.api_key,
+            name=req.name,
+            endpoint=req.endpoint,
+            model=req.model,
+            protocol=req.protocol,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    orchestrator.reload_provider_engines()
+    return {"providers": provider_secrets.status()}
+
+
+@app.patch("/api/v1/settings/providers", tags=["settings"])
+async def toggle_provider(req: ProviderToggleRequest, _: Guarded) -> dict[str, Any]:
+    try:
+        provider_secrets.set_enabled(req.provider, req.enabled)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    orchestrator.reload_provider_engines()
+    return {"providers": provider_secrets.status()}
+
+
+@app.delete("/api/v1/settings/providers/{provider}", tags=["settings"])
+async def clear_provider_key(provider: str, _: Guarded) -> dict[str, Any]:
+    try:
+        provider_secrets.clear(provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    orchestrator.reload_provider_engines()
+    return {"providers": provider_secrets.status()}
+
+
+def _local_setup_page(token: str = "", message: str = "", *, done: bool = False) -> HTMLResponse:
+    if done:
+        content = (
+            "<h1>Passcode saved</h1><p>Jarvis stored a salted verifier in its database. "
+            "The passcode itself is not stored or shown. You can now sign in again using "
+            "the new passcode.</p><p>This local recovery page remains available if testing requires another reset.</p>"
+        )
+    else:
+        content = f"""
+          <h1>Set or reset Jarvis passcode</h1>
+          <p>Use at least 20 random characters. A long random numeric passcode is fine.</p>
+          <p class="message" role="status">{message}</p>
+          <form method="post" action="/local/passcode" autocomplete="off">
+            <input type="hidden" name="setup_token" value="{token}">
+            <label>New passcode<input type="password" name="passcode" minlength="20"
+              maxlength="500" required autocomplete="new-password"></label>
+            <label>Confirm passcode<input type="password" name="confirm" minlength="20"
+              maxlength="500" required autocomplete="new-password"></label>
+            <button type="submit">Save passcode</button>
+          </form>
+          <p class="note">This one-time page works only through a local SSH tunnel.
+            It is not a public reset page.</p>
+        """
+    html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1"><title>Jarvis passcode setup</title>
+      <style>
+        body {{ margin:0; background:#090d16; color:#eef3ff; font:16px system-ui;
+          display:grid; min-height:100vh; place-items:center }}
+        main {{ width:min(440px,calc(100% - 40px)); padding:28px; border:1px solid #26324a;
+          border-radius:18px; background:#111a2a; box-sizing:border-box }}
+        h1 {{ margin-top:0 }} p {{ color:#b4c2da; line-height:1.5 }}
+        label {{ display:block; margin:18px 0; color:#dce5f4 }}
+        input {{ display:block; width:100%; box-sizing:border-box; margin-top:8px; padding:12px;
+          border-radius:10px; border:1px solid #425273; background:#0b1220; color:white; font-size:16px }}
+        button {{ width:100%; padding:13px; border:0; border-radius:10px; background:#4f8cff;
+          color:white; font-size:16px; font-weight:700 }}
+        .message {{ color:#ffd37a }} .note {{ font-size:13px }}
+      </style>
+      <main>{content}</main></html>"""
+    return HTMLResponse(
+        html,
+        headers={
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+def _local_reset_requested() -> bool:
+    return os.getenv("JARVIS_LOCAL_RESET", "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _local_setup_client(request: Request) -> bool:
+    """The first-passcode page is a local console, never a proxied route.
+
+    A reverse proxy can present 127.0.0.1 as the peer while the real client is
+    elsewhere. Forwarded headers are therefore a refusal, and the configured
+    bind address is not a substitute for a loopback peer. Once a passcode
+    exists, the page stays closed unless the owner set JARVIS_LOCAL_RESET.
+    """
+    if (
+        request.headers.get("x-forwarded-for")
+        or request.headers.get("forwarded")
+        or request.headers.get("x-real-ip")
+    ):
+        return False
+    client = request.client
+    if client is None or not is_loopback(client.host):
+        return False
+    if _local_reset_requested():
+        return True
+    return not (os.getenv("JARVIS_PASSCODE", "").strip() or auth_store.has_stored_passcode())
+
+
+def _new_local_setup_token(host: str) -> str:
+    now = time.monotonic()
+    token = secrets.token_urlsafe(32)
+    with _LOCAL_SETUP_LOCK:
+        for old, (_, expires) in list(_LOCAL_SETUP_TOKENS.items()):
+            if expires <= now:
+                _LOCAL_SETUP_TOKENS.pop(old, None)
+        _LOCAL_SETUP_TOKENS[token] = (host, now + _LOCAL_SETUP_TTL_SECONDS)
+    return token
+
+
+def _consume_local_setup_token(token: str, host: str) -> bool:
+    now = time.monotonic()
+    with _LOCAL_SETUP_LOCK:
+        saved = _LOCAL_SETUP_TOKENS.pop(token, None)
+    return bool(saved and saved[0] == host and saved[1] > now)
+
+
+@app.get("/local/passcode", response_class=HTMLResponse, include_in_schema=False)
+async def local_passcode_setup_page(request: Request) -> HTMLResponse:
+    """One-time first-passcode setup reachable only from the server itself."""
+    if not _local_setup_client(request):
+        raise HTTPException(status_code=404, detail="Not found")
+    token = _new_local_setup_token(request.client.host if request.client else "")
+    return _local_setup_page(token)
+
+
+@app.post("/local/passcode", response_class=HTMLResponse, include_in_schema=False)
+async def local_passcode_setup_submit(request: Request) -> HTMLResponse:
+    """Save a single initial passcode from a local-only setup form."""
+    if not _local_setup_client(request):
+        raise HTTPException(status_code=404, detail="Not found")
+    host = request.client.host if request.client else ""
+    fields = parse_qs((await request.body()).decode("utf-8", errors="replace"), keep_blank_values=True)
+    token = fields.get("setup_token", [""])[0]
+    passcode = fields.get("passcode", [""])[0]
+    confirmation = fields.get("confirm", [""])[0]
+    if not _consume_local_setup_token(token, host):
+        return HTMLResponse("Setup page expired. Reload it and try again.", status_code=403)
+    if len(passcode) < 20 or len(passcode) > 500:
+        return _local_setup_page(_new_local_setup_token(host), "Use at least 20 characters.")
+    if not hmac.compare_digest(passcode, confirmation):
+        return _local_setup_page(_new_local_setup_token(host), "The passcodes don't match.")
+    auth_store.set_passcode(passcode)
+    reset_auth_state()
+    return _local_setup_page(done=True)
 
 
 @app.get("/api/v1/greeting", tags=["chat"])
@@ -602,6 +907,7 @@ async def execute_command(req: CommandRequest, _: Guarded) -> dict[str, Any]:
             session_id=req.session_id,
             user_prompt=req.prompt,
             intent_override=req.intent_override,
+            mode=req.mode,
         )
     except Exception as exc:
         log.exception("command failed")
@@ -618,6 +924,14 @@ async def execute_command(req: CommandRequest, _: Guarded) -> dict[str, Any]:
         "model": turn.model,
         "latency_ms": turn.latency_ms,
         "degraded": turn.degraded,
+        "mission_id": turn.mission_id,
+        "persona_version": turn.persona_version,
+        "route": turn.route,
+        "escalations": turn.escalations,
+        "truncated": turn.truncated,
+        "memory_candidate_id": turn.memory_candidate_id,
+        "mode": turn.mode,
+        "stop_reason": turn.stop_reason,
     }
 
 
@@ -669,7 +983,11 @@ async def mood_history(
 @app.post("/api/v1/feedback", tags=["telemetry"])
 async def record_feedback(req: FeedbackRequest, _: Guarded) -> dict[str, Any]:
     """Attach a reward signal to a turn -- the preference data for later tuning."""
-    if not telemetry.record_feedback(req.trajectory_id, req.rating):
+    try:
+        stored = telemetry.record_feedback(req.trajectory_id, req.rating, reason=req.reason)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    if not stored:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown trajectory_id.")
     await ws_manager.broadcast(
         "feedback",
@@ -677,7 +995,12 @@ async def record_feedback(req: FeedbackRequest, _: Guarded) -> dict[str, Any]:
         trajectory_id=req.trajectory_id,
         rating=req.rating,
     )
-    return {"status": "success", "trajectory_id": req.trajectory_id, "rating": req.rating}
+    return {
+        "status": "success",
+        "trajectory_id": req.trajectory_id,
+        "rating": req.rating,
+        "reason": req.reason.strip().lower(),
+    }
 
 
 # --------------------------------------------------------------------------
@@ -795,6 +1118,14 @@ async def list_tools(_: Guarded) -> dict[str, Any]:
     return {"status": "success", "count": len(tools), "tools": tools}
 
 
+@app.get("/api/v1/briefing", tags=["alerts"])
+async def latest_briefing(_: Guarded) -> dict[str, Any]:
+    """Delivery status for the latest daily briefing. The text stays on the mission."""
+    from app.alerts import briefing as briefing_job
+
+    return {"status": "success", "delivery": briefing_job.latest()}
+
+
 @app.get("/api/v1/alerts", tags=["alerts"])
 async def list_alerts(_: Guarded) -> dict[str, Any]:
     """Delivered in-app alerts. Quiet-hours rows are stored and not listed."""
@@ -867,7 +1198,7 @@ async def search_memory(
         if scope == "all":
             outcome = memory_search.search(q, owner_all=True, limit=limit)
         elif scope == "mission" and not scope_key:
-            outcome = memory_search.search(q, scope="mission", owner_inspect=True, limit=limit)
+            outcome = memory_search.search(q, owner_mission=True, owner_inspect=True, limit=limit)
         else:
             outcome = memory_search.search(
                 q, scope=scope, scope_key=scope_key, limit=limit,
@@ -1073,6 +1404,35 @@ async def forget_device(device_id: str, _: Guarded) -> dict[str, Any]:
     if removed == 0:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No reports from that device.")
     return {"status": "success", "device_id": device_id, "removed": removed}
+
+
+# --------------------------------------------------------------------------
+# Skill requests: what chat could not do, ranked for sprint planning
+# --------------------------------------------------------------------------
+
+
+class SkillRequestStatus(BaseModel):
+    status: str
+
+
+@app.get("/api/v1/skill-requests", tags=["skills"])
+async def list_skill_requests(_: Guarded, status_filter: str = Query(default="", alias="status")) -> dict[str, Any]:
+    try:
+        requests = gap_store.list_requests(status_filter)
+    except GapError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return {"status": "success", "count": len(requests), "requests": requests}
+
+
+@app.patch("/api/v1/skill-requests/{request_id}", tags=["skills"])
+async def update_skill_request(request_id: str, req: SkillRequestStatus, _: Guarded) -> dict[str, Any]:
+    try:
+        found = gap_store.set_status(request_id, req.status)
+    except GapError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    if not found:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown skill request.")
+    return {"status": "success", "request_id": request_id, "new_status": req.status}
 # Personal tasks
 #
 # Not mission steps and not the focus-todo list. Agents can only suggest.
@@ -1579,9 +1939,15 @@ async def websocket_logs(
     await ws_manager.broadcast("system", "Log stream connected.")
     try:
         while True:
-            # Inbound messages are unused in Phase 1; the read keeps the
-            # connection alive and detects client disconnects.
-            await websocket.receive_text()
+            # Browser WebSocket APIs do not expose protocol ping frames. A
+            # small application heartbeat keeps idle proxy connections open.
+            message = await websocket.receive_text()
+            try:
+                payload = json.loads(message)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(payload, dict) and payload.get("type") == "ping":
+                await websocket.send_text(json.dumps({"type": "pong"}))
     except WebSocketDisconnect:
         await ws_manager.disconnect(websocket)
     except Exception:

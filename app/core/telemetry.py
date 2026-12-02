@@ -23,7 +23,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.core.db import ddl_types, execute, execute_script, fetch_all, get_conn
+from app.core.db import (
+    add_column_if_missing,
+    ddl_types,
+    execute,
+    execute_script,
+    fetch_all,
+    fetch_one,
+    get_conn,
+)
 
 
 def _now() -> str:
@@ -41,6 +49,11 @@ def _now() -> str:
 # we keep the row (it is useful as a negative for preference tuning) but do not
 # feed it into supervised fine-tuning as if it were a good answer.
 _SFT_FILTER = "fine_tune_eligible = {true} AND user_reward_rating >= 0"
+
+# Empty string keeps the old rating-only call valid.
+FEEDBACK_REASONS = frozenset(
+    {"", "inaccurate", "unhelpful", "forgot", "disagreed", "private", "stale", "other"}
+)
 
 
 class TelemetryEngine:
@@ -80,7 +93,12 @@ class TelemetryEngine:
             execution_success      BOOLEAN DEFAULT {true},
             error_message          TEXT,
             user_reward_rating     INTEGER DEFAULT 0,
-            fine_tune_eligible     BOOLEAN DEFAULT {true}
+            fine_tune_eligible     BOOLEAN DEFAULT {true},
+            persona_version        TEXT DEFAULT '',
+            context_truncated      INTEGER DEFAULT 0,
+            route                  TEXT DEFAULT '',
+            escalations            INTEGER DEFAULT 0,
+            feedback_reason        TEXT DEFAULT ''
         );
 
         CREATE TABLE IF NOT EXISTS tool_executions (
@@ -113,6 +131,14 @@ class TelemetryEngine:
 
         with get_conn() as conn:
             execute_script(conn, script)
+            for column, declaration in (
+                ("persona_version", "TEXT DEFAULT ''"),
+                ("context_truncated", "INTEGER DEFAULT 0"),
+                ("route", "TEXT DEFAULT ''"),
+                ("escalations", "INTEGER DEFAULT 0"),
+                ("feedback_reason", "TEXT DEFAULT ''"),
+            ):
+                add_column_if_missing(conn, "agent_trajectories", column, declaration)
         self._initialised = True
 
     # -- sessions --------------------------------------------------------
@@ -128,12 +154,91 @@ class TelemetryEngine:
             )
         return session_id
 
+    def list_turns(self, session_id: str, limit: int = 40) -> list[dict[str, Any]]:
+        """User and assistant text for one session. No system prompt, no reasoning."""
+        with get_conn() as conn:
+            rows = fetch_all(
+                conn,
+                """
+                SELECT trajectory_id, created_at, user_prompt, raw_llm_response, model_provider
+                FROM agent_trajectories
+                WHERE session_id = ?
+                ORDER BY created_at ASC, trajectory_id ASC
+                """,
+                (session_id,),
+            )
+        if limit > 0 and len(rows) > limit:
+            rows = rows[-limit:]
+        return [
+            {
+                "trajectory_id": row["trajectory_id"],
+                "created_at": str(row["created_at"]),
+                "user": row["user_prompt"],
+                "assistant": row["raw_llm_response"],
+                "provider": row["model_provider"],
+            }
+            for row in rows
+        ]
+
     def session_exists(self, session_id: str) -> bool:
         with get_conn() as conn:
             rows = fetch_all(
                 conn, "SELECT session_id FROM sessions WHERE session_id = ?", (session_id,)
             )
         return bool(rows)
+
+    def recent_turns(self, session_id: str, limit: int = 8) -> list[dict[str, str]]:
+        """Return bounded conversation history for one session, oldest first.
+
+        The transcript is working context, not long-term memory. Restricting
+        the query to the active session prevents unrelated conversations from
+        entering a prompt, while the hard limit keeps prompts predictable.
+        """
+        bounded_limit = max(1, min(int(limit), 20))
+        with get_conn() as conn:
+            rows = fetch_all(
+                conn,
+                "SELECT user_prompt, raw_llm_response FROM agent_trajectories "
+                "WHERE session_id = ? AND execution_success = TRUE "
+                "ORDER BY created_at DESC LIMIT ?",
+                (session_id, bounded_limit),
+            )
+        return [
+            {"user": str(row.get("user_prompt") or ""), "assistant": str(row.get("raw_llm_response") or "")}
+            for row in reversed(rows)
+            if row.get("user_prompt") and row.get("raw_llm_response")
+        ]
+
+    def latest_mood(self, session_id: str) -> dict[str, Any] | None:
+        """The newest explicit check-in for this session. Other sessions stay out."""
+        with get_conn() as conn:
+            row = fetch_one(
+                conn,
+                """
+                SELECT checkin_id, created_at, mood_score, mood_label, note
+                FROM mood_checkins WHERE session_id = ?
+                ORDER BY created_at DESC, checkin_id DESC LIMIT 1
+                """,
+                (session_id,),
+            )
+        if row is None:
+            return None
+        row["created_at"] = str(row["created_at"])
+        return row
+
+    def recent_session_ids(self, limit: int = 20) -> list[str]:
+        with get_conn() as conn:
+            rows = fetch_all(
+                conn,
+                """
+                SELECT session_id FROM agent_trajectories
+                GROUP BY session_id
+                ORDER BY MAX(created_at) DESC
+                LIMIT ?
+                """,
+                (limit,),
+            )
+        return [str(row["session_id"]) for row in rows]
 
     # -- trajectories ----------------------------------------------------
 
@@ -154,6 +259,10 @@ class TelemetryEngine:
         ttft_ms: int | None = None,
         execution_success: bool = True,
         error_message: str | None = None,
+        persona_version: str = "",
+        context_truncated: bool = False,
+        route: str = "",
+        escalations: int = 0,
     ) -> str:
         """Record one complete agent turn. Returns the trajectory id."""
         trajectory_id = f"traj_{uuid.uuid4()}"
@@ -166,14 +275,15 @@ class TelemetryEngine:
                     system_prompt_snapshot, model_provider, model_name,
                     agent_reasoning, raw_llm_response, prompt_tokens,
                     completion_tokens, latency_ms, ttft_ms, execution_success,
-                    error_message
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    error_message, persona_version, context_truncated, route, escalations
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     trajectory_id, session_id, _now(), intent_category, user_prompt,
                     system_prompt, model_provider, model_name, agent_reasoning,
                     raw_llm_response, prompt_tokens, completion_tokens,
                     latency_ms, ttft_ms, execution_success, error_message,
+                    persona_version, 1 if context_truncated else 0, route, escalations,
                 ),
             )
         return trajectory_id
@@ -253,10 +363,18 @@ class TelemetryEngine:
 
     # -- feedback --------------------------------------------------------
 
-    def record_feedback(self, trajectory_id: str, rating: int) -> bool:
-        """Attach a -1/+1 reward to a turn. Returns False if the id is unknown."""
+    def record_feedback(self, trajectory_id: str, rating: int, reason: str = "") -> bool:
+        """Attach a -1/+1 reward to a turn. Returns False if the id is unknown.
+
+        `reason` is optional so existing clients that send only a rating keep working.
+        """
         if rating not in (-1, 0, 1):
             raise ValueError("rating must be -1, 0 or 1")
+        cleaned = reason.strip().lower()
+        if cleaned not in FEEDBACK_REASONS:
+            raise ValueError(
+                "reason must be one of " + ", ".join(sorted(FEEDBACK_REASONS - {""}))
+            )
         with get_conn() as conn:
             rows = fetch_all(
                 conn,
@@ -267,8 +385,12 @@ class TelemetryEngine:
                 return False
             execute(
                 conn,
-                "UPDATE agent_trajectories SET user_reward_rating = ? WHERE trajectory_id = ?",
-                (rating, trajectory_id),
+                """
+                UPDATE agent_trajectories
+                SET user_reward_rating = ?, feedback_reason = ?
+                WHERE trajectory_id = ?
+                """,
+                (rating, cleaned, trajectory_id),
             )
         return True
 

@@ -273,6 +273,50 @@ class GeminiEngine:
         )
 
 
+class OpenAICompatibleEngine:
+    """Adapter for user configured OpenAI-compatible provider endpoints."""
+
+    def __init__(self, provider: str, name: str, endpoint: str, model: str, api_key: str) -> None:
+        self.provider = provider.upper()
+        self.name = name
+        self.endpoint = endpoint.rstrip("/")
+        self.model = model
+        self.api_key = api_key
+
+    def complete(self, system_prompt: str, user_prompt: str) -> EngineResult:
+        return self.chat([{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}])
+
+    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None,
+             max_tokens: int = 1200) -> EngineResult:
+        import httpx
+        payload: dict[str, Any] = {"model": self.model, "messages": messages, "max_tokens": max_tokens}
+        if tools:
+            payload.update({"tools": tools, "tool_choice": "auto"})
+        try:
+            response = httpx.post(
+                f"{self.endpoint}/chat/completions", json=payload,
+                headers={"Authorization": f"Bearer {self.api_key}"}, timeout=60,
+            )
+            response.raise_for_status()
+            data = response.json()
+            choice = data["choices"][0]["message"]
+            calls: list[ToolCall] = []
+            for raw in choice.get("tool_calls") or []:
+                fn = raw.get("function", {})
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                except json.JSONDecodeError:
+                    args = {"__malformed__": fn.get("arguments", "")}
+                calls.append(ToolCall(id=raw.get("id", f"{self.provider}_{len(calls)}"),
+                                      name=fn.get("name", ""), arguments=args))
+            usage = data.get("usage") or {}
+            return EngineResult(text=(choice.get("content") or "").strip(), provider=self.provider,
+                                model=self.model, prompt_tokens=usage.get("prompt_tokens", 0),
+                                completion_tokens=usage.get("completion_tokens", 0), tool_calls=calls)
+        except Exception as exc:
+            raise EngineError(f"{self.name} request failed: {exc}") from exc
+
+
 class OllamaEngine:
     provider = "OLLAMA"
 
@@ -405,6 +449,22 @@ class EngineRouter:
         self.groq = GroqEngine(self.settings) if self.settings.groq_enabled else None
         self.gemini = GeminiEngine(self.settings) if self.settings.gemini_enabled else None
         self.ollama = OllamaEngine(self.settings) if self.settings.ollama_enabled else None
+        try:
+            from app.core.provider_secrets import runtime_configs
+            self.extra: list[OpenAICompatibleEngine] = [
+                OpenAICompatibleEngine(
+                    row["provider"],
+                    row.get("display_name") or row["provider"],
+                    row["endpoint"],
+                    row["model"],
+                    row["api_key"],
+                )
+                for row in runtime_configs()
+                if row.get("api_key")
+            ]
+        except Exception:  # noqa: BLE001 -- provider settings load before the database starts
+            # The first router is built before the database lifecycle starts.
+            self.extra = []
         self.echo = EchoEngine()
 
     # -- introspection ---------------------------------------------------
@@ -417,13 +477,14 @@ class EngineRouter:
             names.append("gemini")
         if self.ollama:
             names.append("ollama")
+        names.extend(engine.provider.lower() for engine in self.extra)
         names.append("echo")
         return names
 
     @property
     def is_degraded(self) -> bool:
         """True when no cloud or local model engine is configured."""
-        return self.groq is None and self.gemini is None and self.ollama is None
+        return self.groq is None and self.gemini is None and self.ollama is None and not self.extra
 
     def describe(self) -> dict[str, Any]:
         return {
@@ -446,9 +507,27 @@ class EngineRouter:
             return False
         return llm_budget.is_available(getattr(engine, "provider", ""))
 
-    def _chain(self, *, deep: bool) -> list[Any]:
+    def _chain(self, *, deep: bool, local_only: bool = False, research: bool = False) -> list[Any]:
+        # Local only stops at Ollama and echo. Falling through to Groq or
+        # Gemini would send the prompt to a provider the user just ruled out.
+        if local_only:
+            local: list[Any] = [self.ollama] if self._usable(self.ollama) else []
+            local.append(self.echo)
+            return local
+        # Research tries the local model first. External providers come after,
+        # and the caller caps how many of them may run.
+        if research:
+            ordered: list[Any] = []
+            if self._usable(self.ollama):
+                ordered.append(self.ollama)
+            ordered.extend(
+                engine for engine in (self.gemini, self.groq) if self._usable(engine)
+            )
+            ordered.append(self.echo)
+            return ordered
         preferred = [self.gemini, self.groq] if deep else [self.groq, self.gemini]
-        chain = [engine for engine in preferred if self._usable(engine)]
+        chain: list[Any] = [engine for engine in preferred if self._usable(engine)]
+        chain.extend(engine for engine in self.extra if self._usable(engine))
         if self._usable(self.ollama):
             chain.append(self.ollama)
         chain.append(self.echo)
@@ -460,28 +539,42 @@ class EngineRouter:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         prefer: str = "fast",
+        local_only: bool = False,
+        research: bool = False,
+        max_external: int | None = None,
         max_tokens: int = 1200,
     ) -> EngineResult:
         """Multi-turn completion with optional tool calling.
 
         Walks the same fallback chain as `complete()`. An engine that raises or
         returns nothing usable is skipped; the echo engine terminates the chain
-        and never fails.
+        and never fails. `max_external` limits deliberate escalation: one
+        success, plus one failover if that call fails. None keeps the existing
+        fast-path chain.
         """
-        chain = self._chain(deep=(prefer == "deep"))
+        chain = self._chain(deep=(prefer == "deep"), local_only=local_only, research=research)
         fallbacks: list[str] = []
+        external_used = 0
 
         for engine in chain:
+            external = getattr(engine, "provider", "") in {"GROQ", "GEMINI"}
+            # One successful escalation. A single failure may fail over once.
+            if external and max_external is not None and external_used >= max_external + 1:
+                continue
             try:
                 result = engine.chat(messages, tools, max_tokens)
             except EngineError as exc:
                 log.warning("engine %s failed, falling back: %s", engine.provider, exc)
                 fallbacks.append(f"{engine.provider}: {exc}")
+                if external:
+                    external_used += 1
                 continue
 
             # A tool call with no prose is a perfectly good response.
             if not result.text and not result.wants_tools:
                 fallbacks.append(f"{engine.provider}: empty response")
+                if external:
+                    external_used += 1
                 continue
 
             result.fallbacks = fallbacks

@@ -28,4 +28,10 @@ venv/
 
 # Node agent credentials — contains this machine's secret
 nodes/**/node.json
+
+# Local working data. Not part of the application.
+data/
+tmp/
+output/
+*.zip
 drills/.state.json
