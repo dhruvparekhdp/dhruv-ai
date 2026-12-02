@@ -1,18 +1,19 @@
 # Same checks as `make lint`, `make typecheck`, `make test`, and `make security`.
-# Jobs are split so a lint failure does not hide a test failure.
+# Runs SQLite and Postgres 16 test matrices plus a `ci-ok` gate job.
 
 name: CI
 
 on:
   push:
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -32,11 +33,43 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: make lint
       - run: make typecheck
+      - name: Check deployment script syntax
+        run: bash -n scripts/deploy/activate_ec2_dev.sh
 
-  test:
-    name: test
+  test-sqlite:
+    name: test-sqlite
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: make test
+
+  test-postgres:
+    name: test-postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: jarvis
+          POSTGRES_PASSWORD: jarvis
+          POSTGRES_DB: jarvis_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U jarvis -d jarvis_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      JARVIS_TEST_DATABASE_URL: postgresql://jarvis:jarvis@localhost:5432/jarvis_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -68,3 +101,159 @@ jobs:
             requirements-mcp.txt
       - run: python -m pip install -r requirements-dev.txt
       - run: make security
+
+  ci-ok:
+    name: ci-ok
+    needs: [lint, test-sqlite, test-postgres, security]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all required jobs succeeded
+        run: |
+          if [[ "${{ needs.lint.result }}" != "success" || "${{ needs.test-sqlite.result }}" != "success" || "${{ needs.test-postgres.result }}" != "success" || "${{ needs.security.result }}" != "success" ]]; then
+            echo "CI failed: lint=${{ needs.lint.result }} test-sqlite=${{ needs.test-sqlite.result }} test-postgres=${{ needs.test-postgres.result }} security=${{ needs.security.result }}" >&2
+            exit 1
+          fi
+          echo "all checks passed"
+
+  deploy-dev:
+    name: deploy-dev
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.EC2_DEV_DEPLOY_ENABLED == 'true'
+    needs: [lint, test-sqlite, test-postgres, security, ci-ok]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: development
+    concurrency:
+      group: jarvis-ec2-development
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Validate deployment variables
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+          EC2_DEV_INSTANCE_ID: ${{ vars.EC2_DEV_INSTANCE_ID }}
+          DEV_ARTIFACT_BUCKET: ${{ vars.DEV_ARTIFACT_BUCKET }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          required = (
+              "AWS_DEPLOY_ROLE_ARN",
+              "AWS_REGION",
+              "AWS_ACCOUNT_ID",
+              "EC2_DEV_INSTANCE_ID",
+              "DEV_ARTIFACT_BUCKET",
+          )
+          missing = [name for name in required if not os.environ.get(name)]
+          if missing:
+              raise SystemExit("Missing development environment variables: " + ", ".join(missing))
+          checks = {
+              "AWS_DEPLOY_ROLE_ARN": r"^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$",
+              "AWS_REGION": r"^[a-z]{2}(-gov)?-[a-z]+-[0-9]+$",
+              "AWS_ACCOUNT_ID": r"^[0-9]{12}$",
+              "EC2_DEV_INSTANCE_ID": r"^i-[0-9a-f]{8,17}$",
+              "DEV_ARTIFACT_BUCKET": r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+          }
+          invalid = [name for name, pattern in checks.items() if not re.fullmatch(pattern, os.environ[name])]
+          if invalid:
+              raise SystemExit("Invalid development environment variables: " + ", ".join(invalid))
+          PY
+      - name: Configure short-lived AWS credentials with GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v6.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: jarvis-dev-${{ github.run_id }}
+          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
+      - name: Create immutable source archive
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          git archive --format=tar.gz --output=source.tar.gz "$RELEASE_SHA"
+          sha256sum source.tar.gz > source.tar.gz.sha256
+      - name: Upload source archive to the private release bucket
+        env:
+          DEV_ARTIFACT_BUCKET: ${{ vars.DEV_ARTIFACT_BUCKET }}
+        run: |
+          aws s3 cp --only-show-errors --sse AES256 source.tar.gz \
+            "s3://$DEV_ARTIFACT_BUCKET/jarvis-dev/${{ github.sha }}/source.tar.gz"
+          aws s3 cp --only-show-errors --sse AES256 source.tar.gz.sha256 \
+            "s3://$DEV_ARTIFACT_BUCKET/jarvis-dev/${{ github.sha }}/source.tar.gz.sha256"
+      - name: Deploy through Systems Manager Run Command
+        env:
+          EC2_DEV_INSTANCE_ID: ${{ vars.EC2_DEV_INSTANCE_ID }}
+          DEV_ARTIFACT_BUCKET: ${{ vars.DEV_ARTIFACT_BUCKET }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+
+          sha = os.environ["RELEASE_SHA"]
+          bucket = os.environ["DEV_ARTIFACT_BUCKET"]
+          staging = f"/var/lib/jarvis/deploy/{sha}"
+          release = f"/opt/jarvis/releases/{sha}"
+          script = "\n".join((
+              "set -eu",
+              f"install -d -m 0700 {staging} {release}",
+              f"aws s3 cp --only-show-errors s3://{bucket}/jarvis-dev/{sha}/source.tar.gz {staging}/source.tar.gz",
+              f"aws s3 cp --only-show-errors s3://{bucket}/jarvis-dev/{sha}/source.tar.gz.sha256 {staging}/source.tar.gz.sha256",
+              f"cd {staging} && sha256sum -c source.tar.gz.sha256",
+              f"tar --no-same-owner -xzf {staging}/source.tar.gz -C {release}",
+              f"bash {release}/scripts/deploy/activate_ec2_dev.sh {sha}",
+              f"rm -rf {staging}",
+          ))
+          with open("ssm-parameters.json", "w", encoding="utf-8") as target:
+              json.dump({"commands": [script]}, target)
+          PY
+          command_id=$(aws ssm send-command \
+            --instance-ids "$EC2_DEV_INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --comment "Jarvis development deploy $RELEASE_SHA" \
+            --timeout-seconds 1200 \
+            --parameters file://ssm-parameters.json \
+            --query 'Command.CommandId' --output text)
+          if [[ ! "$command_id" =~ ^[0-9a-f-]{36}$ ]]; then
+            echo "SSM did not return a command ID" >&2
+            exit 1
+          fi
+          status=Pending
+          for _attempt in $(seq 1 240); do
+            status=$(aws ssm get-command-invocation \
+              --command-id "$command_id" \
+              --instance-id "$EC2_DEV_INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in
+              Success) break ;;
+              Failed|Cancelled|TimedOut|Undeliverable|Terminated)
+                aws ssm get-command-invocation \
+                  --command-id "$command_id" \
+                  --instance-id "$EC2_DEV_INSTANCE_ID" \
+                  --query '{Status:Status,ResponseCode:ResponseCode,Error:StandardErrorContent}' \
+                  --output json || true
+                exit 1
+                ;;
+              *) sleep 5 ;;
+            esac
+          done
+          if [[ "$status" != Success ]]; then
+            echo "SSM deployment timed out with status: $status" >&2
+            exit 1
+          fi
+          aws ssm get-command-invocation \
+            --command-id "$command_id" \
+            --instance-id "$EC2_DEV_INSTANCE_ID" \
+            --query '{Status:Status,ResponseCode:ResponseCode,Output:StandardOutputContent}' \
+            --output json
