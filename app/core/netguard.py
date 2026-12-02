@@ -142,6 +142,22 @@ def _request_url(scheme: str, host: str, port: int, path: str, query: str) -> tu
     return urlunsplit((scheme, netloc, path, query, "")), {}
 
 
+def open_client(
+    *,
+    timeout_seconds: float,
+    follow_redirects: bool = False,
+    trust_env: bool = False,
+    transport: httpx.BaseTransport | None = None,
+) -> httpx.AsyncClient:
+    """Construct a client. Callers still have to pin the address themselves."""
+    return httpx.AsyncClient(
+        timeout=timeout_seconds,
+        follow_redirects=follow_redirects,
+        trust_env=trust_env,
+        transport=transport,  # type: ignore[arg-type]
+    )
+
+
 async def request(
     method: str,
     url: str,
@@ -167,10 +183,9 @@ async def request(
         if sni:
             sent.setdefault("Host", host if port in {80, 443} else f"{host}:{port}")
         extensions = {"sni_hostname": sni} if sni else None
-        async with httpx.AsyncClient(
-            timeout=timeout_seconds,
-            follow_redirects=False,
-            transport=transport,  # type: ignore[arg-type]
+        async with open_client(
+            timeout_seconds=timeout_seconds,
+            transport=transport,
         ) as client:
             response = await client.request(
                 verb, target, headers=sent, params=params, json=body, extensions=extensions

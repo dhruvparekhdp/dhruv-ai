@@ -117,7 +117,7 @@ async def fetch_page(
     """Read one public page with a pinned DNS address and bounded streaming."""
     current = url.strip()
     hops = 0
-    async with _client(transport, follow_redirects=False, trust_env=False) as client:
+    async with _client(transport, follow_redirects=False) as client:
         while True:
             host, addresses = assert_public_url(current, resolver=resolver)
             pinned_url, request_headers, extensions = _pinned_request(current, host, addresses[0])
@@ -196,9 +196,11 @@ def assert_public_url(url: str, *, resolver: Resolver | None = None) -> tuple[st
     if parsed.username or parsed.password:
         raise SearchError("url must not contain credentials")
     try:
-        _ = parsed.port
+        port = parsed.port
     except ValueError as exc:
         raise SearchError("url has an invalid port") from exc
+    if port is not None and not 0 < port < 65536:
+        raise SearchError("url has an invalid port")
     host = (parsed.hostname or "").strip().lower().rstrip(".")
     if not host or "\n" in host or "\r" in host:
         raise SearchError("url has no host")
@@ -363,23 +365,16 @@ def _configured_endpoint(url: str) -> None:
 
 
 def _client(
-    transport: httpx.BaseTransport | None,
-    *,
-    follow_redirects: bool = True,
-    trust_env: bool = True,
+    transport: httpx.BaseTransport | None, *, follow_redirects: bool = True
 ) -> httpx.AsyncClient:
-    # MockTransport is a sync transport that AsyncClient accepts at runtime.
-    if transport is None:
-        return httpx.AsyncClient(
-            timeout=TIMEOUT_SECONDS,
-            follow_redirects=follow_redirects,
-            trust_env=trust_env,
-        )
-    return httpx.AsyncClient(
-        transport=transport,  # type: ignore[arg-type]
-        timeout=TIMEOUT_SECONDS,
+    """Clients are constructed in the guard. This caller still checks the address."""
+    from app.core.netguard import open_client
+
+    return open_client(
+        timeout_seconds=TIMEOUT_SECONDS,
         follow_redirects=follow_redirects,
-        trust_env=trust_env,
+        trust_env=False,
+        transport=transport,
     )
 
 
