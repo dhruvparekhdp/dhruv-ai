@@ -22,7 +22,7 @@ from tests.conftest import TEST_PASSCODE
 NO_AUTH = {"X-Jarvis-Passcode": ""}
 
 # The lock screen has to load, and uptime probes have to run. Nothing else.
-_PUBLIC_EXACT = {"/health", "/", "/favicon.ico", "/manifest.json", "/sw.js"}
+_PUBLIC_EXACT = {"/health", "/ready", "/", "/favicon.ico", "/manifest.json", "/sw.js"}
 _LOCAL_ONLY_EXACT = {"/local/passcode"}
 
 
