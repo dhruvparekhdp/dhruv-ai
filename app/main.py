@@ -142,11 +142,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     orchestrator.reload_provider_engines()
     auth_store.init_db()
     from app.brain import init_db as init_brain
+    from app.imports import datasets as dataset_store
 
     init_brain()
     usage_ledger.init_db()
     mission_store.init_db()
     memory_store.init_db()
+    dataset_store.init_db()
     node_store.init_db()
     todo_store.init_db()
     device_store.init_db()

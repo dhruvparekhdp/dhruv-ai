@@ -187,6 +187,30 @@
     <div id="memory-method" class="memory-method hidden"></div>
     <div id="memory-list" class="memory-list"></div>
 
+    <section class="dataset-panel" aria-labelledby="dataset-heading">
+      <div class="dataset-heading-row">
+        <div><h3 id="dataset-heading">Personal datasets</h3>
+          <p class="hint">Index exports locally for searchable context. This does not update model weights or send files to an AI provider.</p></div>
+        <button id="dataset-refresh" class="ghost" type="button">Refresh</button>
+      </div>
+      <form id="dataset-upload-form" class="dataset-upload-form">
+        <label class="dataset-file-label">Choose files
+          <input id="dataset-files" type="file" multiple accept=".zip,.json,.jsonl,.txt,.md,.markdown,.csv,.html,.htm" />
+        </label>
+        <label class="dataset-file-label">Choose a folder
+          <input id="dataset-folder" type="file" multiple webkitdirectory directory />
+        </label>
+        <button class="primary" type="submit">Index selected data</button>
+      </form>
+      <p id="dataset-status" class="dataset-status" role="status" aria-live="polite"></p>
+      <div id="dataset-list" class="dataset-list" aria-live="polite"></div>
+      <form id="dataset-search-form" class="chat-form dataset-search-form">
+        <input id="dataset-query" type="text" maxlength="500" placeholder="Search indexed datasets…" aria-label="Search datasets" />
+        <button class="primary" type="submit" aria-label="Search datasets">⌕</button>
+      </form>
+      <div id="dataset-results" class="dataset-list"></div>
+    </section>
+
     <details class="memory-add">
       <summary>Add a fact</summary>
       <form id="memory-add-form">
