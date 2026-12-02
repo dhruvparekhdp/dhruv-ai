@@ -51,6 +51,7 @@ _MAX_SESSIONS = 32
 
 _PUBLIC_PATHS = frozenset({
     "/health",
+    "/ready",
     "/",
     "/favicon.ico",
     "/manifest.json",
