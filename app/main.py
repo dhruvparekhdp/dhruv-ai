@@ -76,6 +76,7 @@ from app.devices import store as device_store
 from app.devices.store import DeviceError
 from app.gaps import store as gap_store
 from app.gaps.store import GapError
+from app.imports.routes import router as import_router
 from app.memory import search as memory_search
 from app.memory import store as memory_store
 from app.missions import store as mission_store
@@ -292,6 +293,7 @@ app.add_middleware(CorrelationMiddleware)
 # and leaving it open would expose client records on a reachable host.
 app.include_router(agency_router, prefix="/api/agency")
 app.include_router(brain_router, prefix="/api/v1")
+app.include_router(import_router, prefix="/api/v1")
 
 Guarded = Annotated[None, Depends(require_passcode)]
 

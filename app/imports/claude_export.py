@@ -102,6 +102,26 @@ def accept_proposal(candidate_id: str) -> dict[str, Any]:
     return candidates.accept(candidate_id)
 
 
+def list_batch(batch_id: str) -> list[dict[str, Any]]:
+    """Return reviewable candidates for one import batch, never raw assistant chat."""
+    if not batch_id.startswith("imp_"):
+        raise ArchiveError("unknown import batch")
+    from app.core.db import fetch_all, get_conn
+
+    prefix = f"claude-import:{batch_id}:"
+    with get_conn() as conn:
+        rows = fetch_all(
+            conn,
+            """
+            SELECT * FROM memory_candidates
+            WHERE rationale LIKE ?
+            ORDER BY created_at, candidate_id
+            """,
+            (prefix + "%",),
+        )
+    return [dict(row) for row in rows]
+
+
 def delete_batch(batch_id: str) -> int:
     """Delete proposals from one import. Accepted facts are removed too.
 
