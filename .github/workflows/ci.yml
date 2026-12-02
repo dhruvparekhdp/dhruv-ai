@@ -7,6 +7,7 @@ on:
   push:
   pull_request:
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -35,6 +36,8 @@ jobs:
       - run: make typecheck
       - name: Check deployment script syntax
         run: bash -n scripts/deploy/activate_ec2_dev.sh
+      - name: Check SSH deployment script syntax
+        run: bash -n scripts/deploy/ssh_deploy_ec2.sh
 
   test-sqlite:
     name: test-sqlite
@@ -132,128 +135,34 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
-      - name: Validate deployment variables
+      - name: Validate SSH deployment secrets
         env:
-          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          AWS_REGION: ${{ vars.AWS_REGION }}
-          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
-          EC2_DEV_INSTANCE_ID: ${{ vars.EC2_DEV_INSTANCE_ID }}
-          DEV_ARTIFACT_BUCKET: ${{ vars.DEV_ARTIFACT_BUCKET }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
         run: |
           python3 - <<'PY'
           import os
           import re
 
-          required = (
-              "AWS_DEPLOY_ROLE_ARN",
-              "AWS_REGION",
-              "AWS_ACCOUNT_ID",
-              "EC2_DEV_INSTANCE_ID",
-              "DEV_ARTIFACT_BUCKET",
-          )
+          required = ("EC2_HOST", "EC2_USER", "EC2_SSH_KEY")
           missing = [name for name in required if not os.environ.get(name)]
           if missing:
-              raise SystemExit("Missing development environment variables: " + ", ".join(missing))
-          checks = {
-              "AWS_DEPLOY_ROLE_ARN": r"^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$",
-              "AWS_REGION": r"^[a-z]{2}(-gov)?-[a-z]+-[0-9]+$",
-              "AWS_ACCOUNT_ID": r"^[0-9]{12}$",
-              "EC2_DEV_INSTANCE_ID": r"^i-[0-9a-f]{8,17}$",
-              "DEV_ARTIFACT_BUCKET": r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
-          }
+              raise SystemExit("Missing GitHub Actions secrets: " + ", ".join(missing))
+          checks = {"EC2_HOST": r"^[A-Za-z0-9.-]+$", "EC2_USER": r"^[A-Za-z_][A-Za-z0-9_-]*$"}
           invalid = [name for name, pattern in checks.items() if not re.fullmatch(pattern, os.environ[name])]
           if invalid:
-              raise SystemExit("Invalid development environment variables: " + ", ".join(invalid))
+              raise SystemExit("Invalid SSH deployment secret format: " + ", ".join(invalid))
+          if "BEGIN" not in os.environ["EC2_SSH_KEY"] or "PRIVATE KEY" not in os.environ["EC2_SSH_KEY"]:
+              raise SystemExit("EC2_SSH_KEY does not look like a private SSH key")
           PY
-      - name: Configure short-lived AWS credentials with GitHub OIDC
-        uses: aws-actions/configure-aws-credentials@v6.3.1
-        with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-          role-session-name: jarvis-dev-${{ github.run_id }}
-          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
-      - name: Create immutable source archive
+      - name: Deploy release over SSH
         env:
-          RELEASE_SHA: ${{ github.sha }}
-        run: |
-          git archive --format=tar.gz --output=source.tar.gz "$RELEASE_SHA"
-          sha256sum source.tar.gz > source.tar.gz.sha256
-      - name: Upload source archive to the private release bucket
-        env:
-          DEV_ARTIFACT_BUCKET: ${{ vars.DEV_ARTIFACT_BUCKET }}
-        run: |
-          aws s3 cp --only-show-errors --sse AES256 source.tar.gz \
-            "s3://$DEV_ARTIFACT_BUCKET/jarvis-dev/${{ github.sha }}/source.tar.gz"
-          aws s3 cp --only-show-errors --sse AES256 source.tar.gz.sha256 \
-            "s3://$DEV_ARTIFACT_BUCKET/jarvis-dev/${{ github.sha }}/source.tar.gz.sha256"
-      - name: Deploy through Systems Manager Run Command
-        env:
-          EC2_DEV_INSTANCE_ID: ${{ vars.EC2_DEV_INSTANCE_ID }}
-          DEV_ARTIFACT_BUCKET: ${{ vars.DEV_ARTIFACT_BUCKET }}
-          RELEASE_SHA: ${{ github.sha }}
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-
-          sha = os.environ["RELEASE_SHA"]
-          bucket = os.environ["DEV_ARTIFACT_BUCKET"]
-          staging = f"/var/lib/jarvis/deploy/{sha}"
-          release = f"/opt/jarvis/releases/{sha}"
-          script = "\n".join((
-              "set -eu",
-              f"install -d -m 0700 {staging} {release}",
-              f"aws s3 cp --only-show-errors s3://{bucket}/jarvis-dev/{sha}/source.tar.gz {staging}/source.tar.gz",
-              f"aws s3 cp --only-show-errors s3://{bucket}/jarvis-dev/{sha}/source.tar.gz.sha256 {staging}/source.tar.gz.sha256",
-              f"cd {staging} && sha256sum -c source.tar.gz.sha256",
-              f"tar --no-same-owner -xzf {staging}/source.tar.gz -C {release}",
-              f"bash {release}/scripts/deploy/activate_ec2_dev.sh {sha}",
-              f"rm -rf {staging}",
-          ))
-          with open("ssm-parameters.json", "w", encoding="utf-8") as target:
-              json.dump({"commands": [script]}, target)
-          PY
-          command_id=$(aws ssm send-command \
-            --instance-ids "$EC2_DEV_INSTANCE_ID" \
-            --document-name AWS-RunShellScript \
-            --comment "Jarvis development deploy $RELEASE_SHA" \
-            --timeout-seconds 1200 \
-            --parameters file://ssm-parameters.json \
-            --query 'Command.CommandId' --output text)
-          if [[ ! "$command_id" =~ ^[0-9a-f-]{36}$ ]]; then
-            echo "SSM did not return a command ID" >&2
-            exit 1
-          fi
-          status=Pending
-          for _attempt in $(seq 1 240); do
-            status=$(aws ssm get-command-invocation \
-              --command-id "$command_id" \
-              --instance-id "$EC2_DEV_INSTANCE_ID" \
-              --query Status --output text 2>/dev/null || echo Pending)
-            case "$status" in
-              Success) break ;;
-              Failed|Cancelled|TimedOut|Undeliverable|Terminated)
-                aws ssm get-command-invocation \
-                  --command-id "$command_id" \
-                  --instance-id "$EC2_DEV_INSTANCE_ID" \
-                  --query '{Status:Status,ResponseCode:ResponseCode,Error:StandardErrorContent}' \
-                  --output json || true
-                exit 1
-                ;;
-              *) sleep 5 ;;
-            esac
-          done
-          if [[ "$status" != Success ]]; then
-            echo "SSM deployment timed out with status: $status" >&2
-            exit 1
-          fi
-          aws ssm get-command-invocation \
-            --command-id "$command_id" \
-            --instance-id "$EC2_DEV_INSTANCE_ID" \
-            --query '{Status:Status,ResponseCode:ResponseCode,Output:StandardOutputContent}' \
-            --output json
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+        run: bash scripts/deploy/ssh_deploy_ec2.sh "$GITHUB_SHA"
