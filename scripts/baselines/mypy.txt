@@ -31,11 +31,11 @@
 1	app/todos/models.py	type-arg	Missing type arguments for generic type "dict"
 1	app/tools/cloud/escalation.py	arg-type	Argument 1 has incompatible type "def missions_propose_tool(goal: str, **_: Any) -> Coroutine[Any, Any, str]"; expected "ToolHandler"
 1	app/tools/cloud/escalation.py	arg-type	Argument 1 has incompatible type "def skills_request_tool(skill: str, need: str, reason: str = ..., example: str = ..., **_: Any) -> Coroutine[Any, Any, str]"; expected "ToolHandler"
-1	app/tools/cloud/http_check.py	arg-type	Argument 1 has incompatible type "Callable[[str, int, str], Coroutine[Any, Any, str]]"; expected "ToolHandler"
+1	app/tools/cloud/http_check.py	arg-type	Argument 1 has incompatible type "def http_check(url: str, expect_status: int = ..., expect_json_path: str = ..., **_: Any) -> Coroutine[Any, Any, str]"; expected "ToolHandler"
 1	app/tools/cloud/knowledge.py	arg-type	Argument 1 has incompatible type "def knowledge_lookup_tool(topic: str, **_: Any) -> Coroutine[Any, Any, str]"; expected "ToolHandler"
 1	app/tools/cloud/memory.py	arg-type	Argument 1 has incompatible type "def memory_forget_tool(scope: str, key: str, _mission_id: str = ..., **_: Any) -> Coroutine[Any, Any, str]"; expected "ToolHandler"
 1	app/tools/cloud/memory.py	arg-type	Argument 1 has incompatible type "def memory_read_tool(scope: str, key: str = ..., _mission_id: str = ..., **_: Any) -> Coroutine[Any, Any, str]"; expected "ToolHandler"
-1	app/tools/cloud/memory.py	arg-type	Argument 1 has incompatible type "def memory_search_tool(query: str, scope: str = ..., _mission_id: str = ..., **_: Any) -> Coroutine[Any, Any, str]"; expected "ToolHandler"
+1	app/tools/cloud/memory.py	arg-type	Argument 1 has incompatible type "def memory_search_tool(query: str, scope: str = ..., _mission_id: str = ..., _memory_scopes: list[str] | None = ..., **_: Any) -> Coroutine[Any, Any, str]"; expected "ToolHandler"
 1	app/tools/cloud/memory.py	arg-type	Argument 1 has incompatible type "def memory_write_tool(scope: str, key: str, value: str, _mission_id: str = ..., _agent_id: str = ..., **_: Any) -> Coroutine[Any, Any, str]"; expected "ToolHandler"
 1	app/tools/cloud/ocr.py	arg-type	Argument 1 has incompatible type "def extract_document(path: str, **_: Any) -> Coroutine[Any, Any, str]"; expected "ToolHandler"
 1	app/tools/cloud/tasks.py	arg-type	Argument 1 has incompatible type "def tasks_suggest(title: str, notes: str = ..., due_at: str = ..., priority: int = ..., tags: list[str] | None = ..., recurrence: str = ..., link_kind: str = ..., link_id: str = ..., **_: Any) -> Coroutine[Any, Any, str]"; expected "ToolHandler"
@@ -221,8 +221,8 @@
 5	tests/test_usage.py	no-untyped-def	Function is missing a type annotation for one or more parameters
 1	tests/test_usage.py	union-attr	Item "None" of "Mission | None" has no attribute "error"
 2	tests/test_usage.py	union-attr	Item "None" of "Mission | None" has no attribute "status"
-2	tests/test_watchers.py	no-untyped-def	Function is missing a return type annotation
-4	tests/test_watchers.py	no-untyped-def	Function is missing a type annotation
+1	tests/test_watchers.py	no-untyped-def	Function is missing a return type annotation
+2	tests/test_watchers.py	no-untyped-def	Function is missing a type annotation
 1	tests/test_work_tasks.py	arg-type	Argument 1 to "run" has incompatible type "Awaitable[str]"; expected "Coroutine[Any, Any, Never]"
 1	tests/test_work_tasks.py	call-arg	Too many arguments for "__call__" of "ToolHandler"
 1	tests/test_work_tasks.py	no-untyped-def	Function is missing a type annotation

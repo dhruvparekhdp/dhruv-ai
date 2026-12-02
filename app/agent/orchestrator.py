@@ -258,7 +258,7 @@ class Orchestrator:
             session_id=session_id,
         )
 
-        effective_prompt = system_prompt or prompts.BASE_SYSTEM_PROMPT
+        effective_prompt = system_prompt or prompts.chat_system_prompt()
         effective_prompt += _conversation_context(session_id)
         effective_prompt += _memory_context(user_prompt)
         if not intent_router.is_supported(intent):
@@ -355,7 +355,7 @@ class Orchestrator:
         turn = await self.run_turn(
             session_id=session_id,
             user_prompt=user_prompt,
-            system_prompt=prompts.MOOD_SYSTEM_PROMPT,
+            system_prompt=prompts.mood_system_prompt(),
             intent_override=intent_router.PERSONAL_CHAT,
         )
 

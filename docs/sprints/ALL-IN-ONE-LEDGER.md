@@ -33,13 +33,13 @@ Run on the current host, then paste the results back into this row:
 | S1-02 | todo | — | — | — | Relative paths and overwrite approval. |
 | S1-03 | todo | — | — | — | Direct dispatch audit after S1-01 and S1-02. |
 | S1-04 | todo | — | — | — | Move `node.json` to `~/.config/jarvis-node/`. |
-| S1-05 | todo | — | — | — | Shared `app/core/netguard.py`. |
+| S1-05 | done | sprint 20 | `tests/security/test_hardening.py` | SQLite | Shared `app/core/netguard.py`. Postgres not run. |
 | S1-06 | done | `c9f52f1` | `tests/test_local_passcode.py` | SQLite pass | Forwarded headers, non-loopback peers, and an existing passcode close the page. |
-| S1-07 | todo | — | — | — | Constant signing-secret fallback. |
-| S1-08 | todo | — | — | — | Empty memory scope must not mean every scope. |
-| S1-09 | todo | — | — | — | Redact Telegram tokens in logs. |
-| S1-10 | todo | — | — | — | Restrict document reads to the upload directory. |
-| S1-11 | todo | — | — | — | Provider-secret key must stay put. |
+| S1-07 | done | sprint 20 | — | — | No JWT signing code exists. Recorded in the closure note. |
+| S1-08 | done | sprint 20 | `tests/security/test_hardening.py` | SQLite | Omitted search is user and project only. |
+| S1-09 | done | sprint 20 | `tests/security/test_hardening.py` | — | httpx logs at WARNING and bot tokens are redacted. |
+| S1-10 | done | sprint 20 | `tests/security/test_hardening.py` | — | `extract_document` stays inside `JARVIS_UPLOAD_DIR`. |
+| S1-11 | done | sprint 20 | `tests/security/test_hardening.py` | SQLite | Missing key with stored rows is `unreadable`, not a new key. |
 | S1-12 | blocked-owner | — | — | — | IMDSv2 on the EC2 instance. Cursor does not change AWS settings. |
 | S1-13 | todo | — | — | — | Live node bypass replay. |
 
@@ -52,7 +52,7 @@ Run on the current host, then paste the results back into this row:
 | S2-03 | todo | Remove stale refusals. |
 | S2-04 | todo | Mood path off the event loop. |
 | S2-05 | todo | Skill smoke suite. |
-| S2-06 | todo | Mission depth and watcher interval. |
+| S2-06 | done | Follow-up depth and watcher interval are enforced. Postgres not run. |
 | S3-01 | todo | CI on both databases. |
 | S3-02 | todo | Deploy workflow and script. |
 | S3-03 | todo | Deploy script tests. |
@@ -167,3 +167,108 @@ Run on the current host, then paste the results back into this row:
 | S18-04 | todo | Update the catalog and current state. |
 | S18-05 | todo | Review document. |
 | S18-06 | todo | Final pull request stays unmerged. |
+
+## Sprints 12–44
+
+Started 1 Dec 2026 on `sprint/next-foundations`, stacked on `sprint/20-security`.
+A row marked started has a local contract and a test. It is not a finished sprint.
+Postgres was not run.
+
+| ID | Status | Notes |
+|---|---|---|
+| GRD-01 | in-progress | Persona file loads at startup and is appended to chat and mood. |
+| GRD-02 | in-progress | Context assembler caps sources and fences them. Not wired into the chat turn yet, so the conversation-context helper stays as it is. |
+| GRD-03 | blocked-external | Evidence records need the OCR contract on the other product. |
+| GRD-04 | todo | Verify step not started. |
+| GRD-05 | blocked-owner | `python.run` needs the sandbox node. It is not declared as working. |
+| GRD-06 | todo | Router still marks non-chat intents unsupported. `tests/test_router.py` stays. |
+| GRD-07 | in-progress | `format_ist` exists. Memory, devices, tasks, and todos do not use it yet. |
+| PLN-03 | in-progress | `validate_plan` is tested. The planner still flattens cycles because `test_cyclic_plan_is_flattened_rather_than_deadlocking` requires that. |
+| PCC-01 | in-progress | Policy rows are seeded and an existing row is not overwritten. Enforcement is unchanged. |
+| RSK-01 | in-progress | Tick, lot, size, stale live data, and the kill switch are pure checks with a stable hash. |
+| PRV-01 | in-progress | Inventory counts real tables. Missing stores are not created. |
+| TPX-01 | in-progress | A paper proposal is stored as `proposed`. Nothing executes it. |
+| LIV-01 | in-progress | A live book is refused. `live_trading_open` stays false. |
+| STR-02 | in-progress | Win rate is withheld below 30 trades. |
+| MKW-02 | in-progress | A missing price is unavailable, not a move. |
+| DAT-01 | in-progress | Unknown dataset ids are refused. Nothing is downloaded. |
+| HLT-01 | in-progress | Health signals default off. |
+| IMP-01 | in-progress | Zip members with `..` or an absolute path are refused. |
+| PROC-01 | in-progress | A reviewed procedure is stored as not executable. |
+| FLT-02 | in-progress | The kill switch refuses new dispatch in this process. |
+| PRJ-02 | in-progress | Crypto, NSE, and DocAI report unconfigured. |
+| SPD-04 | in-progress | Over-budget latency is reported. |
+| HS-03 | done | Already the netguard allowlist from sprint 20. |
+
+## Next wave
+
+Started 1 Dec 2026 on `sprint/next-wave`, stacked on `sprint/next-foundations`.
+Postgres was not run.
+
+| ID | Status | Notes |
+|---|---|---|
+| CON-01 | in-progress | Episodes are idempotent. A deleted turn marks the episode stale. A week cites day episodes. |
+| CON-03 | in-progress | "I moved to Pune" stays pending. "I feel low" is dropped. |
+| CON-04 | in-progress | A missing trading feed is unavailable. One brief per date. |
+| PRV-02 | in-progress | Retention decides which rows are due. Episodes are kept. |
+| PRV-04 | in-progress | Export refuses provider keys. |
+| PRV-07 | in-progress | Sensitive text is excluded from a public-only provider unless consented for export. |
+| DOC-05 | in-progress | Three fixture slips match hand totals. |
+| DOC-06 | in-progress | The provider request has placeholder names. Values are filled locally. |
+| EVL-001 | in-progress | A case needs a rubric, domain, and holdout flag. Holdout stays out of training. |
+| KNW-001 | in-progress | Chunks dedupe by hash. Search is a stored-text match. Full-text indexes wait for a Postgres run. |
+| WEB-003 | in-progress | Backend choice is SearXNG, then Tavily, then unavailable. No scraping. |
+| WKS-01 | in-progress | Push, merge, deploy, and a non-GitHub clone are refused. |
+| BIZ-03 | in-progress | A content draft is unpublished. |
+| MAIL-01 | in-progress | Mail tools refuse while `JARVIS_MAIL_URL` is blank. |
+| VOC-06 | in-progress | Channels share one IST-day session id until a new conversation. |
+| PROC-02 | in-progress | A reviewed procedure can be listed and is not executable. |
+| PLN-01 | in-progress | The capability roster omits the planner. |
+| TRD-02 | in-progress | A disconnected engine has no balance. |
+| SPD-05 | in-progress | Today's spend is read from a usage report. |
+| LIV-04 | in-progress | The live switch cannot skip the 24-hour cooldown, and applying it stays refused. |
+| COV-02 | in-progress | Engine routes are unconfigured. Key management is off. |
+| GRD-04 | in-progress | A claim is supported only when a source contains it. |
+| UI-markdown | in-progress | Model text is escaped. No new page yet. |
+| AGS-01 | in-progress | Projects, tasks, and deliverables are brand-scoped. |
+| AGS-02 | in-progress | Lead stage changes append history. |
+| AGS-03 | in-progress | Campaigns and content ideas can be stored. |
+| AGS-04 | in-progress | Templates and service templates can be stored. |
+| AGS-05 | in-progress | Estimate totals are decimal sums. No GST field exists. |
+| AGS-06 | in-progress | A metric requires an entered value. |
+| AGS-07 | in-progress | Competitors and research notes can be stored. |
+| AGS-10 | in-progress | Every agency model is listed as implemented. |
+| CON-02 | in-progress | Episode search matches summary text and keeps the date. |
+| PRV-03 | in-progress | Delete previews locations, then removes rows. The audit is a count. |
+| TPX-04 | blocked-external | Approving a paper proposal still cannot execute. That route is the engine repository. |
+| RJ-01 | blocked-external | A research job needs a connected node. |
+| HS-01 | blocked-owner | The day-1 runbook has not been run. |
+
+## Sprints 41–44
+
+Started 1 Dec 2026 on `sprint/41-44`, stacked on `sprint/agency-closeout`.
+The projects sequence ends at sprint 44. There is no sprint 45 document.
+Postgres was not run. Engine repositories and the Lenovo were not called.
+
+| ID | Status | Notes |
+|---|---|---|
+| STR-02 | in-progress | Expectancy, profit factor and drawdown. Under 30 trades has no recommendation. Currencies are not mixed. |
+| STR-03 | in-progress | A resampled paper mean must leave the comparison value outside before it is a finding. |
+| STR-04 | in-progress | Narration that introduces a new number is refused. |
+| STR-05 | blocked-external | A confirmed change stays unapplied until the engine is connected. |
+| MKW-01 | in-progress | NSE hours are 09:00–15:30 IST on weekdays. |
+| MKW-02 | in-progress | A missing price or ATR is unavailable. |
+| MKW-03 | in-progress | The move score names the rules. Cooldown is two hours unless the score jumps. |
+| MKW-04 | in-progress | An advisory has no order fields. |
+| MKW-05 | in-progress | A paper proposal is created only when the owner asks. |
+| RJ-01 | in-progress | A job must be declared. The command is an argument list. |
+| RJ-04 | in-progress | A batch runs one job at a time. Cancel skips the rest. |
+| RJ-05 | in-progress | Trade-list figures are labelled as computed here. |
+| RJ-06 | in-progress | Twenty or more variants add an overfitting warning. |
+| RJ-07 | in-progress | A research result cannot change an engine setting. |
+| RJ-02 | blocked-owner | The Lenovo research workspace is not set up. |
+| COV-02 | in-progress | Every named route, setting, job and folder has a disposition. Exclusions say why. |
+| COV-03 | in-progress | `mode`, `live_orders` and secrets are refused on the settings path. |
+| COV-05 | in-progress | Key rotation is off. A value is not stored. The cooldown is 24 hours. |
+| COV-08 | in-progress | `india_equity_engine` is excluded until its relation to the NSE engine is recorded. |
+| COV-01 | blocked-external | The live inventory script belongs in each engine repository. |

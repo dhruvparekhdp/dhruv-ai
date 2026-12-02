@@ -1,0 +1,36 @@
+# Routes named in the sprint 44 starting point. This is not a live scan of either engine.
+crypto:
+  - {id: crypto.status, kind: route}
+  - {id: crypto.signals, kind: route}
+  - {id: crypto.paper, kind: route}
+  - {id: crypto.swing, kind: route}
+  - {id: crypto.portal, kind: route}
+  - {id: crypto.charts, kind: route}
+  - {id: crypto.delta.live, kind: route}
+  - {id: crypto.settings.toggle, kind: setting}
+  - {id: crypto.paper.config, kind: setting}
+  - {id: crypto.strategy.config, kind: setting}
+  - {id: crypto.app_settings, kind: setting}
+  - {id: crypto.keys, kind: secret}
+  - {id: crypto.simulator, kind: control}
+  - {id: crypto.shadow_now, kind: control}
+  - {id: crypto.collectors, kind: job}
+  - {id: crypto.angular, kind: ui}
+  - {id: crypto.india_equity_engine, kind: folder}
+nse:
+  - {id: nse.health, kind: route}
+  - {id: nse.today, kind: route}
+  - {id: nse.market, kind: route}
+  - {id: nse.paper, kind: route}
+  - {id: nse.swing, kind: route}
+  - {id: nse.portal.signals, kind: route}
+  - {id: nse.golive, kind: route}
+  - {id: nse.guard, kind: route}
+  - {id: nse.login, kind: route}
+  - {id: nse.kill, kind: control}
+  - {id: nse.settings, kind: setting}
+  - {id: nse.keys, kind: secret}
+  - {id: nse.quotes.refresh, kind: control}
+  - {id: nse.universe.exclude, kind: control}
+  - {id: nse.news_scores, kind: job}
+  - {id: nse.data_lake, kind: job}

@@ -468,20 +468,50 @@ def list_all(scope: str = "", limit: int = 200) -> list[dict[str, Any]]:
     return [_clean(r) for r in rows]
 
 
-def candidates(scope: str = "", scope_key: str = "") -> list[dict[str, Any]]:
+def candidates(
+    scope: str = "",
+    scope_key: str = "",
+    *,
+    scopes: list[tuple[str, str]] | None = None,
+    owner_all: bool = False,
+    owner_mission: bool = False,
+) -> list[dict[str, Any]]:
     """Current rows plus embeddings, for search to score in memory.
 
-    Fetching and ranking in Python keeps one implementation across both
-    backends. At personal scale this is trivially fast -- a few thousand
-    384-float vectors score in milliseconds. Revisit only if the corpus grows
-    past ~100k entries.
+    An omitted scope is user and project only. Mission scratch is included
+    only when a scope list names that mission's key, or when the owner panel
+    passes `owner_all`. An empty list means no rows, not every row.
     """
     sql = f"SELECT {_FIELDS}, embedding FROM memory_entries WHERE {_CURRENT}"
     params: list[Any] = [_now()]
-    if scope:
+    if owner_all:
+        pass
+    elif owner_mission:
+        sql += " AND scope = 'mission'"
+    elif scopes is not None:
+        if not scopes:
+            return []
+        clauses: list[str] = []
+        for item_scope, item_key in scopes:
+            validate_scope(item_scope)
+            if item_scope == "mission":
+                if not item_key:
+                    raise MemoryError_("mission scope requires a scope_key")
+                clauses.append("(scope = ? AND scope_key = ?)")
+                params.extend([item_scope, item_key])
+            else:
+                clauses.append("scope = ?")
+                params.append(item_scope)
+        sql += " AND (" + " OR ".join(clauses) + ")"
+    elif not scope:
+        sql += " AND scope IN ('user', 'project')"
+    else:
+        validate_scope(scope)
         sql += " AND scope = ?"
         params.append(scope)
         if scope == "mission":
+            if not scope_key:
+                raise MemoryError_("mission scope requires a scope_key")
             sql += " AND scope_key = ?"
             params.append(scope_key)
     sql += " LIMIT 5000"

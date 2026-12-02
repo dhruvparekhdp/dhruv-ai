@@ -43,6 +43,7 @@ def test_proxied_or_configured_passcode_cannot_open_setup(
 
     assert asyncio.run(page("127.0.0.1", [(b"x-forwarded-for", b"203.0.113.8")])) == 404
     assert asyncio.run(page("127.0.0.1", [(b"forwarded", b"for=127.0.0.1")])) == 404
+    assert asyncio.run(page("127.0.0.1", [(b"x-real-ip", b"203.0.113.8")])) == 404
     assert asyncio.run(page("127.0.0.1")) == 404
     assert asyncio.run(page("203.0.113.9")) == 404
 

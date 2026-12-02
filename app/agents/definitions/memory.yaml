@@ -20,6 +20,7 @@ system_prompt: |
 
 tools: [memory.search, memory.read, memory.write, memory.forget]
 capabilities: [READ, WRITE]
+memory_scopes: [user, project, mission]
 
 model_preference: fast
 

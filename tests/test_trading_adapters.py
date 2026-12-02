@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import threading
 import time
 from datetime import UTC, datetime
@@ -100,7 +101,10 @@ class Upstream:
 
         self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self._httpd.daemon_threads = True
-        self.url = f"http://127.0.0.1:{self._httpd.server_address[1]}"
+        port = self._httpd.server_address[1]
+        self.url = f"http://127.0.0.1:{port}"
+        # The shared netguard refuses loopback unless this exact host:port is allowed.
+        os.environ["JARVIS_NET_ALLOW"] = f"127.0.0.1:{port}"
         self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
         self._thread.start()
         return self
@@ -112,6 +116,7 @@ class Upstream:
             self._httpd.server_close()
         if self._thread is not None:
             self._thread.join(timeout=2)
+        os.environ.pop("JARVIS_NET_ALLOW", None)
 
 
 def _load(engine: str, name: str) -> dict[str, Any]:

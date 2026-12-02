@@ -107,8 +107,12 @@ class Upstream:
 
 
 @pytest.fixture
-def upstream() -> Any:
+def upstream(monkeypatch: pytest.MonkeyPatch) -> Any:
     server = Upstream().start()
+    from urllib.parse import urlsplit
+
+    parsed = urlsplit(server.url)
+    monkeypatch.setenv("JARVIS_NET_ALLOW", f"{parsed.hostname}:{parsed.port}")
     try:
         yield server
     finally:
@@ -316,7 +320,10 @@ def test_stale_extract_still_returns_the_fields(upstream: Upstream) -> None:
     assert "confidence: 0.91" in text
 
 
-def test_tool_returns_facts_and_refuses_a_bad_path(upstream: Upstream, tmp_path: Path) -> None:
+def test_tool_returns_facts_and_refuses_a_bad_path(
+    upstream: Upstream, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("JARVIS_UPLOAD_DIR", str(tmp_path))
     fresh = FIXED_NOW - timedelta(seconds=1)
     upstream.script({"body": _envelope([_field("vendor", "Northwind", "0.42")], fresh)})
     document = tmp_path / "scan.pdf"

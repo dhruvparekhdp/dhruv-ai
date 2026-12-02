@@ -61,6 +61,11 @@ class JsonFormatter(logging.Formatter):
 
 def configure_logging() -> None:
     """Install the JSON handler on the jarvis logger. Safe to call again."""
+    for name in ("httpx", "httpcore"):
+        quiet = logging.getLogger(name)
+        quiet.setLevel(logging.WARNING)
+        if not any(isinstance(item, RedactionFilter) for item in quiet.filters):
+            quiet.addFilter(RedactionFilter())
     logger = logging.getLogger("jarvis")
     logger.setLevel(logging.DEBUG if get_settings().debug else logging.INFO)
     # Keep these lines off the root logger. uvicorn configures that one, and

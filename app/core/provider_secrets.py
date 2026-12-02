@@ -16,11 +16,36 @@ _SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 _lock = threading.RLock()
 
 
+class KeyMissingError(Exception):
+    """Stored provider rows exist, but the encryption key file does not."""
+
+
+def key_path() -> Path:
+    raw = (
+        os.environ.get("JARVIS_SECRETS_KEY_PATH")
+        or os.environ.get("JARVIS_SECRET_KEY_FILE")
+        or "~/.jarvis/provider-keys.key"
+    )
+    return Path(raw).expanduser()
+
+
+def key_state() -> str:
+    """`ready`, `absent` (nothing to decrypt), or `unreadable` (rows without a key)."""
+    path = key_path()
+    if path.exists():
+        return "ready"
+    with get_conn() as conn:
+        row = fetch_all(conn, "SELECT provider FROM provider_secrets LIMIT 1")
+    return "unreadable" if row else "absent"
+
+
 def _fernet() -> Fernet:
-    path = Path(os.environ.get("JARVIS_SECRET_KEY_FILE", "~/.jarvis/provider-keys.key")).expanduser()
+    path = key_path()
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with _lock:
         if not path.exists():
+            if key_state() == "unreadable":
+                raise KeyMissingError("provider keys unreadable")
             try:
                 fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             except FileExistsError:
@@ -53,7 +78,7 @@ def _rows() -> dict[str, dict[str, Any]]:
 def _decrypt(row: dict[str, Any]) -> str:
     try:
         return _fernet().decrypt(row["encrypted_key"].encode()).decode()
-    except (InvalidToken, ValueError):
+    except (InvalidToken, ValueError, KeyMissingError):
         return ""
 
 
@@ -119,8 +144,13 @@ def save(
     if protocol not in {"openai", "gemini", "anthropic", "huggingface", "kaggle", "custom"}:
         raise ValueError("Choose a supported API format.")
     endpoint = endpoint.strip().rstrip("/")
-    if endpoint and not endpoint.startswith(("https://", "http://127.0.0.1")):
-        raise ValueError("Provider endpoint must use HTTPS (or local loopback).")
+    if endpoint:
+        from app.core.netguard import NetGuardError, pin_base_url
+
+        try:
+            pin_base_url(endpoint)
+        except NetGuardError as exc:
+            raise ValueError(str(exc)) from exc
     encrypted = _fernet().encrypt(key.strip().encode()).decode()
     with get_conn() as conn:
         execute(conn, """INSERT INTO provider_secrets(

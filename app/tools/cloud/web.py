@@ -55,18 +55,18 @@ async def web_fetch_tool(url: str, **_: Any) -> str:
     if not url.startswith(("http://", "https://")):
         raise ToolError("url must start with http:// or https://")
 
-    try:
-        import httpx
-    except ImportError as exc:  # pragma: no cover - httpx ships with the app
-        raise ToolError("httpx is not installed") from exc
+    from app.core.netguard import NetGuardError, request
 
     try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=TIMEOUT_SECONDS) as client:
-            response = await client.get(url, headers={"User-Agent": "Jarvis/0.2 (personal assistant)"})
+        response = await request(
+            "GET", url, headers={"User-Agent": "Jarvis/0.2 (personal assistant)"}, timeout_seconds=TIMEOUT_SECONDS
+        )
+    except NetGuardError as exc:
+        raise ToolError(str(exc)) from exc
     except TimeoutError as exc:
         raise ToolError(f"timed out after {TIMEOUT_SECONDS}s fetching {url}") from exc
     except Exception as exc:
-        raise ToolError(f"could not fetch {url}: {exc}") from exc
+        raise ToolError(f"could not fetch {url}: {type(exc).__name__}") from exc
 
     if response.status_code >= 400:
         raise ToolError(f"{url} returned HTTP {response.status_code}")
@@ -90,27 +90,36 @@ async def web_fetch_tool(url: str, **_: Any) -> str:
     policy=PolicyLevel.EXTERNAL,
 )
 async def web_search_tool(query: str, **_: Any) -> str:
+    import os
+
+    from app.core.netguard import NetGuardError, request
+    from app.tools.cloud.search_plan import choose_backend, unavailable_message
+
     settings = get_settings()
-    if not settings.search_api_key:
+    backend = choose_backend(
+        searxng_url=os.environ.get("SEARXNG_URL", ""),
+        search_api_key=settings.search_api_key,
+    )
+    if backend == "none":
         # Honest failure. Inventing plausible-looking results would poison both
         # the answer and the training data collected from it.
-        raise ToolError(
-            "Web search is not configured (no SEARCH_API_KEY). "
-            "Ask the user for a specific URL and use web.fetch instead."
-        )
+        raise ToolError(unavailable_message())
+    if backend == "searxng":
+        raise ToolError("search unavailable (SearXNG is named and the host service is not up in this process)")
 
     try:
-        import httpx
-
-        async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
-            response = await client.post(
-                "https://api.tavily.com/search",
-                json={"api_key": settings.search_api_key, "query": query, "max_results": 5},
-            )
+        response = await request(
+            "POST",
+            "https://api.tavily.com/search",
+            json={"api_key": settings.search_api_key, "query": query, "max_results": 5},
+            timeout_seconds=TIMEOUT_SECONDS,
+        )
         response.raise_for_status()
         results = response.json().get("results", [])
+    except NetGuardError as exc:
+        raise ToolError(str(exc)) from exc
     except Exception as exc:
-        raise ToolError(f"search failed: {exc}") from exc
+        raise ToolError(f"search failed: {type(exc).__name__}") from exc
 
     if not results:
         return f"No results for '{query}'."

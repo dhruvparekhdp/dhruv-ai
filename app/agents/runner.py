@@ -54,16 +54,6 @@ MAX_ITERATIONS = 8
 SUMMARY_RETRIES = 2
 
 
-class ApprovalRequired(Exception):
-    """A dangerous tool needs a human decision before the task can continue."""
-
-    def __init__(self, tool_name: str, arguments: dict[str, Any], risk: str) -> None:
-        super().__init__(f"approval required for {tool_name}")
-        self.tool_name = tool_name
-        self.arguments = arguments
-        self.risk = risk
-
-
 @dataclass
 class RunResult:
     text: str
