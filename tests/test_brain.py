@@ -27,6 +27,7 @@ def test_follow_up_uses_server_history(client: TestClient, session_id: str) -> N
         include_memory=False,
     )
     assert "amber" in " ".join(message["content"] for message in same.messages)
+    assert "current user message overrides" in same.system
     other = client.post("/api/v1/session/start", json={}).json()["session_id"]
     isolated = context.assemble(
         session_id=other, user_prompt="what was it?", capability_prompt="cap",

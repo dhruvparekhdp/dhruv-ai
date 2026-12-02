@@ -55,7 +55,11 @@ def assemble(
         ContextItem(kind="contract", text=contract, source_id=version, scope="persona")
     ]
     truncated = False
-    sections = [contract, capability_prompt.strip()]
+    sections = [
+        contract,
+        capability_prompt.strip(),
+        "The current user message overrides any conflicting earlier turn or retrieved memory.",
+    ]
 
     turns, cut = _turns(session_id)
     truncated = truncated or cut
