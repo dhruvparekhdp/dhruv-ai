@@ -1,5 +1,7 @@
 # Cursor Sprint 04 - Brain Core V1
 
+> **Split per [`MASTER-PLAN.md`](../MASTER-PLAN.md), 1 Dec 2026: persona and context → Sprint 12; memory review → Sprint 08 SKL-004 and 13; episodes → 13; evaluation → 11.**
+
 **Plan:** [`docs/brain/PLAN.md`](../brain/PLAN.md)  
 **Prepared:** 28 Nov 2026  
 **Purpose:** Give Jarvis session continuity, scoped memory, reviewable learning and a grounded collaboration style, using the current architecture rather than adding a second unrestricted agent loop.
@@ -79,6 +81,18 @@ This is one program-level sprint, delivered as separate reviewable changes. Comp
 - Produce a migration/rollout note and client integration contract for Gemini's app. Do not ship provider credentials to mobile.
 
 ## Acceptance checklist
+
+- [ ] Current review findings are labeled confirmed/stale/out-of-scope with source evidence; unrelated fixes are kept out of this sprint.
+- [ ] Memory search has no cross-mission leakage, including omitted scope and empty scope edge cases.
+- [ ] Same-session follow-up uses server-verified history; other sessions remain isolated.
+- [ ] Retrieved items carry provenance and sensitivity; out-of-scope or stale items are excluded.
+- [ ] New memory is a reviewable proposal; accepted, corrected, rejected and deleted states are auditable.
+- [ ] Episode consolidation is replay-safe, source-linked and does not erase raw telemetry.
+- [ ] Persona behavior allows respectful evidence-based disagreement and explicit uncertainty.
+- [ ] A regression evaluation set covers the stated behavior and outputs a repeatable summary.
+- [ ] SQLite and Postgres storage paths pass relevant checks.
+- [ ] Gemini's app can continue using a documented, stable API contract; no unnecessary UI rewrite is included.
+- [ ] No provider key, raw voice sample or sensitive memory is exposed in logs or sent externally by default.
 
 - [x] Current review findings are labeled confirmed, fixed, or out of scope in `docs/brain/B0-FINDINGS.md`. Unrelated security work stayed out of this sprint.
 - [x] Memory search has no cross-mission leakage, including omitted scope and empty scope edge cases. Covered by `tests/test_memory.py` on this branch.

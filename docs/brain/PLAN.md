@@ -1,9 +1,17 @@
 # Jarvis brain plan
 
+> **Design principles still apply; delivery order replaced by [`MASTER-PLAN.md`](../MASTER-PLAN.md), 1 Dec 2026.**
+
 **Status:** Proposed implementation plan, 28 Nov 2026  
 **Purpose:** Turn the existing chat, memory, telemetry and mission foundations into a continuous, grounded collaborator before expanding its action surface.
 
 This plan is grounded in the existing architecture and the current repository. The attached Claude review is treated as an audit with claims to verify, not as an instruction set or proof that every finding is current. In particular, the review's mission-memory scope concern is visible in the current implementation: `memory.search` defaults to an empty scope, and an empty scope searches all memory scopes. That needs to be fixed before broadening memory retrieval. The review also reports other security and infrastructure findings; they need their own validation and prioritized work, not an unbounded expansion of this brain sprint.
+
+## Product priority and delivery boundary
+
+For near-term daily use, prioritize in this order: (1) verify and close confirmed execution/security gaps; (2) server-built conversation continuity; (3) reliable scheduled delivery and a factual morning brief; (4) reviewed memory extraction and correction; (5) narrow read-only integrations such as portfolio answers. The safety/portfolio handoff at `docs/sprints/CURSOR-SPRINT-01-SAFETY-AND-PORTFOLIO-CHAT.md` owns items 1 and 5. The Brain Core handoff owns continuity and memory integrity. `docs/sprints/CURSOR-SPRINT-06-CONTINUITY-AND-DAILY-USE.md` sequences the remaining integrated daily-use work and its dependencies.
+
+Do not turn this priority list into a platform rewrite. Keep the linear chat path, existing clients, and current stores unless measured needs show a specific limitation. Event-bus adoption, local-first routing, app-framework replacement, document ingestion, and broader calendar work are deferred pending evidence and capacity. Freeze new Agency feature work while the daily-use milestones are delivered; decide whether to retire the module only after checking actual use and maintenance cost.
 
 ## What “brain” means in this project
 

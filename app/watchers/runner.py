@@ -4,15 +4,26 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import UTC, datetime
 from typing import Any
 
-import httpx
-
+from app.core.netguard import NetGuardError, request
 from app.watchers import store
 
 log = logging.getLogger("jarvis.watchers")
 
 TIMEOUT = 15.0
+
+
+def _due(watcher: dict[str, Any], now: datetime) -> bool:
+    """A watcher runs only after its own interval, not on every scheduler tick."""
+    last = store.last_checked_at(str(watcher["name"]))
+    if not last:
+        return True
+    checked = datetime.fromisoformat(last)
+    if checked.tzinfo is None:
+        checked = checked.replace(tzinfo=UTC)
+    return (now - checked).total_seconds() >= int(watcher.get("interval_seconds") or 0)
 
 
 def _evaluate(body: dict[str, Any], path: str) -> bool:
@@ -31,10 +42,9 @@ async def check_one(watcher: dict[str, Any]) -> tuple[bool, int | None, str]:
     expect = int(watcher["expect_status"])
     path = (watcher.get("expect_json_path") or "").strip()
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=True) as client:
-            response = await client.get(url)
-    except httpx.HTTPError as exc:
-        return False, None, str(exc)
+        response = await request("GET", url, timeout_seconds=TIMEOUT)
+    except (NetGuardError, Exception) as exc:  # noqa: BLE001 - a down watcher is a result
+        return False, None, type(exc).__name__
 
     ok = response.status_code == expect
     detail = f"status={response.status_code}"
@@ -54,8 +64,11 @@ async def check_one(watcher: dict[str, Any]) -> tuple[bool, int | None, str]:
 async def run_watchers() -> dict[str, Any]:
     alerts: list[str] = []
     checked = 0
+    now = datetime.now(UTC)
     for watcher in store.list_watchers():
         if not watcher.get("enabled"):
+            continue
+        if not _due(watcher, now):
             continue
         checked += 1
         ok, status_code, detail = await check_one(watcher)

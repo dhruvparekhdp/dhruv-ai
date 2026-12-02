@@ -202,8 +202,20 @@ class AdapterClient:
             pool=self.connect_timeout,
         )
         failure: tuple[str, str, int | None] | None = None
+        try:
+            from app.core.netguard import NetGuardError, pin_base_url
 
-        async with httpx.AsyncClient(base_url=self.base_url, timeout=timeout) as http:
+            pinned = pin_base_url(self.base_url)
+            self._sni_hostname = pinned.sni_hostname
+        except NetGuardError as exc:
+            return self._result(
+                outcome=Outcome.UNAVAILABLE,
+                correlation_id=correlation_id,
+                reason="blocked_target",
+                detail=str(exc),
+            )
+
+        async with httpx.AsyncClient(base_url=pinned.base_url, timeout=timeout) as http:
             for attempt in range(attempts):
                 got = await self._attempt(
                     http, method, path, params=params, json_body=json_body,
@@ -258,6 +270,8 @@ class AdapterClient:
             request_kwargs["files"] = dict(files)
         elif json_body is not None:
             request_kwargs["json"] = json_body
+        if getattr(self, "_sni_hostname", ""):
+            request_kwargs["extensions"] = {"sni_hostname": self._sni_hostname}
         try:
             response = await http.request(method, path, **request_kwargs)
         except httpx.TimeoutException:

@@ -98,8 +98,9 @@ plainly rather than pretending to have run something.
 ## Quick start (local)
 
 ```bash
-pip install -r requirements-dev.txt
-JARVIS_PASSCODE=dev uvicorn app.main:app --reload
+uv venv --python 3.12
+uv pip install --python .venv/bin/python -r requirements-dev.txt
+JARVIS_PASSCODE=dev JARVIS_DB_PATH=./jarvis-local.db .venv/bin/python -m uvicorn app.main:app --reload
 ```
 
 Open http://127.0.0.1:8000 and enter `dev`.
@@ -151,7 +152,7 @@ API keys — both optional, and Jarvis runs without either:
 | `GROQ_API_KEY` | _(none)_ | Fast engine. |
 | `GEMINI_API_KEY` | _(none)_ | Deep-reasoning engine. |
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | See the model note below. |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | High-volume Gemini option for the current free-tier routing profile. |
 | `DATABASE_URL` | _(none)_ | Unset → SQLite. Postgres URL → durable storage. |
 | `JARVIS_DB_PATH` | `jarvis_system.db` | SQLite file location. |
 | `JARVIS_DEBUG` | `false` | Verbose logging, and exception text on 500/502. Off, those responses stay generic. |

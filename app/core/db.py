@@ -21,16 +21,21 @@ import re
 import sqlite3
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
 _IDENTIFIER = re.compile(r"^[a-z_]+$")
+_active_database_url: ContextVar[str | None] = ContextVar("active_database_url", default=None)
 
 from app.core.config import get_settings
 
 
 def is_postgres() -> bool:
-    return get_settings().storage_backend == "postgres"
+    url = _active_database_url.get()
+    if url is None:
+        return get_settings().storage_backend == "postgres"
+    return url.startswith("postgres")
 
 
 def q(sql: str) -> str:
@@ -57,12 +62,15 @@ def ddl_types() -> dict[str, str]:
 def get_conn() -> Iterator[Any]:
     """Yield a connection, committing on success and rolling back on error."""
     settings = get_settings()
+    url = _active_database_url.get()
+    if url is None:
+        url = settings.database_url
 
-    if is_postgres():
+    if url.startswith("postgres"):
         import psycopg
         from psycopg.rows import dict_row
 
-        conn = psycopg.connect(settings.database_url, row_factory=dict_row)
+        conn = psycopg.connect(url, row_factory=dict_row)
     else:
         path = Path(settings.sqlite_path)
         if path.parent != Path(""):
@@ -81,6 +89,25 @@ def get_conn() -> Iterator[Any]:
         raise
     finally:
         conn.close()
+
+
+@contextmanager
+def get_memory_conn() -> Iterator[Any]:
+    """Use MEMORY_DATABASE_URL for memory operations, else the primary DB.
+
+    The context-local URL also makes q(), ddl_types(), and schema inspection
+    use the correct dialect for the selected database.
+    """
+    settings = get_settings()
+    if settings.memory_database_url and not settings.memory_database_url.startswith("postgres"):
+        raise ValueError("MEMORY_DATABASE_URL must be a PostgreSQL connection URL")
+    url = settings.memory_database_url or settings.database_url
+    token = _active_database_url.set(url)
+    try:
+        with get_conn() as conn:
+            yield conn
+    finally:
+        _active_database_url.reset(token)
 
 
 def execute(conn: Any, sql: str, params: Sequence[Any] = ()) -> None:
@@ -148,4 +175,13 @@ def ping_database() -> bool:
         with get_conn() as conn:
             return fetch_one(conn, "SELECT 1 AS ok") is not None
     except Exception:
+        return False
+
+
+def ping_memory_database() -> bool:
+    """Probe the configured memory store without exposing connection details."""
+    try:
+        with get_memory_conn() as conn:
+            return fetch_one(conn, "SELECT 1 AS ok") is not None
+    except Exception:  # noqa: BLE001 -- health probes must not expose database errors
         return False

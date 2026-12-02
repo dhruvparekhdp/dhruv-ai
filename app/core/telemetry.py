@@ -187,6 +187,28 @@ class TelemetryEngine:
             )
         return bool(rows)
 
+    def recent_turns(self, session_id: str, limit: int = 8) -> list[dict[str, str]]:
+        """Return bounded conversation history for one session, oldest first.
+
+        The transcript is working context, not long-term memory. Restricting
+        the query to the active session prevents unrelated conversations from
+        entering a prompt, while the hard limit keeps prompts predictable.
+        """
+        bounded_limit = max(1, min(int(limit), 20))
+        with get_conn() as conn:
+            rows = fetch_all(
+                conn,
+                "SELECT user_prompt, raw_llm_response FROM agent_trajectories "
+                "WHERE session_id = ? AND execution_success = TRUE "
+                "ORDER BY created_at DESC LIMIT ?",
+                (session_id, bounded_limit),
+            )
+        return [
+            {"user": str(row.get("user_prompt") or ""), "assistant": str(row.get("raw_llm_response") or "")}
+            for row in reversed(rows)
+            if row.get("user_prompt") and row.get("raw_llm_response")
+        ]
+
     def latest_mood(self, session_id: str) -> dict[str, Any] | None:
         """The newest explicit check-in for this session. Other sessions stay out."""
         with get_conn() as conn:

@@ -18,7 +18,6 @@ the lockout by someone who can already restart the process.
 from __future__ import annotations
 
 import hashlib
-import hmac
 import ipaddress
 import json
 import logging
@@ -34,6 +33,7 @@ from fastapi import Header, HTTPException, status
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.core import auth_store
 from app.core.config import Settings, get_settings
 
 log = logging.getLogger("jarvis")
@@ -218,7 +218,7 @@ def passcode_matches(candidate: str | None) -> bool:
     given = candidate or ""
     if len(given) > _MAX_PASSCODE_CHARS:
         given = ""
-    return hmac.compare_digest(_passcode_digest(settings.passcode), _passcode_digest(given))
+    return auth_store.matches(given, settings.passcode)
 
 
 def check_passcode(candidate: str | None) -> bool:
@@ -391,6 +391,9 @@ def is_public_http(path: str, method: str) -> bool:
     """
     verb = method.upper()
     if verb == "OPTIONS":
+        return True
+    # Route-level locality checks still gate these two first-setup actions.
+    if path == "/local/passcode" and verb in {"GET", "POST"}:
         return True
     if path in _PUBLIC_PATHS or path.startswith("/static/"):
         return True

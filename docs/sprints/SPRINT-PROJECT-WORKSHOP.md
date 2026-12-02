@@ -1,5 +1,11 @@
 # Sprint: Project DIY Workshop
 
+> **Moved to Sprint 14 (code workshop) per [`MASTER-PLAN.md`](../MASTER-PLAN.md), 1 Dec 2026.**
+
+**Status:** Ready for Cursor  
+**Purpose:** Let Dhruv-AI safely take a software project from a repository URL to a built, tested, reviewable result.
+
+
 **Status:** In review — intake, grants, diff, patch, sandbox checks, and the repair stop are implemented  
 **Purpose:** Let Dhruv-AI safely take a software project from a repository URL to a built, tested, reviewable result.
 

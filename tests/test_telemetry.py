@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from app.core.telemetry import TelemetryEngine
 
 
 def _log_turn(telemetry, session_id: str, **overrides):
@@ -35,6 +36,24 @@ def test_session_roundtrip(telemetry) -> None:
     assert session_id.startswith("sess_")
     assert telemetry.session_exists(session_id)
     assert not telemetry.session_exists("sess_does-not-exist")
+
+
+def test_recent_turns_are_bounded_chronological_and_session_scoped(
+    telemetry: TelemetryEngine,
+) -> None:
+    first = telemetry.start_session()
+    second = telemetry.start_session()
+    _log_turn(telemetry, first, user_prompt="older", raw_llm_response="older reply")
+    _log_turn(telemetry, first, user_prompt="newer", raw_llm_response="newer reply")
+    _log_turn(telemetry, second, user_prompt="private other chat", raw_llm_response="other reply")
+
+    assert telemetry.recent_turns(first, limit=1) == [
+        {"user": "newer", "assistant": "newer reply"}
+    ]
+    assert telemetry.recent_turns(first) == [
+        {"user": "older", "assistant": "older reply"},
+        {"user": "newer", "assistant": "newer reply"},
+    ]
 
 
 def test_trajectory_is_logged_with_full_metadata(telemetry) -> None:

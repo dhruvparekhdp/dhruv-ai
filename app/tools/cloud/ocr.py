@@ -32,6 +32,27 @@ _CONTENT_TYPES = {
 _override: OcrAdapter | None = None
 
 
+def upload_file(path: str) -> Path:
+    """Resolve `path` inside the upload root without following a symlink out."""
+    import os
+
+    root = Path(os.environ.get("JARVIS_UPLOAD_DIR", "/var/lib/jarvis/uploads")).resolve()
+    requested = Path(path)
+    candidate = requested if requested.is_absolute() else root / requested
+    parent = candidate.parent.resolve()
+    try:
+        parent.relative_to(root)
+    except ValueError as exc:
+        raise ToolError("path is outside the upload directory") from exc
+    final = parent / candidate.name
+    if final.is_symlink():
+        try:
+            final.resolve().relative_to(root)
+        except ValueError as exc:
+            raise ToolError("path is outside the upload directory") from exc
+    return final
+
+
 def set_ocr_adapter(adapter: OcrAdapter | None) -> None:
     """Test hook. Pass None to go back to the environment."""
     global _override
@@ -72,7 +93,10 @@ def _current() -> OcrAdapter:
     policy=PolicyLevel.EXTERNAL,
 )
 async def extract_document(path: str, **_: Any) -> str:
-    file = Path(path)
+    try:
+        file = upload_file(path)
+    except ToolError:
+        raise
     if not file.is_file():
         raise ToolError("path is not a file")
     try:

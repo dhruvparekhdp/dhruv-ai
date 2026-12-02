@@ -1,5 +1,7 @@
 # Roadmap
 
+> **Superseded for build order by [`MASTER-PLAN.md`](MASTER-PLAN.md) (1 Dec 2026); kept as the long feature list.**
+
 Each phase is independently valuable and testable. Phases are ordered so that nothing waits on
 hardware that has not arrived.
 
@@ -9,6 +11,8 @@ personal-LLM path. Phase 3 shipped its core only; screenshot, desktop control, P
 and Ansible remain open (host baseline: D-026).
 
 **Brain implementation plan:** [`brain/PLAN.md`](brain/PLAN.md) defines the full brain architecture and delivery sequence; [`sprints/CURSOR-SPRINT-04-BRAIN-CORE.md`](sprints/CURSOR-SPRINT-04-BRAIN-CORE.md) is the implementation handoff for Brain V1.
+
+**Daily-use follow-up:** [`sprints/CURSOR-SPRINT-06-CONTINUITY-AND-DAILY-USE.md`](sprints/CURSOR-SPRINT-06-CONTINUITY-AND-DAILY-USE.md) sequences bounded conversation continuity, reviewable memory/corrections, and dependable proactive briefings. Its Stage 0 verifies the safety/portfolio and Brain Core prerequisites before implementation; the sprint document is a plan, not evidence that any work has shipped.
 
 ---
 

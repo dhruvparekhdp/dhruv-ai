@@ -80,3 +80,4 @@ def test_forgetting_a_device_wipes_its_history(client):
     assert response.json()["removed"] == 2
     assert client.get("/api/v1/devices").json()["count"] == 0
     assert client.delete("/api/v1/devices/iphone-1").status_code == 404
+

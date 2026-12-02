@@ -7,6 +7,7 @@
 target-version = "py312"
 line-length = 120
 src = ["app", "tests", "nodes", "drills", "scripts"]
+extend-exclude = ["dhruv-ai", "tmp", "output"]
 
 [tool.ruff.lint]
 select = [
