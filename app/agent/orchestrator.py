@@ -24,6 +24,7 @@ from app.brain import candidates as memory_candidates
 from app.brain import context as brain_context
 from app.brain import init_db as init_brain
 from app.brain import procedures as brain_procedures
+from app.brain.direct import direct_answer
 from app.brain.routing import escalation_count, max_external_calls, route_name
 from app.core import usage as usage_ledger
 from app.core.telemetry import telemetry
@@ -60,6 +61,7 @@ class TurnResult:
     truncated: bool = False
     memory_candidate_id: str = ""
     mode: str = "fast"
+    stop_reason: str = ""
 
 
 class Orchestrator:
@@ -108,6 +110,11 @@ class Orchestrator:
         deterministic = (
             brain_procedures.deterministic_reply(user_prompt) if system_prompt is None else None
         )
+        direct = (
+            direct_answer(user_prompt)
+            if system_prompt is None and deterministic is None
+            else None
+        )
         deep = mode == "research" or intent in (
             intent_router.CODING_AGENT, intent_router.QUANT_TRADING,
         )
@@ -124,6 +131,13 @@ class Orchestrator:
                         provider="PROCEDURE",
                         model=procedure["name"],
                         reasoning="Answered from a reviewed procedure. No model call.",
+                    )
+                elif direct is not None:
+                    result = EngineResult(
+                        text=direct.text,
+                        provider="DIRECT",
+                        model="python",
+                        reasoning=f"stop: {direct.reason}. No model call.",
                     )
                 else:
                     result = await asyncio.to_thread(
@@ -158,10 +172,17 @@ class Orchestrator:
             raise
 
         latency_ms = int((time.perf_counter() - started) * 1000)
+        answered = deterministic is not None or direct is not None
         route = route_name(
-            provider=result.provider, mode=mode, deterministic=deterministic is not None,
+            provider=result.provider, mode=mode, deterministic=answered,
         )
-        escalations = 0 if deterministic is not None else escalation_count(result.provider)
+        escalations = 0 if answered else escalation_count(result.provider)
+        if deterministic is not None:
+            stop_reason = "procedure"
+        elif direct is not None:
+            stop_reason = direct.reason
+        else:
+            stop_reason = "model"
         answer = result.text
         candidate_id = ""
         trajectory_id = telemetry.log_trajectory(
@@ -216,6 +237,7 @@ class Orchestrator:
             truncated=assembled.truncated,
             memory_candidate_id=candidate_id,
             mode=mode,
+            stop_reason=stop_reason,
         )
 
     async def run_mood_checkin(

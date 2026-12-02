@@ -743,3 +743,28 @@ watcher names with their last state. It does not include todo notes or
 watcher URLs. Market and portfolio sections stay unavailable until a verified
 read-only feed exists. A missing read is unavailable, not a zero balance.
 Delivery status is `GET /api/v1/briefing`. The text itself stays on the mission.
+
+---
+
+## D-047 · Search does not require a paid key
+
+`web.search` uses `SEARXNG_URL` when it is set. That URL is the operator's
+choice, so a loopback SearXNG is allowed. If it is unset and `SEARCH_API_KEY`
+is set, the call uses Tavily. If both are unset, the query is not sent and
+the result says unavailable. Page scraping is not the basic path. A failed
+response is reported. Results are not invented.
+
+Snippets are not page reads. `web.fetch` follows redirects one hop at a time
+and refuses private, loopback, and metadata addresses. Page text and search
+text are untrusted evidence.
+
+A query that looks like a secret or a private identifier is not transmitted.
+Ordinary searches still require approval because the tool is external.
+
+Arithmetic and one exact stored user fact are answered in Python. Those turns
+do not call Groq or Gemini. Research mode is still one deliberate external
+model call, plus one failover.
+
+A Claude export is quarantined and previewed. Only an accepted user proposal
+becomes memory. Assistant text does not. Deleting the import deletes the
+derived fact, and the memory audit keeps the deletion.
