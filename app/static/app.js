@@ -128,6 +128,11 @@
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
+  function expireSession() {
+    clearToken();
+    showLock("Session expired — enter your passcode.");
+  }
+
   async function api(path, { method = "GET", body } = {}) {
     const res = await fetch(path, {
       method,
@@ -139,7 +144,8 @@
     });
 
     if (res.status === 401) {
-      const err = new Error("Unauthorized");
+      expireSession();
+      const err = new Error("Session expired. Sign in again.");
       err.unauthorized = true;
       throw err;
     }
@@ -164,7 +170,8 @@
       method: "POST", headers: authHeaders(), body: formData,
     });
     if (res.status === 401) {
-      const err = new Error("Unauthorized");
+      expireSession();
+      const err = new Error("Session expired. Sign in again.");
       err.unauthorized = true;
       throw err;
     }
@@ -406,6 +413,7 @@
       refreshStats();
     } catch (err) {
       pending.remove();
+      if (err.unauthorized) return;
       addMessage(`Failed: ${err.message}`, "error");
     }
   });
