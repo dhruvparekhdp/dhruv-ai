@@ -36,7 +36,6 @@ from app.agent.orchestrator import orchestrator
 from app.agents.registry import registry as agent_registry
 from app.alerts import store as alert_store
 from app.brain.routes import router as brain_router
-from app.imports.routes import router as import_router
 from app.channels import telegram as telegram_channel
 from app.core import usage as usage_ledger
 from app.core.config import get_settings
@@ -66,6 +65,7 @@ from app.core.security import (
 from app.core.structured_log import configure_logging
 from app.core.telemetry import telemetry
 from app.devices import store as device_store
+from app.imports.routes import router as import_router
 from app.devices.store import DeviceError
 from app.memory import search as memory_search
 from app.memory import store as memory_store
