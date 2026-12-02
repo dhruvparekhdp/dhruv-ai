@@ -2,6 +2,7 @@
 # installed on each Render free-tier deploy, and build time is deploy latency.
 
 fastapi==0.115.6
+python-multipart==0.0.31        # private owner file/folder dataset imports
 uvicorn[standard]==0.34.0      # [standard] pulls in the websockets implementation
 pydantic==2.12.5
 PyYAML==6.0.2                  # declarative agent definitions

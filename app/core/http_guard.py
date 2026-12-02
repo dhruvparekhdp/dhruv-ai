@@ -226,19 +226,29 @@ class RequestGuardMiddleware:
             return
 
         headers = Headers(scope=scope)
+        dataset_import = (
+            scope.get("method") == "POST"
+            and scope.get("path") == "/api/v1/datasets/import"
+        )
         claude_import = (
             scope.get("method") == "POST"
             and scope.get("path") == "/api/v1/imports/claude/preview"
         )
         media_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
         allowed_claude_types = {"application/zip", "application/x-zip-compressed"}
+        allowed_dataset_type = media_type == "multipart/form-data"
         if is_disallowed_upload(media_type) and not (
-            claude_import and media_type in allowed_claude_types
+            (claude_import and media_type in allowed_claude_types)
+            or (dataset_import and allowed_dataset_type)
         ):
             await _send_json(send, 415, "This server does not accept this file type.")
             return
 
-        max_bytes = 8 * 1024 * 1024 if claude_import else get_settings().max_body_bytes
+        max_bytes = (
+            64 * 1024 * 1024 if dataset_import else
+            8 * 1024 * 1024 if claude_import else
+            get_settings().max_body_bytes
+        )
         raw_length = headers.get("content-length")
         if raw_length is not None:
             try:

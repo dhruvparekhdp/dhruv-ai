@@ -41,6 +41,11 @@
     memoryScopes: $("memory-scopes"), memoryMethod: $("memory-method"),
     memoryList: $("memory-list"), memoryAddForm: $("memory-add-form"),
     memoryNewKey: $("memory-new-key"), memoryNewValue: $("memory-new-value"),
+    datasetUploadForm: $("dataset-upload-form"), datasetFiles: $("dataset-files"),
+    datasetFolder: $("dataset-folder"), datasetStatus: $("dataset-status"),
+    datasetList: $("dataset-list"), datasetRefresh: $("dataset-refresh"),
+    datasetSearchForm: $("dataset-search-form"), datasetQuery: $("dataset-query"),
+    datasetResults: $("dataset-results"),
     todoVerdict: $("todo-verdict"), todoNext: $("todo-next"), todoAddForm: $("todo-add-form"),
     todoTitle: $("todo-title"), todoList: $("todo-list"),
   };
@@ -150,6 +155,22 @@
         if (data.detail) detail = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
       } catch (_) { /* non-JSON error body */ }
       throw new Error(detail);
+    }
+    return res.json();
+  }
+
+  async function uploadApi(path, formData) {
+    const res = await fetch(path, {
+      method: "POST", headers: authHeaders(), body: formData,
+    });
+    if (res.status === 401) {
+      const err = new Error("Unauthorized");
+      err.unauthorized = true;
+      throw err;
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || `Upload failed (${res.status})`);
     }
     return res.json();
   }
@@ -1185,6 +1206,7 @@
         el.memoryMethod.classList.add("hidden");
       }
       renderMemory(entries);
+      loadDatasets();
     } catch (err) {
       pushLog("error", `Memory load failed: ${err.message}`);
     }
@@ -1302,6 +1324,177 @@
     } catch (err) {
       pushLog("error", err.message);
     }
+  });
+
+  // -------------------------------------------------------- personal datasets
+
+  async function loadDatasets() {
+    try {
+      const result = await api("/api/v1/datasets");
+      renderDatasets(result.datasets || []);
+    } catch (err) {
+      el.datasetList.textContent = `Could not load dataset status: ${err.message}`;
+    }
+  }
+
+  function renderDatasets(datasets) {
+    el.datasetList.replaceChildren();
+    if (!datasets.length) {
+      const empty = document.createElement("p");
+      empty.className = "memory-empty";
+      empty.textContent = "No datasets indexed yet.";
+      el.datasetList.appendChild(empty);
+      return;
+    }
+    datasets.forEach((dataset) => {
+      const card = document.createElement("article");
+      card.className = "dataset-item";
+      const heading = document.createElement("div");
+      heading.className = "dataset-item-heading";
+      const title = document.createElement("strong");
+      title.textContent = dataset.label;
+      const state = document.createElement("span");
+      state.className = `dataset-state ${escapeHtml(dataset.status)}`;
+      state.textContent = dataset.status;
+      heading.append(title, state);
+      const counts = document.createElement("p");
+      counts.className = "dataset-counts";
+      counts.textContent = `${dataset.files_processed}/${dataset.files_total} files · ${dataset.records_total} text records · ${dataset.chunks_total} searchable chunks · ${dataset.skipped_count} skipped · ${dataset.quarantined_count} quarantined`;
+      const progress = document.createElement("progress");
+      progress.max = Math.max(1, dataset.files_total);
+      progress.value = dataset.files_processed;
+      progress.setAttribute("aria-label", `Processing ${dataset.label}`);
+      const detail = document.createElement("small");
+      detail.className = "dataset-detail";
+      detail.textContent = dataset.error || `${(dataset.bytes_total / 1024 / 1024).toFixed(2)} MB · ${dataset.updated_at || dataset.created_at || ""}`;
+      const actions = document.createElement("div");
+      actions.className = "dataset-actions";
+      const undo = document.createElement("button");
+      undo.type = "button";
+      undo.className = "ghost danger";
+      undo.textContent = "Undo / remove";
+      undo.addEventListener("click", async () => {
+        if (!confirm(`Remove “${dataset.label}” and all ${dataset.chunks_total} indexed chunks?`)) return;
+        try {
+          await api(`/api/v1/datasets/${encodeURIComponent(dataset.batch_id)}`, { method: "DELETE", body: { confirm: true } });
+          el.datasetStatus.textContent = `Removed ${dataset.label}.`;
+          loadDatasets();
+        } catch (err) { el.datasetStatus.textContent = err.message; }
+      });
+      const report = document.createElement("button");
+      report.type = "button";
+      report.className = "ghost";
+      report.textContent = "Show skipped / quarantined details";
+      const issueList = document.createElement("ul");
+      issueList.className = "dataset-issues hidden";
+      let issuesLoaded = false;
+      report.addEventListener("click", async () => {
+        if (!issuesLoaded) {
+          report.disabled = true;
+          try {
+            const response = await api(`/api/v1/datasets/${encodeURIComponent(dataset.batch_id)}/issues`);
+            const reasons = {
+              unsupported_format: "Unsupported file type",
+              empty_text: "No text content",
+              sensitive_metadata: "Sensitive metadata excluded",
+              invalid_text_or_json: "Could not parse text/JSON",
+              unsafe_archive_path: "Unsafe archive path",
+              member_size_limit: "Archive member exceeded size limit",
+              text_size_limit: "Text file exceeded size limit",
+              archive_rejected: "Archive rejected by safety limits",
+              archive_or_file_rejected: "File rejected by safety limits",
+              document_truncated: "Text record truncated at the configured limit",
+              credential_pattern_password: "Possible password keyword match",
+              credential_pattern_authorization: "Possible authorization keyword match",
+              credential_pattern_secret: "Possible secret keyword match",
+              credential_pattern_token: "Possible token keyword match",
+              credential_pattern_api_key: "Possible API key keyword match",
+              credential_pattern_access_key: "Possible access key keyword match",
+              credential_pattern_private_key: "Possible private key keyword match",
+            };
+            if (!response.issues.length) {
+              const empty = document.createElement("li");
+              empty.textContent = "No skipped or quarantined records.";
+              issueList.appendChild(empty);
+            }
+            response.issues.forEach((issue) => {
+              const item = document.createElement("li");
+              const summary = document.createElement("strong");
+              summary.textContent = `${issue.occurrences}× ${reasons[issue.reason] || issue.reason} · ${issue.source_path}`;
+              item.appendChild(summary);
+              if (issue.preview) {
+                const preview = document.createElement("pre");
+                preview.className = "dataset-issue-preview";
+                preview.textContent = issue.preview;
+                item.appendChild(preview);
+              } else {
+                const noPreview = document.createElement("small");
+                noPreview.textContent = "No text preview (for example: an empty record or unsupported binary file).";
+                item.appendChild(noPreview);
+              }
+              issueList.appendChild(item);
+            });
+            issuesLoaded = true;
+          } catch (err) {
+            const failure = document.createElement("li");
+            failure.textContent = `Could not load report: ${err.message}`;
+            issueList.appendChild(failure);
+          } finally { report.disabled = false; }
+        }
+        const showing = issueList.classList.toggle("hidden");
+        report.textContent = showing ? "Show skipped / quarantined details" : "Hide import details";
+      });
+      actions.append(report, undo);
+      card.append(heading, counts, progress, detail, actions, issueList);
+      el.datasetList.appendChild(card);
+    });
+    if (datasets.some((item) => item.status === "queued" || item.status === "processing")) {
+      window.clearTimeout(datasetPoll);
+      datasetPoll = window.setTimeout(loadDatasets, 1300);
+    }
+  }
+
+  let datasetPoll = 0;
+  el.datasetRefresh.addEventListener("click", loadDatasets);
+  el.datasetUploadForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const files = [...(el.datasetFiles.files || []), ...(el.datasetFolder.files || [])];
+    if (!files.length) { el.datasetStatus.textContent = "Choose one or more files or a folder."; return; }
+    const form = new FormData();
+    files.forEach((file) => form.append("files", file, file.webkitRelativePath || file.name));
+    el.datasetStatus.textContent = `Uploading ${files.length} file(s)…`;
+    try {
+      const created = await uploadApi("/api/v1/datasets/import", form);
+      el.datasetStatus.textContent = `Upload accepted (${created.files_total} files). Tracking local indexing progress below.`;
+      el.datasetFiles.value = "";
+      el.datasetFolder.value = "";
+      await loadDatasets();
+    } catch (err) {
+      el.datasetStatus.textContent = `Dataset upload failed: ${err.message}`;
+    }
+  });
+  el.datasetSearchForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const query = el.datasetQuery.value.trim();
+    el.datasetResults.replaceChildren();
+    if (!query) return;
+    try {
+      const result = await api(`/api/v1/datasets/search?q=${encodeURIComponent(query)}`);
+      if (!result.results.length) {
+        el.datasetResults.textContent = "No matches in ready datasets.";
+        return;
+      }
+      result.results.forEach((row) => {
+        const item = document.createElement("article");
+        item.className = "dataset-result";
+        const source = document.createElement("small");
+        source.textContent = `${row.label} · ${row.file_name}`;
+        const excerpt = document.createElement("p");
+        excerpt.textContent = row.content;
+        item.append(source, excerpt);
+        el.datasetResults.appendChild(item);
+      });
+    } catch (err) { el.datasetResults.textContent = `Search failed: ${err.message}`; }
   });
 
   // ----------------------------------------------------------------- logs
