@@ -20,6 +20,13 @@ async def run_consolidation() -> dict[str, Any]:
     return episodes.consolidate_recent()
 
 
+async def run_daily_briefing() -> dict[str, Any]:
+    """One factual briefing per local day. Disabled unless JARVIS_BRIEFING is on."""
+    from app.alerts import briefing
+
+    return await briefing.deliver()
+
+
 async def run_watcher_job() -> dict[str, Any]:
     result = await run_watchers()
     for alert in result.get("alerts", []):
