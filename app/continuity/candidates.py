@@ -30,16 +30,9 @@ def category(text: str) -> str | None:
 
 
 def init_db() -> None:
-    with get_conn() as conn:
-        conn.execute(
-            """CREATE TABLE IF NOT EXISTS memory_candidates (
-                candidate_id TEXT PRIMARY KEY,
-                body TEXT NOT NULL,
-                status TEXT NOT NULL,
-                source_turn_id TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            )"""
-        )
+    from app.brain.schema import ensure_candidates
+
+    ensure_candidates()
 
 
 def consider(text: str, *, source_turn_id: str) -> dict[str, str] | None:

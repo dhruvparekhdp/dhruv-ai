@@ -6,7 +6,7 @@ import re
 import uuid
 from typing import Any
 
-from app.core.db import ddl_types, execute, execute_script, fetch_all, fetch_one, get_conn
+from app.core.db import execute, fetch_all, fetch_one, get_conn
 from app.memory import store as memory_store
 from app.memory.secrets import secret_label
 
@@ -25,25 +25,9 @@ class CandidateError(ValueError):
 
 
 def init_db() -> None:
-    t = ddl_types()
-    script = """
-    CREATE TABLE IF NOT EXISTS memory_candidates (
-        candidate_id   TEXT PRIMARY KEY,
-        status         TEXT NOT NULL,
-        scope          TEXT NOT NULL,
-        mem_key        TEXT NOT NULL,
-        value          TEXT NOT NULL,
-        candidate_type TEXT NOT NULL,
-        confidence     REAL NOT NULL,
-        sensitivity    TEXT NOT NULL,
-        rationale      TEXT NOT NULL,
-        source_trajectory_id TEXT NOT NULL DEFAULT '',
-        entry_id       TEXT NOT NULL DEFAULT '',
-        created_at     {ts} NOT NULL
-    );
-    """.format(**t)
-    with get_conn() as conn:
-        execute_script(conn, script)
+    from app.brain.schema import ensure_candidates
+
+    ensure_candidates()
 
 
 def propose_from_user(prompt: str, trajectory_id: str) -> str:

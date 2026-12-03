@@ -7,36 +7,18 @@ import uuid
 from typing import Any
 
 from app.brain import candidates
-from app.core.db import ddl_types, execute, execute_script, fetch_all, fetch_one, get_conn
+from app.core.db import execute, fetch_all, fetch_one, get_conn
 from app.core.telemetry import telemetry
 
 _MAX_SUMMARY = 2_000
 
 
 def init_db() -> None:
-    t = ddl_types()
-    script = """
-    CREATE TABLE IF NOT EXISTS episodes (
-        episode_id    TEXT PRIMARY KEY,
-        source_kind   TEXT NOT NULL,
-        source_ref    TEXT NOT NULL,
-        source_ids    TEXT NOT NULL,
-        source_hash   TEXT NOT NULL,
-        started_at    TEXT NOT NULL,
-        ended_at      TEXT NOT NULL,
-        summary       TEXT NOT NULL,
-        confidence    REAL NOT NULL,
-        status        TEXT NOT NULL,
-        source_count  INTEGER NOT NULL,
-        supersedes    TEXT NOT NULL DEFAULT '',
-        created_at    {ts} NOT NULL
-    );
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_episode_current
-        ON episodes(source_kind, source_ref, source_hash)
-        WHERE status = 'active';
-    """.format(**t)
-    with get_conn() as conn:
-        execute_script(conn, script)
+    # Shared with continuity period roll-ups. A second CREATE IF NOT EXISTS
+    # would leave whichever schema ran first, so both call the same migration.
+    from app.brain.schema import ensure_episodes
+
+    ensure_episodes()
 
 
 def consolidate_session(session_id: str) -> dict[str, Any] | None:
@@ -107,7 +89,8 @@ def list_episodes(limit: int = 50) -> list[dict[str, Any]]:
         rows = fetch_all(
             conn,
             """
-            SELECT * FROM episodes WHERE status != 'deleted'
+            SELECT * FROM episodes
+            WHERE status != 'deleted' AND source_kind != ''
             ORDER BY ended_at DESC, episode_id DESC LIMIT ?
             """,
             (limit,),

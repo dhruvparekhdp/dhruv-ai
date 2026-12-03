@@ -847,3 +847,20 @@ model call, plus one failover.
 A Claude export is quarantined and previewed. Only an accepted user proposal
 becomes memory. Assistant text does not. Deleting the import deletes the
 derived fact, and the memory audit keeps the deletion.
+
+## D-059 · Episodes and memory candidates have one schema each
+
+The brain stack and the continuity stack both created `episodes` and
+`memory_candidates`. `CREATE TABLE IF NOT EXISTS` does not widen a table, so
+the package that ran second queried columns that were not there.
+
+`app/brain/` owns the canonical columns. A session episode keeps
+`source_kind`, a numeric `confidence`, and `status = 'active'`. A day or week
+roll-up keeps `period_key` and stores its word confidence in
+`confidence_label` with `status = 'period'`, so it does not collide with the
+active-session unique index. A chat proposal keeps the brain columns; a
+continuity "I moved to" fact uses `body`, `source_turn_id`, and
+`status = 'pending'` on the same table.
+
+An existing database is copied once into that shape. The copy runs before
+either package writes, in whichever order `init_db()` is called.

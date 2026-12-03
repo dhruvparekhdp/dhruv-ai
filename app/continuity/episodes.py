@@ -15,27 +15,9 @@ class EpisodeError(ValueError):
 
 
 def init_db() -> None:
-    with get_conn() as conn:
-        conn.execute(
-            """CREATE TABLE IF NOT EXISTS episodes (
-                episode_id TEXT PRIMARY KEY,
-                period TEXT NOT NULL,
-                period_key TEXT NOT NULL UNIQUE,
-                starts_at TEXT NOT NULL,
-                ends_at TEXT NOT NULL,
-                summary TEXT NOT NULL,
-                decisions TEXT NOT NULL,
-                open_threads TEXT NOT NULL,
-                source_turn_ids TEXT NOT NULL,
-                source_mission_ids TEXT NOT NULL,
-                source_episode_ids TEXT NOT NULL,
-                fingerprint TEXT NOT NULL,
-                confidence TEXT NOT NULL,
-                stale INTEGER NOT NULL,
-                superseded_by TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            )"""
-        )
+    from app.brain.schema import ensure_episodes
+
+    ensure_episodes()
 
 
 def _fingerprint(turn_ids: list[str], mission_ids: list[str], episode_ids: list[str]) -> str:
@@ -59,7 +41,7 @@ def _row(row: dict[str, Any]) -> dict[str, Any]:
         "source_mission_ids": json.loads(row["source_mission_ids"]),
         "source_episode_ids": json.loads(row["source_episode_ids"]),
         "stale": bool(row["stale"]),
-        "confidence": row["confidence"],
+        "confidence": row["confidence_label"] or "recorded",
     }
 
 
@@ -123,8 +105,8 @@ def consolidate(
                 """INSERT INTO episodes (
                     episode_id, period, period_key, starts_at, ends_at, summary, decisions,
                     open_threads, source_turn_ids, source_mission_ids, source_episode_ids,
-                    fingerprint, confidence, stale, superseded_by, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)""",
+                    fingerprint, confidence_label, status, stale, superseded_by, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'period', ?, ?, CURRENT_TIMESTAMP)""",
                 values,
             )
         else:
