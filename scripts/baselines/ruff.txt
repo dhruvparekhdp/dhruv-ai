@@ -65,6 +65,7 @@
 1	app/analytics/narration.py	E501	Line too long (124 > 120)
 1	app/analytics/narration.py	PERF401	Use a list comprehension to create a transformed list
 1	app/analytics/narration.py	SIM108	Use ternary operator `period = "Period: none" if start == "none" else f"Period: {start} to {end}"` instead of `if`-`else`-block
+1	app/api/missions.py	SIM105	Use `contextlib.suppress(TimeoutError)` instead of `try`-`except`-`pass`
 1	app/channels/telegram.py	ASYNC109	Async function definition with a `timeout` parameter
 1	app/channels/telegram.py	SIM105	Use `contextlib.suppress(TimeoutError)` instead of `try`-`except`-`pass`
 1	app/contracts/trading_v1/models.py	UP042	Class Book inherits from both `str` and `enum.Enum`
@@ -85,7 +86,6 @@
 1	app/core/usage.py	S608	Possible SQL injection vector through string-based query construction
 1	app/main.py	LOG004	`.exception()` call outside exception handlers
 2	app/main.py	S110	`try`-`except`-`pass` detected, consider logging the exception
-1	app/main.py	SIM105	Use `contextlib.suppress(TimeoutError)` instead of `try`-`except`-`pass`
 2	app/main.py	SIM105	Use `contextlib.suppress(asyncio.CancelledError, Exception)` instead of `try`-`except`-`pass`
 1	app/memory/embeddings.py	B905	`zip()` without an explicit `strict=` parameter
 1	app/memory/store.py	N801	Class name `MemoryError_` should use CapWords convention
