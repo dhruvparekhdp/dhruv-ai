@@ -1,9 +1,9 @@
 """Mission planning: goal -> task graph.
 
 The planner is itself an agent (`planner.yaml`), so its prompt is tunable
-without touching code. Its output is parsed defensively: a model returning
-malformed JSON, an unknown agent id, or a cyclic dependency must degrade to a
-usable single-task plan rather than failing the mission.
+without touching code. Its output is parsed defensively. Malformed JSON falls
+back to one task. A cycle or a dangling dependency is sent back once (D-051);
+a second invalid graph is rejected and is not flattened into a plan that runs.
 
 Without a provider key the echo engine cannot plan at all, so planning falls
 back to one task on the default agent -- honest degradation instead of a
@@ -92,6 +92,43 @@ def _topologically_valid(tasks: list[dict[str, Any]]) -> bool:
     return True
 
 
+def _normalise(raw_tasks: list[Any], valid_agents: set[str]) -> list[dict[str, Any]]:
+    normalised: list[dict[str, Any]] = []
+    for index, raw in enumerate(raw_tasks):
+        if not isinstance(raw, dict) or not raw.get("objective"):
+            continue
+        agent_id = raw.get("agent")
+        if agent_id not in valid_agents:
+            log.warning("planner named unknown agent '%s'; using %s", agent_id, DEFAULT_AGENT_ID)
+            agent_id = DEFAULT_AGENT_ID
+        normalised.append(
+            {
+                "id": str(raw.get("id") or f"t{index + 1}"),
+                "agent": agent_id,
+                "objective": str(raw["objective"]),
+                "depends_on": [str(d) for d in (raw.get("depends_on") or [])],
+            }
+        )
+    return normalised
+
+
+def _materialise(mission_id: str, normalised: list[dict[str, Any]]) -> list[Task]:
+    id_map = {task["id"]: new_task_id() for task in normalised}
+    return [
+        Task(
+            task_id=id_map[task["id"]],
+            mission_id=mission_id,
+            agent_id=task["agent"],
+            objective=task["objective"],
+            status=TaskStatus.PENDING if task["depends_on"] else TaskStatus.READY,
+            depth=0,
+            depends_on=[id_map[d] for d in task["depends_on"] if d in id_map],
+            idempotency_key=f"{task['agent']}:{task['objective']}"[:200],
+        )
+        for task in normalised
+    ]
+
+
 async def plan_mission(
     *,
     mission_id: str,
@@ -130,46 +167,31 @@ async def plan_mission(
 
     raw_tasks = parsed["tasks"][: budget.max_tasks]
     valid_agents = set(agent_registry.ids()) - {PLANNER_AGENT_ID}
-
-    normalised: list[dict[str, Any]] = []
-    for index, raw in enumerate(raw_tasks):
-        if not isinstance(raw, dict) or not raw.get("objective"):
-            continue
-        agent_id = raw.get("agent")
-        if agent_id not in valid_agents:
-            log.warning("planner named unknown agent '%s'; using %s", agent_id, DEFAULT_AGENT_ID)
-            agent_id = DEFAULT_AGENT_ID
-        normalised.append(
-            {
-                "id": str(raw.get("id") or f"t{index + 1}"),
-                "agent": agent_id,
-                "objective": str(raw["objective"]),
-                "depends_on": [str(d) for d in (raw.get("depends_on") or [])],
-            }
-        )
-
+    normalised = _normalise(raw_tasks, valid_agents)
     if not normalised:
         return single_task_plan(mission_id, goal), "planner produced no usable tasks"
 
     if not _topologically_valid(normalised):
-        log.warning("planner produced a cyclic or dangling graph; flattening dependencies")
-        for task in normalised:
-            task["depends_on"] = []
+        # One correction. Flattening would run tasks that were not the plan.
+        log.warning("planner produced a cyclic or dangling graph; requesting one re-plan")
+        try:
+            retried = await runner.run(
+                definition,
+                objective=(
+                    f"{objective}\n\nThe previous plan had a cycle or a dangling dependency. "
+                    "Return one corrected plan. Do not repeat the cycle."
+                ),
+                mission_id=mission_id,
+            )
+        except Exception as exc:  # noqa: BLE001 - a failed re-plan is a rejected plan
+            log.warning("planner re-plan failed: %s", exc)
+            return [], f"plan rejected: {exc}"
+        reparsed = _extract_json(retried.text)
+        if not reparsed or not isinstance(reparsed.get("tasks"), list) or not reparsed["tasks"]:
+            return [], "plan rejected: re-plan was not usable"
+        normalised = _normalise(reparsed["tasks"][: budget.max_tasks], valid_agents)
+        parsed = reparsed
+        if not normalised or not _topologically_valid(normalised):
+            return [], "plan rejected: the graph still has a cycle or a dangling dependency"
 
-    # Map planner-local ids ("t1") onto real task ids.
-    id_map = {task["id"]: new_task_id() for task in normalised}
-    tasks = [
-        Task(
-            task_id=id_map[task["id"]],
-            mission_id=mission_id,
-            agent_id=task["agent"],
-            objective=task["objective"],
-            status=TaskStatus.PENDING if task["depends_on"] else TaskStatus.READY,
-            depth=0,
-            depends_on=[id_map[d] for d in task["depends_on"] if d in id_map],
-            idempotency_key=f"{task['agent']}:{task['objective']}"[:200],
-        )
-        for task in normalised
-    ]
-
-    return tasks, str(parsed.get("notes") or "")
+    return _materialise(mission_id, normalised), str(parsed.get("notes") or "")

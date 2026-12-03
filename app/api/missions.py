@@ -12,6 +12,7 @@ from app.api.schemas import (
     MissionRequest,
 )
 from app.core.http_guard import enforce_rate_limit
+from app.core.timefmt import present_times
 from app.missions import store as mission_store
 from app.missions.models import Budget
 from app.missions.scheduler import scheduler
@@ -27,20 +28,22 @@ router = APIRouter()
 
 
 def _task_payload(task: Any) -> dict[str, Any]:
-    return {
-        "task_id": task.task_id,
-        "agent_id": task.agent_id,
-        "correlation_id": task.correlation_id,
-        "objective": task.objective,
-        "status": task.status.value,
-        "depends_on": task.depends_on,
-        "result": task.result,
-        "error": task.error,
-        "attempts": task.attempts,
-        "tokens": task.total_tokens,
-        "tool_calls": task.tool_calls,
-        "created_at": task.created_at,
-    }
+    return present_times(
+        {
+            "task_id": task.task_id,
+            "agent_id": task.agent_id,
+            "correlation_id": task.correlation_id,
+            "objective": task.objective,
+            "status": task.status.value,
+            "depends_on": task.depends_on,
+            "result": task.result,
+            "error": task.error,
+            "attempts": task.attempts,
+            "tokens": task.total_tokens,
+            "tool_calls": task.tool_calls,
+            "created_at": task.created_at,
+        }
+    )
 
 
 def _mission_payload(mission: Any, tasks: list[Any] | None = None) -> dict[str, Any]:
@@ -63,7 +66,7 @@ def _mission_payload(mission: Any, tasks: list[Any] | None = None) -> dict[str, 
             "done": done,
             "percent": round(100 * done / len(tasks)) if tasks else 0,
         }
-    return payload
+    return present_times(payload)
 
 
 @router.post("/api/v1/missions", tags=["missions"], status_code=status.HTTP_201_CREATED)

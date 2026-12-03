@@ -46,6 +46,8 @@ APPROVAL_POLL_SECONDS = 2
 
 class MissionScheduler:
     def __init__(self, runner: AgentRunner | None = None) -> None:
+        # The default runner reads the orchestrator's live router on each task,
+        # so a key saved after boot is the one the mission uses.
         self.runner = runner or AgentRunner()
         self._running: dict[str, asyncio.Task[Any]] = {}
 
@@ -162,6 +164,18 @@ class MissionScheduler:
                     runner=self.runner,
                     budget=mission.budget,
                 )
+                if not tasks:
+                    store.update_mission(
+                        mission_id, status=MissionStatus.FAILED, error=notes or "plan rejected"
+                    )
+                    store.log_message(
+                        mission_id=mission_id,
+                        sender="planner",
+                        receiver="orchestrator",
+                        action="plan.rejected",
+                        payload={"notes": notes},
+                    )
+                    return
                 for task in tasks:
                     task.correlation_id = mission.correlation_id
                 store.create_tasks(tasks)

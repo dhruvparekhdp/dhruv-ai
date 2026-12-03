@@ -11,6 +11,7 @@ from app.api.deps import Guarded
 from app.api.schemas import (
     DeviceCheckinRequest,
 )
+from app.core.timefmt import present_times
 from app.devices import store as device_store
 from app.devices.store import DeviceError
 from app.services.websocket_manager import ws_manager
@@ -37,12 +38,12 @@ async def device_checkin(req: DeviceCheckinRequest, _: Guarded) -> dict[str, Any
     except DeviceError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     await ws_manager.broadcast("device", f"Check-in from {report['name'] or report['device_id']}")
-    return {"status": "success", "report": report}
+    return {"status": "success", "report": present_times(report)}
 
 
 @router.get("/api/v1/devices", tags=["devices"])
 async def list_devices(_: Guarded) -> dict[str, Any]:
-    devices = device_store.latest_per_device()
+    devices = [present_times(row) for row in device_store.latest_per_device()]
     return {"status": "success", "count": len(devices), "devices": devices}
 
 
@@ -50,7 +51,7 @@ async def list_devices(_: Guarded) -> dict[str, Any]:
 async def device_reports(
     device_id: str, _: Guarded, limit: int = Query(default=50, ge=1, le=500)
 ) -> dict[str, Any]:
-    reports = device_store.history(device_id, limit=limit)
+    reports = [present_times(row) for row in device_store.history(device_id, limit=limit)]
     return {"status": "success", "count": len(reports), "reports": reports}
 
 

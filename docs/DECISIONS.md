@@ -13,6 +13,7 @@ The brain stack and the sprint stack both numbered from D-041. The sprint-stack 
 | D-045 OCR evidence | D-055 |
 | D-046 daily briefing | D-056 |
 | D-047 keyless search | D-057 |
+| Sprint 45 vault note used D-060 | next free id; D-060 is public web reads |
 
 
 Why this system is shaped the way it is. Read before changing architecture — several entries exist
@@ -727,8 +728,8 @@ blocked. The local contracts that can be tested here are:
   cannot grant a tool. Private sources are dropped for a public-only provider.
 - Times shown to the owner use Asia/Kolkata.
 - `validate_plan` rejects a cycle, an unknown agent, a dangling dependency,
-  and a plan over the budget. The planner still flattens a bad graph until
-  the existing mission test is replaced with a one-shot re-plan.
+  and a plan over the budget. A cyclic or dangling graph is sent back to the
+  planner once. A second invalid graph is rejected and is not run.
 - `permission_policy` is seeded from the current tool levels and never
   overwrites a row. `check_permission` is unchanged.
 - A trade proposal is stored only for a paper book. Live is refused. Risk
@@ -838,7 +839,7 @@ and refuses private, loopback, and metadata addresses. Page text and search
 text are untrusted evidence.
 
 A query that looks like a secret or a private identifier is not transmitted.
-Ordinary searches still require approval because the tool is external.
+Public `web.fetch` and `web.search` no longer wait for an approval card (D-060).
 
 Arithmetic and one exact stored user fact are answered in Python. Those turns
 do not call Groq or Gemini. Research mode is still one deliberate external
@@ -847,6 +848,14 @@ model call, plus one failover.
 A Claude export is quarantined and previewed. Only an accepted user proposal
 becomes memory. Assistant text does not. Deleting the import deletes the
 derived fact, and the memory audit keeps the deletion.
+
+## D-058 · Memory stays in-process; Hindsight waits
+
+Vectorize's Hindsight needs Docker, Postgres `pgvector`, and a second service.
+That breaks the SQLite test run (D-002) and makes memory shared state (D-009).
+Typed categories, a disputed flag, and relational links live in `app/memory/`
+and `app/vault/` instead. Revisit Hindsight only if that store passes about
+50,000 entries.
 
 ## D-059 · Episodes and memory candidates have one schema each
 
@@ -864,3 +873,17 @@ continuity "I moved to" fact uses `body`, `source_turn_id`, and
 
 An existing database is copied once into that shape. The copy runs before
 either package writes, in whichever order `init_db()` is called.
+
+---
+
+## D-060 · Public web reads do not wait for an approval card
+
+`web.fetch` and `web.search` stay on the network guard: private, loopback,
+link-local, and metadata addresses are refused, and a secret-shaped query is
+not sent. That is the boundary that used to be an approval card. Both tools
+are policy READ, and chat is given them directly, so a page summary does not
+open a mission just to park the same read.
+
+`http.check`, trading reads, and OCR stay EXTERNAL. A mission that was offered
+tools and only reached the echo engine is a failed task, not a completed one.
+A Groq or Gemini key saved in the UI is the key the next mission uses.

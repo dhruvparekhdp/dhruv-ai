@@ -86,17 +86,40 @@ async def test_planner_naming_an_unknown_agent_is_corrected(agents) -> None:
     assert tasks[0].agent_id == "assistant"     # coerced to the default, not invented
 
 
-async def test_cyclic_plan_is_flattened_rather_than_deadlocking(agents) -> None:
-    router, _ = scripted_router([
+async def test_cyclic_plan_is_replanned_once_and_not_flattened(agents) -> None:
+    """D-051: a cycle is not rewritten into independent tasks. One re-plan, then stop."""
+    router, engine = scripted_router([
         text_result(_plan_json([
             {"id": "t1", "agent": "research", "objective": "A", "depends_on": ["t2"]},
             {"id": "t2", "agent": "research", "objective": "B", "depends_on": ["t1"]},
-        ]))
+        ])),
+        text_result(_plan_json([
+            {"id": "t1", "agent": "research", "objective": "A", "depends_on": []},
+        ])),
     ])
     tasks, _ = await plan_mission(
         mission_id="msn_1", goal="x", runner=AgentRunner(router), budget=Budget()
     )
-    assert all(not t.depends_on for t in tasks)   # cycle broken, mission can run
+    assert len(engine.calls) == 2
+    assert len(tasks) == 1
+    assert tasks[0].depends_on == []
+
+
+async def test_a_second_cyclic_plan_is_rejected(agents: object) -> None:
+    router, _ = scripted_router([
+        text_result(_plan_json([
+            {"id": "t1", "agent": "research", "objective": "A", "depends_on": ["t2"]},
+            {"id": "t2", "agent": "research", "objective": "B", "depends_on": ["t1"]},
+        ])),
+        text_result(_plan_json([
+            {"id": "t1", "agent": "research", "objective": "A", "depends_on": ["t1"]},
+        ])),
+    ])
+    tasks, notes = await plan_mission(
+        mission_id="msn_1", goal="x", runner=AgentRunner(router), budget=Budget()
+    )
+    assert tasks == []
+    assert notes.startswith("plan rejected")
 
 
 async def test_planner_respects_max_tasks(agents) -> None:

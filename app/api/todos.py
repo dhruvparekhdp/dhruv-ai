@@ -13,6 +13,7 @@ from app.api.schemas import (
     TodoUpdateRequest,
     TrackActiveRequest,
 )
+from app.core.timefmt import present_times
 from app.todos import reminders as todo_reminders
 from app.todos import store as todo_store
 from app.todos.models import TodoError
@@ -50,7 +51,7 @@ async def list_todos(
         )
     except TodoError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    return {"status": "success", "count": len(todos), "todos": [t.to_dict() for t in todos]}
+    return {"status": "success", "count": len(todos), "todos": [present_times(t.to_dict()) for t in todos]}
 
 
 @router.get("/api/v1/todos/next", tags=["todos"])
@@ -64,7 +65,7 @@ async def next_todo(_: Guarded) -> dict[str, Any]:
     summary = todo_store.track_summary()
     return {
         "status": "success",
-        "todo": todo.to_dict() if todo else None,
+        "todo": present_times(todo.to_dict()) if todo else None,
         "active_tracks": summary["active_tracks"],
         "reason": summary["verdict"] if todo is None else "",
     }
@@ -90,7 +91,7 @@ async def create_todo(req: TodoCreateRequest, _: Guarded) -> dict[str, Any]:
         )
     except TodoError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    return {"status": "success", "todo": todo.to_dict()}
+    return {"status": "success", "todo": present_times(todo.to_dict())}
 
 
 @router.patch("/api/v1/todos/{todo_id}", tags=["todos"])
@@ -102,7 +103,7 @@ async def patch_todo(todo_id: str, req: TodoUpdateRequest, _: Guarded) -> dict[s
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     if todo is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown todo_id.")
-    return {"status": "success", "todo": todo.to_dict()}
+    return {"status": "success", "todo": present_times(todo.to_dict())}
 
 
 @router.delete("/api/v1/todos/{todo_id}", tags=["todos"])

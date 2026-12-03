@@ -103,7 +103,7 @@ def test_episode_init_order_is_irrelevant(env: object) -> None:
     brain_episodes.init_db()
     continuity_episodes.init_db()
     saved = _day()
-    assert saved["summary"].startswith("Decided")
+    assert str(saved["summary"]).startswith("Decided")
 
 
 def _create_legacy_continuity_candidates() -> None:

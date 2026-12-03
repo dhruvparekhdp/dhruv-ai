@@ -12,6 +12,7 @@ from app.api.schemas import (
     MemoryUpdateRequest,
     MemoryWriteRequest,
 )
+from app.core.timefmt import present_times
 from app.memory import search as memory_search
 from app.memory import store as memory_store
 
@@ -37,7 +38,7 @@ async def list_memory(
     deliberately browsable and editable rather than opaque.
     """
     try:
-        entries = memory_store.list_all(scope=scope, limit=limit)
+        entries = [present_times(entry) for entry in memory_store.list_all(scope=scope, limit=limit)]
     except memory_store.MemoryError_ as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     return {"status": "success", "count": len(entries), "entries": entries,
@@ -64,6 +65,9 @@ async def search_memory(
             )
     except memory_store.MemoryError_ as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    results = outcome.get("results")
+    if isinstance(results, list):
+        outcome["results"] = [present_times(row) if isinstance(row, dict) else row for row in results]
     return {"status": "success", "query": q, **outcome}
 
 
@@ -80,7 +84,7 @@ async def write_memory(req: MemoryWriteRequest, _: Guarded) -> dict[str, Any]:
         )
     except memory_store.MemoryError_ as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    return {"status": "success", "entry": entry}
+    return {"status": "success", "entry": present_times(entry)}
 
 
 @router.put("/api/v1/memory/{entry_id}", tags=["memory"])
@@ -91,7 +95,7 @@ async def update_memory(entry_id: str, req: MemoryUpdateRequest, _: Guarded) -> 
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     if entry is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown entry_id.")
-    return {"status": "success", "entry": entry}
+    return {"status": "success", "entry": present_times(entry)}
 
 
 @router.delete("/api/v1/memory/{entry_id}", tags=["memory"])

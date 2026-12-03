@@ -4,8 +4,8 @@
 
 Chat answers through the same `AgentRunner` that missions use, with the
 assistant's read-only tools, so "what's my phone's battery" reads the device
-store instead of reciting general knowledge. It has no approval hook, so
-anything external or dangerous is refused here and stays mission-only. A
+store instead of reciting general knowledge. Public web reads run here too.
+Other external and dangerous tools are refused and stay mission-only. A
 greeting still costs one model round and never creates a mission.
 """
 
@@ -199,7 +199,8 @@ class Orchestrator:
         """Answer through the escalation ladder. Returns (result, started mission id).
 
         None if agents are not loaded. Runs with no approval hook, so external
-        and dangerous tools are refused here and stay mission-only. Renamed to
+        and dangerous tools other than public web reads are refused here.
+        Renamed to
         "chat" so spend lands on the chat budget, not the mission assistant's.
         """
         from app.agents.registry import DEFAULT_AGENT_ID
@@ -263,6 +264,7 @@ class Orchestrator:
         system_prompt: str | None = None,
         intent_override: str | None = None,
         mode: str = "fast",
+        provider_privacy: str = "private-ok",
     ) -> TurnResult:
         """Execute one complete turn, logging it whether it succeeds or fails."""
         started = time.perf_counter()
@@ -296,6 +298,29 @@ class Orchestrator:
             capability_prompt=effective_prompt,
             include_memory=system_prompt is None,
         )
+        # The chat agent reads effective_prompt, not the assembled message list.
+        # Fence retrieved text here so it cannot act as instructions (GRD-02).
+        from app.agent.context import ContextItem as ReferenceItem
+        from app.agent.context import assemble as fence_references
+
+        fenced = fence_references(
+            [
+                ReferenceItem(
+                    source=item.source_id or item.kind,
+                    text=item.text,
+                    age=item.timestamp or "unknown",
+                    sensitivity=item.sensitivity,
+                )
+                for item in assembled.items
+                if item.kind != "contract"
+            ],
+            provider_privacy=provider_privacy,
+        )
+        if fenced:
+            effective_prompt = f"{effective_prompt}\n\n{fenced}"
+            assembled.system = f"{assembled.system}\n\n{fenced}"
+            if assembled.messages and assembled.messages[0].get("role") == "system":
+                assembled.messages[0]["content"] = assembled.system
         deterministic = (
             brain_procedures.deterministic_reply(user_prompt) if system_prompt is None else None
         )
