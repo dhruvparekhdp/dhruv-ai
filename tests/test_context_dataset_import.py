@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.memory import store as memory_store
 from scripts import import_context_dataset as importer
 
 
