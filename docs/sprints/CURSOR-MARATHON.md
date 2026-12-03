@@ -38,7 +38,8 @@ The first pass ("Foundations", "Wave", "41–44" reports in `docs/sprints/report
 
 | ID | Work | Done when |
 |---|---|---|
-| P0-1 | **Consolidate the two stacks.** Create `dev/marathon` from `origin/sprint/41-44` (top of stack B). Merge `origin/cursor/local-first-thinking` (top of stack A, containing #31–#34). Resolve conflicts. **Where both stacks built the same thing (episodes, daily brief, memory candidates), keep the more complete implementation and its tests, delete the other, and merge the tests.** Fix #34's lint and test failures. | One line of history; `make check` green |
+| P0-1 | **Consolidate the two stacks.** *(Done on `dev/marathon` at `221a89f`.)* | One line of history; `make check` green |
+| P0-1b | **Reconcile duplicate `episodes` and `memory_candidates` schemas (`SB-01`).** `app/brain/episodes.py` vs `app/continuity/episodes.py` and `app/brain/candidates.py` vs `app/continuity/candidates.py` define incompatible `CREATE TABLE IF NOT EXISTS` schemas. Consolidate onto canonical schemas with additive migrations (`Sprint 45 SB-01`). | `init_db()` succeeds in any order on SQLite & Postgres 16 |
 | P0-2 | **Decision log renumbering.** Make IDs unique and sequential in `docs/DECISIONS.md`; update every reference (code comments, docs, plan files) with a mapping table at the top of the log | `rg "D-0[0-9]{2}"` references all resolve; no duplicate headings (test) |
 | P0-3 | **Postgres locally.** [OWNER, 5 minutes] `brew install postgresql@16 && brew services start postgresql@16 && createuser -s jarvis && createdb -O jarvis jarvis_test`. Then run the full suite with `JARVIS_TEST_DATABASE_URL=postgresql://jarvis@localhost:5432/jarvis_test` and fix every Postgres failure | Both databases green; counts in the ledger |
 | P0-4 | **Split `app/main.py`** into `app/api/<tag>.py` routers (Sprint 21 OPS-09). Mechanical, with `/openapi.json` byte-identical. Doing it now removes most merge conflicts between workstreams | OpenAPI identical (test); suite green |
@@ -67,7 +68,7 @@ Each workstream **owns** the listed paths. Touching another workstream's paths i
 
 ### W2 — Brain and chat
 
-**Owns:** `app/agent/`, `app/brain/`, `app/memory/`, `app/agents/definitions/`, `config/persona.yaml`, `app/schedule/` (brain jobs).
+**Owns:** `app/agent/`, `app/brain/`, `app/continuity/`, `app/memory/`, `app/vault/`, `app/tools/cloud/vault.py`, `app/agents/definitions/`, `config/persona.yaml`, `app/schedule/` (brain jobs).
 
 | Tickets | Source |
 |---|---|
@@ -77,6 +78,7 @@ Each workstream **owns** the listed paths. Touching another workstream's paths i
 | CON-02 episode search; CON-05 one thread across clients; CON-06 mood in context; CON-07 feedback reasons (consolidated with stack A's versions) | Sprint 13 |
 | PLN-01 to PLN-06 planner: typed briefs, validation, cross-department, planner eval cases | Sprint 25 |
 | SPD-01 to SPD-03, SPD-06: SSE streaming with a verify revision event, provider streaming, skip work, prompt-size budgets | Sprint 27 |
+| **SB-02 to SB-09** (record `D-058`–`D-060` first): Knowledge Vault (`Dhruv-Vault/`, FTS5/tsvector + RRF), document ingestion, Memory v2 (`category`, `importance`, `disputed`), Memory Graph (`knowledge_links`), governed `vault.*` / `project.context` / `source.resolve` tools, Vault/Graph HTTP APIs + `app/privacy/` erase integration, Personal Asset Repository (`assets`). Leave `SB-10` as owner steps. | Sprint 45 |
 
 ### W3 — Knowledge, datasets and evaluation
 
