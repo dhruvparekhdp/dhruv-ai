@@ -523,6 +523,24 @@ class WorkspaceCleanupRequest(BaseModel):
 # --------------------------------------------------------------------------
 
 
+def _build_sha() -> str:
+    """Return the deployed commit SHA from env or git HEAD, never raising."""
+    for key in ("JARVIS_BUILD_SHA", "GITHUB_SHA"):
+        val = os.getenv(key, "").strip()
+        if val:
+            return val[:40]
+    head_file = Path(__file__).resolve().parent.parent / ".git" / "HEAD"
+    if head_file.is_file():
+        head = head_file.read_text(encoding="utf-8", errors="ignore").strip()
+        if head.startswith("ref: "):
+            ref_path = head_file.parent / head[5:].strip()
+            if ref_path.is_file():
+                return ref_path.read_text(encoding="utf-8", errors="ignore").strip()[:40]
+        elif head:
+            return head[:40]
+    return "unknown"
+
+
 @app.get("/health", tags=["system"])
 async def health() -> dict[str, Any]:
     """Liveness plus an honest report of how the service is actually running."""
@@ -531,6 +549,7 @@ async def health() -> dict[str, Any]:
         "status": "ok",
         "service": "jarvis-host-engine",
         "version": app.version,
+        "git_sha": _build_sha(),
         "time": datetime.now(UTC).isoformat(timespec="seconds"),
         "storage": settings.storage_backend,
         "storage_durable": settings.storage_backend == "postgres",
@@ -581,6 +600,7 @@ async def ready() -> JSONResponse:
         status_code=200 if ok else 503,
         content={
             "status": "ready" if ok else "not_ready",
+            "git_sha": _build_sha(),
             "checks": {
                 "database": "ok" if database_ok else "error",
                 "memory_database": "ok" if memory_database_ok else "error",
