@@ -17,6 +17,7 @@ from app.memory import store
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "dhruv-ai-conversation-lab"
 FILES = ("memory-seed.jsonl", "project-knowledge-v1.jsonl")
+TEMP_DATASET_PREFIX = "chatgpt_memory_poc_20261202_"
 
 
 def load_records() -> list[dict[str, Any]]:
@@ -44,7 +45,7 @@ def as_memory(row: dict[str, Any]) -> dict[str, Any]:
         "key": row.get("key") or row.get("id"),
         "value": value,
         "source": "import",
-        "source_ref": f"context_{row.get('id', 'unknown')}",
+        "source_ref": f"{TEMP_DATASET_PREFIX}{row.get('id', 'unknown')}",
         "confidence": row.get("confidence", 0.8),
         "sensitivity": row.get("sensitivity") if row.get("sensitivity") in {"normal", "private"} else "private",
         "expires_at": f"{expiry}T00:00:00+00:00" if expiry else None,
@@ -54,7 +55,33 @@ def as_memory(row: dict[str, Any]) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="write reviewed records to MEMORY_DATABASE_URL")
+    parser.add_argument(
+        "--undo-temporary",
+        action="store_true",
+        help="delete only current entries from this temporary ChatGPT-memory POC",
+    )
+    parser.add_argument(
+        "--confirm-undo",
+        action="store_true",
+        help="confirm deletion of the targeted temporary dataset",
+    )
     args = parser.parse_args()
+
+    if args.undo_temporary:
+        if not args.confirm_undo:
+            raise SystemExit("Undo requires --confirm-undo.")
+        settings = get_settings()
+        if not settings.memory_database_url:
+            raise SystemExit("MEMORY_DATABASE_URL is unset; refusing to touch the primary app database.")
+        store.init_db()
+        targets = [
+            entry for entry in store.list_all(limit=1000)
+            if str(entry.get("source_ref", "")).startswith(TEMP_DATASET_PREFIX)
+        ]
+        for entry in targets:
+            store.delete_by_id(entry["entry_id"])
+        print(f"Removed {len(targets)} current temporary ChatGPT-memory POC entries.")
+        return 0
 
     rows = load_records()
     eligible = [
@@ -80,7 +107,9 @@ def main() -> int:
 
     store.init_db()
     for row in eligible:
-        store.write(**as_memory(row))
+        item = as_memory(row)
+        entry = store.write(**item)
+        print(f"  imported entry_id={entry['entry_id']} source_ref={item['source_ref']}")
     print(f"Imported {len(eligible)} reviewed rows into the dedicated memory database.")
     return 0
 
