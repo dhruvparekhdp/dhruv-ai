@@ -44,7 +44,7 @@ These files were dirty or untracked and were not edited, staged, or committed by
 | Ticket / capability | Files | Test evidence | PR | State / blocker |
 |---|---|---|---|---|
 | Public web reads and stored provider keys | The 12 modified paths plus `tests/test_web_mission_engines.py` | Diff reviewed. Focused tests not run. Do not call this complete. | — | Present only in the dirty `dev/marathon` checkout |
-| S0 baseline trackers | `docs/DHRUV-AI-PLANNED.md`, `docs/DHRUV-AI-MERGED.md`, `docs/DHRUV-AI-COMPLETED-PENDING-MERGE.md`, `docs/DHRUV-AI-TESTED-BY-DHRUV.md` | SQLite `pytest -q` on `492f8b7`: 563 passed. Ruff and mypy baselines match. Postgres 16 absent. | Opened from `sprint/s0-baseline` | Docs only. Not merged. Not deployed. |
+| S0 baseline trackers | `docs/DHRUV-AI-PLANNED.md`, `docs/DHRUV-AI-MERGED.md`, `docs/DHRUV-AI-COMPLETED-PENDING-MERGE.md`, `docs/DHRUV-AI-TESTED-BY-DHRUV.md` | SQLite `pytest -q` on `492f8b7`: 563 passed. Ruff and mypy baselines match. Postgres 16 absent. | https://github.com/dhruvparekhdp/dhruv-ai/pull/49 | Opened. Not merged. Not deployed. Not owner-tested. |
 
 ## Separate Codex snapshot
 
