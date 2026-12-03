@@ -37,9 +37,9 @@ def test_undo_removes_only_tagged_entries(monkeypatch: pytest.MonkeyPatch, capsy
         {"entry_id": "user-1", "source_ref": "user-note"},
     ]
     deleted: list[str] = []
-    monkeypatch.setattr(importer.store, "init_db", lambda: None)
-    monkeypatch.setattr(importer.store, "list_all", lambda limit: entries)
-    monkeypatch.setattr(importer.store, "delete_by_id", deleted.append)
+    monkeypatch.setattr(memory_store, "init_db", lambda: None)
+    monkeypatch.setattr(memory_store, "list_all", lambda limit: entries)
+    monkeypatch.setattr(memory_store, "delete_by_id", deleted.append)
 
     assert importer.main() == 0
     assert deleted == ["poc-1"]
