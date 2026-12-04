@@ -71,8 +71,11 @@ class TelemetryEngine:
         CREATE TABLE IF NOT EXISTS sessions (
             session_id   TEXT PRIMARY KEY,
             created_at   {ts} DEFAULT {now},
+            updated_at   {ts} DEFAULT {now},
             client_type  TEXT,
-            user_agent   TEXT
+            user_agent   TEXT,
+            title        TEXT NOT NULL DEFAULT '',
+            group_name   TEXT NOT NULL DEFAULT ''
         );
 
         CREATE TABLE IF NOT EXISTS agent_trajectories (
@@ -132,6 +135,12 @@ class TelemetryEngine:
         with get_conn() as conn:
             execute_script(conn, script)
             for column, declaration in (
+                ("title", "TEXT NOT NULL DEFAULT ''"),
+                ("group_name", "TEXT NOT NULL DEFAULT ''"),
+                ("updated_at", f"{t['ts']}"),
+            ):
+                add_column_if_missing(conn, "sessions", column, declaration)
+            for column, declaration in (
                 ("persona_version", "TEXT DEFAULT ''"),
                 ("context_truncated", "INTEGER DEFAULT 0"),
                 ("route", "TEXT DEFAULT ''"),
@@ -143,16 +152,127 @@ class TelemetryEngine:
 
     # -- sessions --------------------------------------------------------
 
-    def start_session(self, client_type: str = "WEB_PWA", user_agent: str = "") -> str:
+    def start_session(
+        self,
+        client_type: str = "WEB_PWA",
+        user_agent: str = "",
+        *,
+        title: str = "",
+        group_name: str = "",
+    ) -> str:
         session_id = f"sess_{uuid.uuid4()}"
+        now = _now()
         with get_conn() as conn:
             execute(
                 conn,
-                "INSERT INTO sessions (session_id, created_at, client_type, user_agent)"
-                " VALUES (?, ?, ?, ?)",
-                (session_id, _now(), client_type, user_agent[:500]),
+                "INSERT INTO sessions"
+                " (session_id, created_at, updated_at, client_type, user_agent, title, group_name)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    session_id,
+                    now,
+                    now,
+                    client_type,
+                    user_agent[:500],
+                    title.strip()[:120],
+                    group_name.strip()[:64],
+                ),
             )
         return session_id
+
+    @staticmethod
+    def _format_session_row(row: dict[str, Any]) -> dict[str, Any]:
+        created_at = str(row["created_at"])
+        updated_at = str(row["updated_at"]) if row.get("updated_at") is not None else created_at
+        return {
+            "session_id": str(row["session_id"]),
+            "title": str(row.get("title") or ""),
+            "group_name": str(row.get("group_name") or ""),
+            "client_type": str(row.get("client_type") or ""),
+            "created_at": created_at,
+            "updated_at": updated_at,
+        }
+
+    def get_session(self, session_id: str) -> dict[str, Any] | None:
+        with get_conn() as conn:
+            row = fetch_one(
+                conn,
+                "SELECT session_id, created_at, updated_at, client_type, title, group_name"
+                " FROM sessions WHERE session_id = ?",
+                (session_id,),
+            )
+        if row is None:
+            return None
+        return self._format_session_row(row)
+
+    def list_sessions(
+        self,
+        *,
+        group_name: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        bounded_limit = max(1, min(int(limit), 200))
+        bounded_offset = max(0, int(offset))
+        with get_conn() as conn:
+            if group_name is not None:
+                rows = fetch_all(
+                    conn,
+                    """
+                    SELECT session_id, created_at, updated_at, client_type, title, group_name
+                    FROM sessions
+                    WHERE group_name = ?
+                    ORDER BY COALESCE(updated_at, created_at) DESC, session_id DESC
+                    LIMIT ? OFFSET ?
+                    """,
+                    (group_name.strip(), bounded_limit, bounded_offset),
+                )
+            else:
+                rows = fetch_all(
+                    conn,
+                    """
+                    SELECT session_id, created_at, updated_at, client_type, title, group_name
+                    FROM sessions
+                    ORDER BY COALESCE(updated_at, created_at) DESC, session_id DESC
+                    LIMIT ? OFFSET ?
+                    """,
+                    (bounded_limit, bounded_offset),
+                )
+        return [self._format_session_row(row) for row in rows]
+
+    def update_session(
+        self,
+        session_id: str,
+        *,
+        title: str | None = None,
+        group_name: str | None = None,
+    ) -> dict[str, Any] | None:
+        if title is not None and not title.strip():
+            raise ValueError("title cannot be empty")
+        with get_conn() as conn:
+            existing = fetch_one(
+                conn,
+                "SELECT session_id, title, group_name FROM sessions WHERE session_id = ?",
+                (session_id,),
+            )
+            if existing is None:
+                return None
+            new_title = title.strip()[:120] if title is not None else str(existing.get("title") or "")
+            new_group = (
+                group_name.strip()[:64] if group_name is not None else str(existing.get("group_name") or "")
+            )
+            execute(
+                conn,
+                "UPDATE sessions SET title = ?, group_name = ?, updated_at = ? WHERE session_id = ?",
+                (new_title, new_group, _now(), session_id),
+            )
+            row = fetch_one(
+                conn,
+                "SELECT session_id, created_at, updated_at, client_type, title, group_name"
+                " FROM sessions WHERE session_id = ?",
+                (session_id,),
+            )
+        return self._format_session_row(row) if row is not None else None
 
     def list_turns(self, session_id: str, limit: int = 40) -> list[dict[str, Any]]:
         """User and assistant text for one session. No system prompt, no reasoning."""
@@ -266,6 +386,7 @@ class TelemetryEngine:
     ) -> str:
         """Record one complete agent turn. Returns the trajectory id."""
         trajectory_id = f"traj_{uuid.uuid4()}"
+        now = _now()
         with get_conn() as conn:
             execute(
                 conn,
@@ -279,12 +400,17 @@ class TelemetryEngine:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    trajectory_id, session_id, _now(), intent_category, user_prompt,
+                    trajectory_id, session_id, now, intent_category, user_prompt,
                     system_prompt, model_provider, model_name, agent_reasoning,
                     raw_llm_response, prompt_tokens, completion_tokens,
                     latency_ms, ttft_ms, execution_success, error_message,
                     persona_version, 1 if context_truncated else 0, route, escalations,
                 ),
+            )
+            execute(
+                conn,
+                "UPDATE sessions SET updated_at = ? WHERE session_id = ?",
+                (now, session_id),
             )
         return trajectory_id
 

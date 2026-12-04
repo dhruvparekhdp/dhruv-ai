@@ -351,6 +351,13 @@ class ProviderRequest(BaseModel):
 class SessionStartRequest(BaseModel):
     client_type: str = Field(default="WEB_PWA", max_length=32)
     user_agent: str = Field(default="", max_length=500)
+    title: str = Field(default="", max_length=120)
+    group_name: str = Field(default="", max_length=64)
+
+
+class SessionUpdateRequest(BaseModel):
+    title: str | None = Field(default=None, max_length=120)
+    group_name: str | None = Field(default=None, max_length=64)
 
 
 class CommandRequest(BaseModel):
@@ -885,9 +892,25 @@ async def greeting(_: Guarded) -> dict[str, Any]:
 
 @app.post("/api/v1/session/start", tags=["chat"], status_code=status.HTTP_201_CREATED)
 async def start_session(req: SessionStartRequest, _: Guarded) -> dict[str, Any]:
-    session_id = telemetry.start_session(client_type=req.client_type, user_agent=req.user_agent)
+    session_id = telemetry.start_session(
+        client_type=req.client_type,
+        user_agent=req.user_agent,
+        title=req.title,
+        group_name=req.group_name,
+    )
     await ws_manager.broadcast("session", f"Session started: {session_id}", session_id=session_id)
     return {"status": "success", "session_id": session_id}
+
+
+@app.get("/api/v1/sessions", tags=["chat"])
+async def list_sessions(
+    _: Guarded,
+    group_name: str | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    sessions = telemetry.list_sessions(group_name=group_name, limit=limit, offset=offset)
+    return {"status": "success", "sessions": sessions, "count": len(sessions)}
 
 
 @app.get("/api/v1/session/{session_id}", tags=["chat"])
@@ -895,6 +918,40 @@ async def get_session(session_id: str, _: Guarded) -> dict[str, Any]:
     """Cheap existence check so the client can reuse a stored session across
     reloads without spending an LLM call to find out whether it still exists."""
     return {"status": "success", "session_id": session_id, "exists": telemetry.session_exists(session_id)}
+
+
+@app.patch("/api/v1/session/{session_id}", tags=["chat"])
+async def update_session(session_id: str, req: SessionUpdateRequest, _: Guarded) -> dict[str, Any]:
+    if req.title is not None and not req.title.strip():
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "title must not be empty or whitespace.",
+        )
+    updated = telemetry.update_session(
+        session_id,
+        title=req.title,
+        group_name=req.group_name,
+    )
+    if updated is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown session_id.")
+    return {"status": "success", "session": updated}
+
+
+@app.get("/api/v1/session/{session_id}/messages", tags=["chat"])
+async def get_session_messages(
+    session_id: str,
+    _: Guarded,
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict[str, Any]:
+    if not telemetry.session_exists(session_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown session_id.")
+    messages = telemetry.list_turns(session_id, limit=limit)
+    return {
+        "status": "success",
+        "session_id": session_id,
+        "messages": messages,
+        "count": len(messages),
+    }
 
 
 @app.post("/api/v1/command", tags=["chat"])
