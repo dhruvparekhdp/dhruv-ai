@@ -42,6 +42,23 @@ def test_ui_bug_02_url_inputs_dark_and_empty_create_validation() -> None:
     assert "Mission id and task id are required." in js or "Enter a mission id" in js
 
 
+def test_ui_bug_04_chat_ux_reload_loading_feedback_and_echo() -> None:
+    css = STYLES.read_text(encoding="utf-8")
+    js = APP_JS.read_text(encoding="utf-8")
+    assert re.search(r"#messages|\.messages\s*\{[^}]*padding-right", css, re.S)
+    assert "/api/v1/session/" in js and "/messages" in js
+    assert "Thinking" in js or "thinking" in js.lower()
+    assert 'aria-pressed' in js
+    # Echo must not treat substring "hi" inside "this" as a greeting.
+    from app.agent.engines import EchoEngine
+
+    echo = EchoEngine()
+    reply = echo.complete("", "Please fetch https://example.com/this-page and summarise it")
+    assert "model key" in reply.text.lower() or "GROQ" in reply.text or "fallback" in reply.text
+    assert "Hey. Jarvis here" not in reply.text
+    assert "Hi. I'm up" not in reply.text
+
+
 def test_ui_bug_03_greeting_deferred_until_after_auth() -> None:
     js = APP_JS.read_text(encoding="utf-8")
     # start() must not probe /api/v1/greeting before a token exists; boot()

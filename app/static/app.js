@@ -304,17 +304,21 @@
     const meta = document.createElement("div");
     meta.className = "msg-meta";
     meta.innerHTML =
-      `<span>${escapeHtml(provider)} · ${latencyMs}ms</span>` +
-      `<button class="rate-btn" data-rating="1" aria-label="Good reply">👍</button>` +
-      `<button class="rate-btn" data-rating="-1" aria-label="Bad reply">👎</button>`;
+      `<span>${escapeHtml(provider || "jarvis")}${latencyMs != null ? ` · ${latencyMs}ms` : ""}</span>` +
+      `<button class="rate-btn" data-rating="1" aria-label="Good reply" aria-pressed="false">👍</button>` +
+      `<button class="rate-btn" data-rating="-1" aria-label="Bad reply" aria-pressed="false">👎</button>`;
 
     meta.querySelectorAll(".rate-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const rating = Number(btn.dataset.rating);
         try {
           await api("/api/v1/feedback", { method: "POST", body: { trajectory_id: trajectoryId, rating } });
-          meta.querySelectorAll(".rate-btn").forEach((b) => b.classList.remove("rated"));
+          meta.querySelectorAll(".rate-btn").forEach((b) => {
+            b.classList.remove("rated");
+            b.setAttribute("aria-pressed", "false");
+          });
           btn.classList.add("rated");
+          btn.setAttribute("aria-pressed", "true");
           refreshStats();
         } catch (err) {
           pushLog("error", `Feedback failed: ${err.message}`);
@@ -324,6 +328,23 @@
 
     el.messages.appendChild(meta);
     el.messages.scrollTop = el.messages.scrollHeight;
+  }
+
+  async function loadSessionTranscript(id) {
+    if (!id) return;
+    try {
+      const data = await api(`/api/v1/session/${encodeURIComponent(id)}/messages`);
+      el.messages.replaceChildren();
+      (data.messages || []).forEach((turn) => {
+        if (turn.user) addMessage(turn.user, "user");
+        if (turn.assistant) {
+          addMessage(turn.assistant, "jarvis");
+          if (turn.trajectory_id) addMeta(turn.trajectory_id, turn.provider, null);
+        }
+      });
+    } catch (err) {
+      pushLog("error", `Could not reload chat transcript: ${err.message}`);
+    }
   }
 
   // ----------------------------------------------------------------- mood
@@ -403,7 +424,8 @@
 
     el.chatInput.value = "";
     addMessage(prompt, "user");
-    const pending = addMessage("…", "jarvis pending");
+    const pending = addMessage("Thinking…", "jarvis pending");
+    el.chatForm.querySelector("button")?.setAttribute("disabled", "true");
 
     try {
       const data = await api("/api/v1/command", { method: "POST", body: { session_id: sessionId, prompt } });
@@ -415,6 +437,8 @@
       pending.remove();
       if (err.unauthorized) return;
       addMessage(`Failed: ${err.message}`, "error");
+    } finally {
+      el.chatForm.querySelector("button")?.removeAttribute("disabled");
     }
   });
 
@@ -1710,6 +1734,8 @@
         });
         sessionId = s.session_id;
         localStorage.setItem(SESSION_KEY, sessionId);
+      } else {
+        await loadSessionTranscript(sessionId);
       }
 
       el.subtitle.textContent = "Jarvis is listening.";
