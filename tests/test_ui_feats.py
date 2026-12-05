@@ -30,3 +30,19 @@ def test_ui_feat_01_persistent_chat_sessions() -> None:
     assert "session-group" in js or "session-group" in css
     assert "Rename" in js
     assert 'if (page === "assistant") refreshSessions()' in js
+
+
+def test_ui_feat_02_todos_tracks_delete_and_rich_add() -> None:
+    html = INDEX.read_text(encoding="utf-8")
+    js = APP_JS.read_text(encoding="utf-8")
+
+    assert 'id="todo-tracks"' in html
+    assert 'id="todo-filters"' in html
+    assert 'id="todo-priority"' in html
+    assert 'id="todo-due"' in html
+    assert "/api/v1/todos/tracks/" in js
+    assert 'method: "DELETE"' in js
+    assert "priority" in js
+    assert "due_at" in js
+    assert "todoFilterTrack" in js
+    assert "Delete" in js

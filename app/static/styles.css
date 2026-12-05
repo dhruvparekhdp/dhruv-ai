@@ -27,6 +27,28 @@
 }
 .todo-row span:first-child { flex: 1; }
 .todo-next { margin: 0.75rem 0; padding: 0.75rem; background: var(--surface-2); border-radius: var(--radius); }
+.todo-add-form {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto auto;
+  gap: 8px;
+  margin-top: 12px;
+  align-items: center;
+}
+.todo-add-form select,
+.todo-add-form input[type="datetime-local"] {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 12px;
+}
+.todo-add-form button { width: 46px; margin-top: 0; }
+@media (max-width: 640px) {
+  .todo-add-form { grid-template-columns: 1fr 1fr; }
+  .todo-add-form input[type="text"] { grid-column: 1 / -1; }
+}
 
 html, body {
   margin: 0;

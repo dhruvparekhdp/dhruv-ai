@@ -160,9 +160,26 @@
   <section class="card" data-page="tasks" aria-labelledby="todos-heading">
     <h2 id="todos-heading">Todos</h2>
     <p id="todo-verdict" class="hint"></p>
+    <div id="todo-tracks" class="scope-chips" role="group" aria-label="Activate or park tracks"></div>
+    <div id="todo-filters" class="scope-chips" role="group" aria-label="Filter todos by track"></div>
     <div id="todo-next" class="todo-next hidden"></div>
-    <form id="todo-add-form" class="chat-form">
+    <form id="todo-add-form" class="todo-add-form">
       <input id="todo-title" type="text" maxlength="500" placeholder="Capture something…" aria-label="Todo title" />
+      <select id="todo-track" aria-label="Track">
+        <option value="jarvis">jarvis</option>
+        <option value="job_switch">job_switch</option>
+        <option value="saloni">saloni</option>
+        <option value="crypto">crypto</option>
+        <option value="docs_tool">docs_tool</option>
+        <option value="content">content</option>
+        <option value="personal">personal</option>
+      </select>
+      <select id="todo-priority" aria-label="Priority">
+        <option value="1">P1 high</option>
+        <option value="2" selected>P2</option>
+        <option value="3">P3 low</option>
+      </select>
+      <input id="todo-due" type="datetime-local" aria-label="Due date and time, IST" />
       <button type="submit" class="primary" aria-label="Add todo">+</button>
     </form>
     <div id="todo-list" class="todo-list"></div>

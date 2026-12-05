@@ -49,6 +49,8 @@
     datasetResults: $("dataset-results"),
     todoVerdict: $("todo-verdict"), todoNext: $("todo-next"), todoAddForm: $("todo-add-form"),
     todoTitle: $("todo-title"), todoList: $("todo-list"),
+    todoTracks: $("todo-tracks"), todoFilters: $("todo-filters"),
+    todoTrack: $("todo-track"), todoPriority: $("todo-priority"), todoDue: $("todo-due"),
   };
 
   let token = localStorage.getItem(TOKEN_KEY) || "";
@@ -1492,32 +1494,99 @@
   });
 
   // --------------------------------------------------------------- todos
+  const TODO_TRACKS = ["jarvis", "job_switch", "saloni", "crypto", "docs_tool", "content", "personal"];
+  let todoFilterTrack = "";
+
+  function renderTodoTrackSwitcher(summary) {
+    if (!el.todoTracks) return;
+    const tracks = summary.tracks || TODO_TRACKS.map((track) => ({ track, is_active: false, open: 0 }));
+    el.todoTracks.replaceChildren();
+    tracks.forEach((entry) => {
+      const name = entry.track;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `scope-chip${entry.is_active ? " active" : ""}`;
+      btn.textContent = `${name}${entry.open ? ` (${entry.open})` : ""}`;
+      btn.title = entry.is_active ? `Park ${name}` : `Activate ${name}`;
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        try {
+          await api(`/api/v1/todos/tracks/${encodeURIComponent(name)}`, {
+            method: "POST",
+            body: { is_active: !entry.is_active },
+          });
+          loadTodos();
+        } catch (err) {
+          pushLog("error", err.message);
+          el.todoVerdict.textContent = err.message;
+        } finally {
+          btn.disabled = false;
+        }
+      });
+      el.todoTracks.appendChild(btn);
+    });
+  }
+
+  function renderTodoFilters(summary) {
+    if (!el.todoFilters) return;
+    const tracks = (summary.tracks || []).map((entry) => entry.track);
+    const names = tracks.length ? tracks : TODO_TRACKS;
+    el.todoFilters.replaceChildren();
+    [{ id: "", label: "active tracks" }, ...names.map((track) => ({ id: track, label: track }))].forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `scope-chip${todoFilterTrack === item.id ? " active" : ""}`;
+      btn.textContent = item.label;
+      btn.addEventListener("click", () => {
+        todoFilterTrack = item.id;
+        loadTodos();
+      });
+      el.todoFilters.appendChild(btn);
+    });
+  }
+
   async function loadTodos() {
     try {
+      const listPath = todoFilterTrack
+        ? `/api/v1/todos?track=${encodeURIComponent(todoFilterTrack)}`
+        : "/api/v1/todos?active_only=true";
       const [summary, nextData, listData] = await Promise.all([
         api("/api/v1/todos/summary"),
         api("/api/v1/todos/next"),
-        api("/api/v1/todos?active_only=true"),
+        api(listPath),
       ]);
       el.todoVerdict.textContent = summary.verdict || "";
+      renderTodoTrackSwitcher(summary);
+      renderTodoFilters(summary);
       if (nextData.todo) {
         const t = nextData.todo;
         el.todoNext.classList.remove("hidden");
         el.todoNext.innerHTML =
           `<strong>${escapeHtml(t.title)}</strong>` +
-          `<span class="hint"> · ${escapeHtml(t.track)} · ${escapeHtml(t.status)}</span>`;
+          `<span class="hint"> · ${escapeHtml(t.track)} · P${escapeHtml(String(t.priority))} · ${escapeHtml(t.status)}</span>`;
       } else {
         el.todoNext.classList.add("hidden");
       }
       el.todoList.innerHTML = "";
-      (listData.todos || []).slice(0, 20).forEach((todo) => {
+      const rows = listData.todos || [];
+      if (!rows.length) {
+        el.todoList.appendChild(emptyState(todoFilterTrack
+          ? `No todos on ${todoFilterTrack}.`
+          : "No open todos on active tracks."));
+        return;
+      }
+      rows.slice(0, 40).forEach((todo) => {
         const row = document.createElement("div");
         row.className = "todo-row";
+        const due = todo.due_at ? ` · due ${(todo.due_at || "").slice(0, 16).replace("T", " ")}` : "";
         row.innerHTML =
           `<span>${escapeHtml(todo.title)}</span>` +
-          `<span class="hint">${escapeHtml(todo.track)}</span>` +
-          `<button type="button" class="ghost" data-done="${escapeHtml(todo.todo_id)}">Done</button>`;
-        row.querySelector("button")?.addEventListener("click", async () => {
+          `<span class="hint">${escapeHtml(todo.track)} · P${escapeHtml(String(todo.priority))}${escapeHtml(due)}</span>`;
+        const done = document.createElement("button");
+        done.type = "button";
+        done.className = "ghost";
+        done.textContent = "Done";
+        done.addEventListener("click", async () => {
           try {
             await api(`/api/v1/todos/${encodeURIComponent(todo.todo_id)}`, {
               method: "PATCH",
@@ -1529,6 +1598,21 @@
             el.todoVerdict.textContent = `Could not mark done: ${err.message}`;
           }
         });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "ghost danger";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm(`Delete "${todo.title}"?`)) return;
+          try {
+            await api(`/api/v1/todos/${encodeURIComponent(todo.todo_id)}`, { method: "DELETE" });
+            loadTodos();
+          } catch (err) {
+            pushLog("error", `Could not delete todo: ${err.message}`);
+            el.todoVerdict.textContent = `Could not delete: ${err.message}`;
+          }
+        });
+        row.append(done, remove);
         el.todoList.appendChild(row);
       });
     } catch (err) {
@@ -1540,12 +1624,21 @@
     event.preventDefault();
     const title = el.todoTitle.value.trim();
     if (!title) return;
+    const track = (el.todoTrack?.value || "jarvis").trim();
+    const priority = Number(el.todoPriority?.value || 2);
+    const due_at = el.todoDue?.value ? el.todoDue.value : null;
     try {
-      await api("/api/v1/todos", { method: "POST", body: { title, track: "jarvis" } });
+      await api("/api/v1/todos", {
+        method: "POST",
+        body: { title, track, priority, due_at },
+      });
       el.todoTitle.value = "";
+      if (el.todoDue) el.todoDue.value = "";
+      if (el.todoPriority) el.todoPriority.value = "2";
       loadTodos();
     } catch (err) {
       pushLog("error", err.message);
+      el.todoVerdict.textContent = err.message;
     }
   });
 
