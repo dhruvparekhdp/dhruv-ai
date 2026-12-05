@@ -996,14 +996,57 @@
 
   const providerPreset = $("provider-preset");
   const providerProtocol = $("provider-protocol");
+  const providerEndpoint = $("provider-endpoint");
+  const providerModel = $("provider-model");
   const providerKeyInput = $("provider-new-key");
   const providerShowPlain = $("provider-show-plain");
-  providerPreset.addEventListener("change", () => {
+  const providerShowAdvanced = $("provider-show-advanced");
+  const PROVIDER_DEFAULTS = {
+    groq: { protocol: "openai", endpoint: "https://api.groq.com/openai/v1", model: "openai/gpt-oss-120b" },
+    gemini: { protocol: "gemini", endpoint: "", model: "gemini-2.5-flash" },
+    openrouter: { protocol: "openai", endpoint: "https://openrouter.ai/api/v1", model: "openai/gpt-oss-120b" },
+    openai: { protocol: "openai", endpoint: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+    ollama: { protocol: "openai", endpoint: "http://127.0.0.1:11434/v1", model: "qwen3:14b", needsInput: true },
+    anthropic: { protocol: "anthropic", endpoint: "https://api.anthropic.com/v1", model: "claude-3-5-sonnet-latest" },
+    deepseek: { protocol: "openai", endpoint: "https://api.deepseek.com/v1", model: "deepseek-chat" },
+    mistral: { protocol: "openai", endpoint: "https://api.mistral.ai/v1", model: "mistral-small-latest" },
+    cerebras: { protocol: "openai", endpoint: "https://api.cerebras.ai/v1", model: "llama-3.3-70b" },
+    together: { protocol: "openai", endpoint: "https://api.together.xyz/v1", model: "meta-llama/Llama-3.3-70B-Instruct-Turbo" },
+    fireworks: { protocol: "openai", endpoint: "https://api.fireworks.ai/inference/v1", model: "accounts/fireworks/models/llama-v3p3-70b-instruct" },
+    cohere: { protocol: "openai", endpoint: "https://api.cohere.ai/compatibility/v1", model: "command-r-plus" },
+    nvidia: { protocol: "openai", endpoint: "https://integrate.api.nvidia.com/v1", model: "meta/llama-3.3-70b-instruct" },
+    cloudflare: { protocol: "openai", endpoint: "", model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", needsInput: true },
+    "github-models": { protocol: "openai", endpoint: "https://models.inference.ai.azure.com", model: "gpt-4o-mini" },
+    huggingface: { protocol: "openai", endpoint: "https://router.huggingface.co/v1", model: "Qwen/Qwen2.5-72B-Instruct" },
+    kaggle: { protocol: "kaggle", endpoint: "", model: "" },
+    custom: { protocol: "custom", endpoint: "", model: "", needsInput: true },
+  };
+  function updateProviderFieldVisibility() {
     const value = providerPreset.value;
+    const preset = PROVIDER_DEFAULTS[value];
+    const showExtra = providerShowAdvanced.checked || value === "custom" || Boolean(preset && preset.needsInput) || !preset;
     $("provider-custom-name-wrap").classList.toggle("hidden", value !== "custom");
-    const formats = { gemini: "gemini", anthropic: "anthropic", huggingface: "huggingface", kaggle: "kaggle" };
-    providerProtocol.value = formats[value] || (value === "custom" ? "custom" : "openai");
-  });
+    $("provider-protocol-wrap").classList.toggle("hidden", !showExtra);
+    $("provider-model-wrap").classList.toggle("hidden", !showExtra);
+    $("provider-endpoint-wrap").classList.toggle("hidden", !showExtra);
+  }
+  function syncProviderPreset(prefill = true) {
+    const value = providerPreset.value;
+    const preset = PROVIDER_DEFAULTS[value];
+    if (preset) {
+      providerProtocol.value = preset.protocol;
+      if (prefill) {
+        providerEndpoint.value = preset.endpoint;
+        providerModel.value = preset.model;
+      }
+    } else {
+      providerProtocol.value = value === "custom" ? "custom" : "openai";
+    }
+    updateProviderFieldVisibility();
+  }
+  providerPreset.addEventListener("change", () => syncProviderPreset(true));
+  providerShowAdvanced.addEventListener("change", updateProviderFieldVisibility);
+  syncProviderPreset(true);
   providerShowPlain.addEventListener("change", () => {
     providerKeyInput.type = providerShowPlain.checked ? "text" : "password";
   });
@@ -1050,7 +1093,7 @@
         const actions = document.createElement("div"); actions.className = "provider-key-actions";
         const makeButton = (label, handler, danger = false) => { const b = document.createElement("button"); b.type = "button"; b.className = danger ? "ghost danger" : "ghost"; b.textContent = label; b.addEventListener("click", handler); return b; };
         actions.append(
-          makeButton("View", async () => { try { const key = await revealProvider(item.provider); providerPreset.value = item.provider; providerPreset.dispatchEvent(new Event("change")); providerKeyInput.value = key; providerKeyInput.type = "text"; providerShowPlain.checked = true; $("provider-form-status").textContent = "Key revealed in the editor. Hide it when finished."; } catch (err) { window.alert(err.message); } }),
+          makeButton("View", async () => { try { const key = await revealProvider(item.provider); providerPreset.value = item.provider; syncProviderPreset(false); providerProtocol.value = item.protocol || providerProtocol.value; providerEndpoint.value = item.endpoint || ""; providerModel.value = item.model || ""; if (item.provider === "custom" || ![...providerPreset.options].some((o) => !o.dataset.dynamic && o.value === item.provider)) { $("provider-custom-name").value = item.name || ""; } providerKeyInput.value = key; providerKeyInput.type = "text"; providerShowPlain.checked = true; $("provider-form-status").style.color = ""; $("provider-form-status").textContent = "Key revealed in the editor. Hide it when finished."; } catch (err) { window.alert(err.message); } }),
           makeButton("Copy", async () => { try { const key = await revealProvider(item.provider); await navigator.clipboard.writeText(key); $("provider-form-status").textContent = `${item.name} key copied to clipboard.`; } catch (_) { $("provider-form-status").textContent = "Clipboard access failed. Use View, then copy the key."; } }),
           makeButton("Clear", async () => { if (!window.confirm(`Clear the ${item.name} key?`)) return; try { await api(`/api/v1/settings/providers/${encodeURIComponent(item.provider)}`, { method: "DELETE" }); await loadProviderKeys(); } catch (err) { window.alert(err.message); } }, true),
         );
