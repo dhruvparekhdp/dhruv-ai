@@ -94,7 +94,7 @@ def test_hello_turn_round_trips(client, session_id: str) -> None:
 
 
 def test_unsupported_intent_still_answers_and_logs(client, session_id: str) -> None:
-    """Phase 1 has no shell. The turn must be answered and logged, not 500."""
+    """OS_AUTOMATION turns still answer and log (intent is a routing hint)."""
     response = client.post(
         "/api/v1/command", json={"session_id": session_id, "prompt": "run the command ls -la"}
     )
