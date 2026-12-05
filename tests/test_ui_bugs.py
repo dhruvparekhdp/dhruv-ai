@@ -42,6 +42,16 @@ def test_ui_bug_02_url_inputs_dark_and_empty_create_validation() -> None:
     assert "Mission id and task id are required." in js or "Enter a mission id" in js
 
 
+def test_ui_bug_08_todo_done_surfaces_errors() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    assert 'status: "done"' in js
+    idx = js.index('status: "done"')
+    window = js[max(0, idx - 200) : idx + 350]
+    assert "try {" in window
+    assert "catch (err)" in window
+    assert "Could not mark" in window
+
+
 def test_ui_bug_07_provider_view_copy_clear_gated_on_key() -> None:
     js = APP_JS.read_text(encoding="utf-8")
     assert "item.configured" in js

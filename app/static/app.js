@@ -1386,11 +1386,16 @@
           `<span class="hint">${escapeHtml(todo.track)}</span>` +
           `<button type="button" class="ghost" data-done="${escapeHtml(todo.todo_id)}">Done</button>`;
         row.querySelector("button")?.addEventListener("click", async () => {
-          await api(`/api/v1/todos/${encodeURIComponent(todo.todo_id)}`, {
-            method: "PATCH",
-            body: { status: "done" },
-          });
-          loadTodos();
+          try {
+            await api(`/api/v1/todos/${encodeURIComponent(todo.todo_id)}`, {
+              method: "PATCH",
+              body: { status: "done" },
+            });
+            loadTodos();
+          } catch (err) {
+            pushLog("error", `Could not mark todo done: ${err.message}`);
+            el.todoVerdict.textContent = `Could not mark done: ${err.message}`;
+          }
         });
         el.todoList.appendChild(row);
       });
