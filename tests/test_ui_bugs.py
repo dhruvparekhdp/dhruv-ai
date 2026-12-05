@@ -32,7 +32,8 @@ def test_ui_bug_02_url_inputs_dark_and_empty_create_validation() -> None:
     assert 'input[type="url"]' in css
     # Empty workshop Create and empty Create brand surface an inline message
     # instead of silently posting.
-    assert "workshopMission" in js and "agency-brand-name" in js
+    assert "workshopMission" in js
+    assert "agency-brand-name" in js
     assert re.search(
         r"workshopForm\.addEventListener\(\"submit\".{0,400}?(mission_id|workshopMission).{0,200}?trim\(\)",
         js,
@@ -94,7 +95,8 @@ def test_ui_bug_09_agency_refresh_after_auth_only() -> None:
     )
     assert 'if (page === "agency" && token) refreshAgency();' in js
     boot = re.search(r"async function boot\(\) \{(?P<body>.*?)\n  \}", js, re.S)
-    assert boot and "refreshAgency" in boot.group("body")
+    assert boot
+    assert "refreshAgency" in boot.group("body")
 
 
 def test_ui_bug_08_todo_done_surfaces_errors() -> None:
@@ -111,7 +113,8 @@ def test_ui_bug_07_provider_view_copy_clear_gated_on_key() -> None:
     js = APP_JS.read_text(encoding="utf-8")
     assert "item.configured" in js
     assert 'provider-form-status").style.color = ""' in js or "provider-form-status').style.color = ''" in js
-    assert "providerEndpoint.value" in js and "providerModel.value" in js
+    assert "providerEndpoint.value" in js
+    assert "providerModel.value" in js
     assert "providerProtocol.value" in js
     assert "provider-custom-name" in js
     # View/Copy/Clear should only be appended when a key exists.
@@ -128,7 +131,8 @@ def test_ui_bug_06_sidebar_pills_sync_and_module_count() -> None:
     assert "/ 14 MODULES" in html or "/ 14 modules" in html.lower()
     assert re.search(r"\.nav-count:empty\s*\{[^}]*display:\s*none", css, re.S)
     # Sidebar active state must update for data-go-page and hash/in-page links.
-    assert "data-page-target" in js and "data-go-page" in js
+    assert "data-page-target" in js
+    assert "data-go-page" in js
     assert 'button.classList.toggle("active"' in js or "classList.toggle(\"active\"" in js
     pages = set(re.findall(r'data-page-target="([^"]+)"', html))
     assert len(pages) == 14
@@ -154,7 +158,8 @@ def test_ui_bug_04_chat_ux_reload_loading_feedback_and_echo() -> None:
     css = STYLES.read_text(encoding="utf-8")
     js = APP_JS.read_text(encoding="utf-8")
     assert re.search(r"#messages|\.messages\s*\{[^}]*padding-right", css, re.S)
-    assert "/api/v1/session/" in js and "/messages" in js
+    assert "/api/v1/session/" in js
+    assert "/messages" in js
     assert "Thinking" in js or "thinking" in js.lower()
     assert 'aria-pressed' in js
     # Echo must not treat substring "hi" inside "this" as a greeting.
@@ -183,4 +188,5 @@ def test_ui_bug_03_greeting_deferred_until_after_auth() -> None:
     assert "showLock" in start_body
     assert re.search(r"if\s*\(\s*!token\s*\)", start_body)
     boot_match = re.search(r"async function boot\(\) \{(?P<body>.*?)\n  \}", js, re.S)
-    assert boot_match and 'api("/api/v1/greeting")' in boot_match.group("body")
+    assert boot_match
+    assert 'api("/api/v1/greeting")' in boot_match.group("body")
