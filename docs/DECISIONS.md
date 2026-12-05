@@ -847,3 +847,32 @@ model call, plus one failover.
 A Claude export is quarantined and previewed. Only an accepted user proposal
 becomes memory. Assistant text does not. Deleting the import deletes the
 derived fact, and the memory audit keeps the deletion.
+
+---
+
+## D-058 · Brain owns shared table names; continuity / registry get prefixed
+
+`CREATE TABLE IF NOT EXISTS` silently no-ops when a different module already
+created the same name with another schema. That turned brain `episodes` /
+`memory_candidates` / `procedures` into SQLite schema fights with continuity
+and the foundations procedure registry.
+
+Canonical tables (brain boot path):
+
+| Table | Owner |
+|---|---|
+| `episodes` | `app/brain/episodes.py` |
+| `memory_candidates` | `app/brain/candidates.py` |
+| `procedures` | `app/brain/procedures.py` |
+
+Prefixed companions:
+
+| Table | Owner |
+|---|---|
+| `continuity_episodes` | `app/continuity/episodes.py` |
+| `continuity_memory_candidates` | `app/continuity/candidates.py` |
+| `procedure_registry` | `app/procedures/registry.py` |
+
+Legacy continuity/registry-shaped tables are renamed in place when detected
+(marker columns: `period_key`, `body` without brain columns). Data is not
+dropped.

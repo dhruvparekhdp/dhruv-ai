@@ -21,6 +21,7 @@ from app.agents.registry import DEFAULT_AGENT_ID, PLANNER_AGENT_ID
 from app.agents.registry import registry as agent_registry
 from app.agents.runner import AgentRunner
 from app.missions.models import Budget, Task, TaskStatus, new_task_id
+from app.missions.validate import validate_plan
 
 log = logging.getLogger("jarvis.planner")
 
@@ -139,22 +140,35 @@ async def plan_mission(
         if agent_id not in valid_agents:
             log.warning("planner named unknown agent '%s'; using %s", agent_id, DEFAULT_AGENT_ID)
             agent_id = DEFAULT_AGENT_ID
+        try:
+            depth = int(raw.get("depth") or 0)
+        except (TypeError, ValueError):
+            depth = 0
         normalised.append(
             {
                 "id": str(raw.get("id") or f"t{index + 1}"),
                 "agent": agent_id,
                 "objective": str(raw["objective"]),
                 "depends_on": [str(d) for d in (raw.get("depends_on") or [])],
+                "depth": depth,
             }
         )
 
     if not normalised:
         return single_task_plan(mission_id, goal), "planner produced no usable tasks"
 
-    if not _topologically_valid(normalised):
-        log.warning("planner produced a cyclic or dangling graph; flattening dependencies")
-        for task in normalised:
-            task["depends_on"] = []
+    reasons = validate_plan(
+        normalised,
+        max_tasks=budget.max_tasks,
+        max_depth=budget.max_depth,
+        agents=valid_agents,
+    )
+    if reasons:
+        log.warning("planner plan failed validation (%s); falling back to single task", "; ".join(reasons))
+        return (
+            single_task_plan(mission_id, goal),
+            f"planner plan invalid: {'; '.join(reasons)}",
+        )
 
     # Map planner-local ids ("t1") onto real task ids.
     id_map = {task["id"]: new_task_id() for task in normalised}
@@ -165,7 +179,7 @@ async def plan_mission(
             agent_id=task["agent"],
             objective=task["objective"],
             status=TaskStatus.PENDING if task["depends_on"] else TaskStatus.READY,
-            depth=0,
+            depth=int(task.get("depth") or 0),
             depends_on=[id_map[d] for d in task["depends_on"] if d in id_map],
             idempotency_key=f"{task['agent']}:{task['objective']}"[:200],
         )

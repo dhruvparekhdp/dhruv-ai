@@ -239,7 +239,7 @@ def test_redirect_to_metadata_ip_is_refused() -> None:
 @pytest.mark.parametrize(
     "secret_query",
     [
-        "api_key=sk-test-1234567890",
+        "api_key=TEST_FIXTURE_NOT_A_REAL_KEY",
         "my password for gmail",
         "check my aadhaar card status",
         "paste my private key here",

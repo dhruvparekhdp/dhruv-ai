@@ -1,4 +1,8 @@
-"""Reviewed procedures. A procedure never grants a capability."""
+"""Reviewed procedures. A procedure never grants a capability.
+
+Canonical owner of the `procedures` table. The foundations sprint store in
+`app/procedures/registry.py` uses `procedure_registry` instead (D-058).
+"""
 
 from __future__ import annotations
 

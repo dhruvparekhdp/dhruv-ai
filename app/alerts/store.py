@@ -84,6 +84,10 @@ def file_alerts(
     return written
 
 
+# Ticket / schedule naming. Same function — keep both so callers and docs agree.
+record_batch = file_alerts
+
+
 def insert(draft: AlertDraft, *, status: str, created_at: datetime) -> dict[str, Any]:
     if draft.severity not in SEVERITIES:
         raise ValueError(f"unknown severity {draft.severity}")

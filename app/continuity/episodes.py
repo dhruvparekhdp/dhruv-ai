@@ -1,4 +1,8 @@
-"""One summary per period. A repeat with the same sources does not create another row."""
+"""One summary per period. A repeat with the same sources does not create another row.
+
+Table: `continuity_episodes` (never `episodes` — that name belongs to
+`app/brain/episodes.py`). See D-058.
+"""
 
 from __future__ import annotations
 
@@ -7,17 +11,58 @@ import json
 import uuid
 from typing import Any
 
-from app.core.db import execute, fetch_all, fetch_one, get_conn
+from app.core.db import execute, fetch_all, fetch_one, get_conn, is_postgres
+
+_TABLE = "continuity_episodes"
 
 
 class EpisodeError(ValueError):
     """The episode cannot be stored."""
 
 
+def _table_exists(conn: Any, name: str) -> bool:
+    if is_postgres():
+        row = fetch_one(
+            conn,
+            "SELECT 1 AS ok FROM information_schema.tables "
+            "WHERE table_schema = 'public' AND table_name = ?",
+            (name,),
+        )
+        return row is not None
+    row = fetch_one(
+        conn,
+        "SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?",
+        (name,),
+    )
+    return row is not None
+
+
+def _has_column(conn: Any, table: str, column: str) -> bool:
+    if is_postgres():
+        row = fetch_one(
+            conn,
+            "SELECT 1 AS ok FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?",
+            (table, column),
+        )
+        return row is not None
+    rows = fetch_all(conn, f"PRAGMA table_info({table})")
+    return any(str(row["name"]) == column for row in rows)
+
+
 def init_db() -> None:
     with get_conn() as conn:
+        # Prefer renaming a legacy continuity-owned `episodes` table rather than
+        # dropping it. Brain owns `episodes` (source_kind); continuity used
+        # period_key — only migrate when that marker column is present.
+        if (
+            not _table_exists(conn, _TABLE)
+            and _table_exists(conn, "episodes")
+            and _has_column(conn, "episodes", "period_key")
+        ):
+            conn.execute("ALTER TABLE episodes RENAME TO continuity_episodes")
         conn.execute(
-            """CREATE TABLE IF NOT EXISTS episodes (
+            """CREATE TABLE IF NOT EXISTS continuity_episodes (
                 episode_id TEXT PRIMARY KEY,
                 period TEXT NOT NULL,
                 period_key TEXT NOT NULL UNIQUE,
@@ -93,10 +138,16 @@ def consolidate(
     with get_conn() as conn:
         if episodes:
             for episode_id in episodes:
-                found = fetch_one(conn, "SELECT period FROM episodes WHERE episode_id = ?", (episode_id,))
+                found = fetch_one(
+                    conn,
+                    "SELECT period FROM continuity_episodes WHERE episode_id = ?",
+                    (episode_id,),
+                )
                 if found is None or found["period"] != "day":
                     raise EpisodeError("a weekly roll-up can only cite a day episode")
-        existing = fetch_one(conn, "SELECT * FROM episodes WHERE period_key = ?", (period_key,))
+        existing = fetch_one(
+            conn, "SELECT * FROM continuity_episodes WHERE period_key = ?", (period_key,)
+        )
         if existing is not None and existing["fingerprint"] == fingerprint and int(existing["stale"]) == 0:
             return _row(existing)
         episode_id = str(existing["episode_id"]) if existing is not None else f"ep_{uuid.uuid4().hex[:16]}"
@@ -120,7 +171,7 @@ def consolidate(
         if existing is None:
             execute(
                 conn,
-                """INSERT INTO episodes (
+                """INSERT INTO continuity_episodes (
                     episode_id, period, period_key, starts_at, ends_at, summary, decisions,
                     open_threads, source_turn_ids, source_mission_ids, source_episode_ids,
                     fingerprint, confidence, stale, superseded_by, created_at
@@ -130,7 +181,7 @@ def consolidate(
         else:
             execute(
                 conn,
-                """UPDATE episodes SET summary = ?, decisions = ?, open_threads = ?,
+                """UPDATE continuity_episodes SET summary = ?, decisions = ?, open_threads = ?,
                     source_turn_ids = ?, source_mission_ids = ?, source_episode_ids = ?,
                     fingerprint = ?, confidence = ?, stale = 0, ends_at = ?
                     WHERE episode_id = ?""",
@@ -147,7 +198,7 @@ def consolidate(
                     episode_id,
                 ),
             )
-        stored = fetch_one(conn, "SELECT * FROM episodes WHERE episode_id = ?", (episode_id,))
+        stored = fetch_one(conn, "SELECT * FROM continuity_episodes WHERE episode_id = ?", (episode_id,))
     if stored is None:
         raise EpisodeError("the episode was not stored")
     return _row(stored)
@@ -160,7 +211,7 @@ def search(query: str) -> list[dict[str, Any]]:
         return []
     init_db()
     with get_conn() as conn:
-        rows = fetch_all(conn, "SELECT * FROM episodes")
+        rows = fetch_all(conn, "SELECT * FROM continuity_episodes")
     found: list[dict[str, Any]] = []
     for row in rows:
         public = _row(row)
@@ -175,9 +226,13 @@ def mark_source_deleted(turn_id: str) -> int:
     init_db()
     marked = 0
     with get_conn() as conn:
-        rows = fetch_all(conn, "SELECT episode_id, source_turn_ids FROM episodes")
+        rows = fetch_all(conn, "SELECT episode_id, source_turn_ids FROM continuity_episodes")
         for row in rows:
             if turn_id in json.loads(row["source_turn_ids"]):
-                execute(conn, "UPDATE episodes SET stale = 1 WHERE episode_id = ?", (row["episode_id"],))
+                execute(
+                    conn,
+                    "UPDATE continuity_episodes SET stale = 1 WHERE episode_id = ?",
+                    (row["episode_id"],),
+                )
                 marked += 1
     return marked

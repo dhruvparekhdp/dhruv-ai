@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import random
+import re
 import time
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -419,7 +420,15 @@ class EchoEngine:
                     break
 
         if not text:
-            if any(word in lowered for word in ("hi", "hello", "hey", "yo", "morning", "evening")):
+            # Word-boundary greetings only. Substring "hi" inside "this" or a
+            # URL path must not steal a web-fetch / research ask into a hello.
+            wants_fetch = bool(
+                re.search(r"https?://|\bfetch\b|\bsummaris|\bsummariz|\bscrape\b", lowered)
+            )
+            is_greeting = bool(
+                re.search(r"(?:^|\b)(?:hi|hello|hey|yo|morning|evening)(?:\b|!|\.|,|$)", lowered)
+            )
+            if is_greeting and not wants_fetch:
                 text = random.choice(self._GREETINGS)
             else:
                 text = (

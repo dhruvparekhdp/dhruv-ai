@@ -1,4 +1,8 @@
-"""Dated episode summaries. Raw trajectories stay the detailed record."""
+"""Dated episode summaries. Raw trajectories stay the detailed record.
+
+Canonical owner of the `episodes` table. Continuity day/week summaries live in
+`continuity_episodes` via `app/continuity/episodes.py` (D-058).
+"""
 
 from __future__ import annotations
 

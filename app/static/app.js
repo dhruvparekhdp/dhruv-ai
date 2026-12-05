@@ -26,6 +26,7 @@
     moodScale: $("mood-scale"), moodNote: $("mood-note"), moodSubmit: $("mood-submit"),
     moodTrend: $("mood-trend"), trendBars: $("trend-bars"), trendAvg: $("trend-avg"),
     messages: $("messages"), chatForm: $("chat-form"), chatInput: $("chat-input"),
+    sessionList: $("session-list"), newChat: $("new-chat"),
     logsToggle: $("logs-toggle"), logsPanel: $("logs-panel"), logs: $("logs"),
     logoutBtn: $("logout-btn"),
     stats: $("stats"), exportBtn: $("export-btn"),
@@ -33,14 +34,18 @@
     missionForm: $("mission-form"), missionInput: $("mission-input"), missionList: $("mission-list"),
     workshopForm: $("workshop-form"), workshopMission: $("workshop-mission"),
     workshopTask: $("workshop-task"), workshopUrl: $("workshop-url"),
+    workshopList: $("workshop-list"), workshopRefresh: $("workshop-refresh"),
     workshopGrants: $("workshop-grants"), workshopDetail: $("workshop-detail"),
     taskForm: $("task-form"), taskTitle: $("task-title"), taskDue: $("task-due"), taskList: $("task-list"),
     alertList: $("alert-list"),
     approvals: $("approvals"), approvalList: $("approval-list"),
     memoryForm: $("memory-search-form"), memoryQuery: $("memory-query"),
+    memoryClear: $("memory-clear"), memoryScopeSelect: $("memory-scope-select"),
     memoryScopes: $("memory-scopes"), memoryMethod: $("memory-method"),
     memoryList: $("memory-list"), memoryAddForm: $("memory-add-form"),
     memoryNewKey: $("memory-new-key"), memoryNewValue: $("memory-new-value"),
+    candidateList: $("candidate-list"), episodeList: $("episode-list"),
+    briefingStatus: $("briefing-status"),
     datasetUploadForm: $("dataset-upload-form"), datasetFiles: $("dataset-files"),
     datasetFolder: $("dataset-folder"), datasetStatus: $("dataset-status"),
     datasetList: $("dataset-list"), datasetRefresh: $("dataset-refresh"),
@@ -48,10 +53,13 @@
     datasetResults: $("dataset-results"),
     todoVerdict: $("todo-verdict"), todoNext: $("todo-next"), todoAddForm: $("todo-add-form"),
     todoTitle: $("todo-title"), todoList: $("todo-list"),
+    todoTracks: $("todo-tracks"), todoFilters: $("todo-filters"),
+    todoTrack: $("todo-track"), todoPriority: $("todo-priority"), todoDue: $("todo-due"),
   };
 
   let token = localStorage.getItem(TOKEN_KEY) || "";
   let sessionId = null;
+  let claudeBatchId = localStorage.getItem("jarvis.claude_batch") || "";
   let selectedMood = null;
   let socket = null;
   let keepSocket = false;
@@ -98,15 +106,20 @@
     $("page-heading").textContent = info[1];
     $("page-description").textContent = info[2];
     if (updateHash) history.replaceState(null, "", `#${page}`);
+    if (page === "assistant") refreshSessions();
     if (page === "approvals") refreshApprovals();
     if (page === "missions") refreshMissions();
     if (page === "tasks") { refreshTasks(); loadTodos(); }
     if (page === "memory") loadMemory();
     if (page === "alerts") { refreshAlerts(); refreshAdapters(); }
     if (page === "fleet") { refreshFleet(); refreshDevices(); }
-    if (page === "agents") { refreshAgents(); refreshTools(); }
-    if (page === "insights") refreshUsage();
+    if (page === "agents") { refreshAgents(); refreshTools(); refreshSkillRequests(); }
+    if (page === "insights") {
+      refreshUsage();
+      if (claudeBatchId) loadClaudeBatch(claudeBatchId);
+    }
     if (page === "providers") refreshProviderStatus();
+    if (page === "agency" && token) refreshAgency();
   }
 
   document.querySelectorAll("[data-page-target]").forEach((button) => {
@@ -114,6 +127,16 @@
   });
   document.querySelectorAll("[data-go-page]").forEach((button) => {
     button.addEventListener("click", () => setPage(button.dataset.goPage));
+  });
+  // Brand / hash links and the live-telemetry icon must keep the sidebar
+  // [active] marker in sync with the visible page.
+  document.querySelectorAll('a[href^="#"]').forEach((link) => {
+    link.addEventListener("click", (event) => {
+      const page = (link.getAttribute("href") || "").slice(1);
+      if (!validPages.has(page)) return;
+      event.preventDefault();
+      setPage(page);
+    });
   });
   window.addEventListener("hashchange", () => setPage(location.hash.slice(1), false));
   setPage(validPages.has(location.hash.slice(1)) ? location.hash.slice(1) : "overview", false);
@@ -123,6 +146,128 @@
   const escapeHtml = (s) =>
     String(s).replace(/[&<>"']/g, (c) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function safeHref(url) {
+    const value = String(url || "").trim();
+    if (/^https?:\/\//i.test(value) || value.startsWith("mailto:")) return value;
+    return "";
+  }
+
+  function renderInlineMarkdown(escaped) {
+    // Input must already be HTML-escaped. Tokens use placeholders so later
+    // passes cannot re-interpret user text as markup.
+    let text = escaped;
+    text = text.replace(/`([^`]+)`/g, (_, code) => `<code class="md-inline">${code}</code>`);
+    text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    text = text.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+    text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => {
+      const safe = safeHref(href);
+      if (!safe) return label;
+      return `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    });
+    text = text.replace(/\[(\d+)\]/g, '<a class="md-cite" href="#source-$1" rel="noopener noreferrer">[$1]</a>');
+    return text;
+  }
+
+  function renderMarkdown(raw) {
+    const source = String(raw ?? "");
+    const codeBlocks = [];
+    const withPlaceholders = source.replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, body) => {
+      const index = codeBlocks.length;
+      codeBlocks.push({ lang: lang || "", body: body.replace(/\n$/, "") });
+      return `\u0000CODE${index}\u0000`;
+    });
+    const lines = withPlaceholders.split("\n");
+    const html = [];
+    let listType = null;
+
+    const closeList = () => {
+      if (listType) {
+        html.push(listType === "ol" ? "</ol>" : "</ul>");
+        listType = null;
+      }
+    };
+
+    lines.forEach((line) => {
+      const codeMatch = line.match(/^\u0000CODE(\d+)\u0000$/);
+      if (codeMatch) {
+        closeList();
+        const block = codeBlocks[Number(codeMatch[1])];
+        const lang = escapeHtml(block.lang);
+        const code = escapeHtml(block.body);
+        html.push(
+          `<div class="md-code">` +
+            `<div class="md-code-head"><span>${lang || "code"}</span>` +
+            `<button type="button" class="ghost md-copy" data-code-index="${codeMatch[1]}">Copy</button></div>` +
+            `<pre><code>${code}</code></pre></div>`,
+        );
+        return;
+      }
+
+      const heading = line.match(/^(#{1,3})\s+(.+)$/);
+      if (heading) {
+        closeList();
+        const level = heading[1].length;
+        html.push(`<h${level} class="md-h">${renderInlineMarkdown(escapeHtml(heading[2]))}</h${level}>`);
+        return;
+      }
+
+      const ul = line.match(/^[-*]\s+(.+)$/);
+      if (ul) {
+        if (listType !== "ul") {
+          closeList();
+          html.push("<ul class=\"md-list\">");
+          listType = "ul";
+        }
+        html.push(`<li>${renderInlineMarkdown(escapeHtml(ul[1]))}</li>`);
+        return;
+      }
+
+      const ol = line.match(/^\d+\.\s+(.+)$/);
+      if (ol) {
+        if (listType !== "ol") {
+          closeList();
+          html.push("<ol class=\"md-list\">");
+          listType = "ol";
+        }
+        html.push(`<li>${renderInlineMarkdown(escapeHtml(ol[1]))}</li>`);
+        return;
+      }
+
+      if (!line.trim()) {
+        closeList();
+        html.push("<br>");
+        return;
+      }
+
+      closeList();
+      html.push(`<p class="md-p">${renderInlineMarkdown(escapeHtml(line))}</p>`);
+    });
+    closeList();
+    return html.join("");
+  }
+
+  function bindMarkdownCopies(root, raw) {
+    const blocks = [];
+    String(raw ?? "").replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, _lang, body) => {
+      blocks.push(body.replace(/\n$/, ""));
+      return "";
+    });
+    root.querySelectorAll(".md-copy").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const index = Number(btn.dataset.codeIndex || "-1");
+        const text = blocks[index] || "";
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = "Copied";
+          setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+        } catch (_) {
+          btn.textContent = "Copy failed";
+          setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+        }
+      });
+    });
+  }
 
   function authHeaders() {
     return token ? { Authorization: `Bearer ${token}` } : {};
@@ -178,6 +323,25 @@
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.detail || `Upload failed (${res.status})`);
+    }
+    return res.json();
+  }
+
+  async function binaryApi(path, body, contentType) {
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": contentType },
+      body,
+    });
+    if (res.status === 401) {
+      expireSession();
+      const err = new Error("Session expired. Sign in again.");
+      err.unauthorized = true;
+      throw err;
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || `Request failed (${res.status})`);
     }
     return res.json();
   }
@@ -294,7 +458,19 @@
   function addMessage(text, role) {
     const node = document.createElement("div");
     node.className = `msg ${role}`;
-    node.textContent = text;
+    // Only assistant replies render Markdown. User text and errors stay plain
+    // so a prompt cannot inject markup into the transcript chrome.
+    if (role === "jarvis" || role.startsWith("jarvis ")) {
+      if (role.includes("pending")) {
+        node.textContent = text;
+      } else {
+        node.classList.add("md");
+        node.innerHTML = renderMarkdown(text);
+        bindMarkdownCopies(node, text);
+      }
+    } else {
+      node.textContent = text;
+    }
     el.messages.appendChild(node);
     el.messages.scrollTop = el.messages.scrollHeight;
     return node;
@@ -304,17 +480,21 @@
     const meta = document.createElement("div");
     meta.className = "msg-meta";
     meta.innerHTML =
-      `<span>${escapeHtml(provider)} · ${latencyMs}ms</span>` +
-      `<button class="rate-btn" data-rating="1" aria-label="Good reply">👍</button>` +
-      `<button class="rate-btn" data-rating="-1" aria-label="Bad reply">👎</button>`;
+      `<span>${escapeHtml(provider || "jarvis")}${latencyMs != null ? ` · ${latencyMs}ms` : ""}</span>` +
+      `<button class="rate-btn" data-rating="1" aria-label="Good reply" aria-pressed="false">👍</button>` +
+      `<button class="rate-btn" data-rating="-1" aria-label="Bad reply" aria-pressed="false">👎</button>`;
 
     meta.querySelectorAll(".rate-btn").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const rating = Number(btn.dataset.rating);
         try {
           await api("/api/v1/feedback", { method: "POST", body: { trajectory_id: trajectoryId, rating } });
-          meta.querySelectorAll(".rate-btn").forEach((b) => b.classList.remove("rated"));
+          meta.querySelectorAll(".rate-btn").forEach((b) => {
+            b.classList.remove("rated");
+            b.setAttribute("aria-pressed", "false");
+          });
           btn.classList.add("rated");
+          btn.setAttribute("aria-pressed", "true");
           refreshStats();
         } catch (err) {
           pushLog("error", `Feedback failed: ${err.message}`);
@@ -325,6 +505,136 @@
     el.messages.appendChild(meta);
     el.messages.scrollTop = el.messages.scrollHeight;
   }
+
+  async function loadSessionTranscript(id) {
+    if (!id) return;
+    try {
+      const data = await api(`/api/v1/session/${encodeURIComponent(id)}/messages`);
+      el.messages.replaceChildren();
+      (data.messages || []).forEach((turn) => {
+        if (turn.user) addMessage(turn.user, "user");
+        if (turn.assistant) {
+          addMessage(turn.assistant, "jarvis");
+          if (turn.trajectory_id) addMeta(turn.trajectory_id, turn.provider, null);
+        }
+      });
+    } catch (err) {
+      pushLog("error", `Could not reload chat transcript: ${err.message}`);
+    }
+  }
+
+  function sessionTitle(session) {
+    const title = (session.title || "").trim();
+    if (title) return title;
+    return `Chat ${(session.session_id || "").slice(-6) || "untitled"}`;
+  }
+
+  function groupSessions(sessions) {
+    const groups = new Map();
+    (sessions || []).forEach((session) => {
+      const key = (session.group_name || "").trim() || "Ungrouped";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(session);
+    });
+    return [...groups.entries()].sort(([a], [b]) => {
+      if (a === "Ungrouped") return 1;
+      if (b === "Ungrouped") return -1;
+      return a.localeCompare(b);
+    });
+  }
+
+  async function selectSession(id, { reload = true } = {}) {
+    if (!id) return;
+    sessionId = id;
+    localStorage.setItem(SESSION_KEY, sessionId);
+    if (reload) await loadSessionTranscript(sessionId);
+    refreshSessions();
+  }
+
+  async function startNewChat() {
+    try {
+      const created = await api("/api/v1/session/start", {
+        method: "POST",
+        body: {
+          client_type: window.matchMedia("(display-mode: standalone)").matches ? "IOS_PWA" : "WEB_PWA",
+          user_agent: navigator.userAgent,
+          title: "New chat",
+        },
+      });
+      el.messages.replaceChildren();
+      await selectSession(created.session_id, { reload: false });
+    } catch (err) {
+      pushLog("error", `Could not start a new chat: ${err.message}`);
+    }
+  }
+
+  async function renameSession(session, button) {
+    const next = window.prompt("Rename chat", sessionTitle(session));
+    if (next === null) return;
+    const title = next.trim();
+    if (!title) {
+      pushLog("error", "Chat title must not be empty.");
+      return;
+    }
+    button.disabled = true;
+    try {
+      await api(`/api/v1/session/${encodeURIComponent(session.session_id)}`, {
+        method: "PATCH",
+        body: { title },
+      });
+      await refreshSessions();
+    } catch (err) {
+      pushLog("error", `Could not rename chat: ${err.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function refreshSessions() {
+    if (!el.sessionList || !token) return;
+    try {
+      const data = await api("/api/v1/sessions?limit=50");
+      const sessions = data.sessions || [];
+      el.sessionList.replaceChildren();
+      if (!sessions.length) {
+        el.sessionList.appendChild(emptyState("No saved chats yet."));
+        return;
+      }
+      groupSessions(sessions).forEach(([groupName, items]) => {
+        const group = document.createElement("div");
+        group.className = "session-group";
+        const heading = document.createElement("div");
+        heading.className = "session-group-name";
+        heading.textContent = groupName;
+        group.appendChild(heading);
+        items.forEach((session) => {
+          const row = document.createElement("div");
+          row.className = `session-row${session.session_id === sessionId ? " active" : ""}`;
+          const open = document.createElement("button");
+          open.type = "button";
+          open.className = "session-open";
+          open.textContent = sessionTitle(session);
+          open.title = session.session_id;
+          open.addEventListener("click", () => selectSession(session.session_id));
+          const rename = document.createElement("button");
+          rename.type = "button";
+          rename.className = "ghost session-rename";
+          rename.textContent = "Rename";
+          rename.addEventListener("click", (event) => {
+            event.stopPropagation();
+            renameSession(session, rename);
+          });
+          row.append(open, rename);
+          group.appendChild(row);
+        });
+        el.sessionList.appendChild(group);
+      });
+    } catch (err) {
+      el.sessionList.replaceChildren(emptyState(`Sessions unavailable: ${err.message}`));
+    }
+  }
+
+  el.newChat?.addEventListener("click", startNewChat);
 
   // ----------------------------------------------------------------- mood
 
@@ -391,7 +701,9 @@
       });
       el.trendAvg.textContent = `avg ${data.average}`;
       el.moodTrend.classList.remove("hidden");
-    } catch (_) { /* trend is decorative */ }
+    } catch (err) {
+      pushLog("error", `Mood trend unavailable: ${err.message}`);
+    }
   }
 
   // ----------------------------------------------------------------- chat
@@ -403,7 +715,8 @@
 
     el.chatInput.value = "";
     addMessage(prompt, "user");
-    const pending = addMessage("…", "jarvis pending");
+    const pending = addMessage("Thinking…", "jarvis pending");
+    el.chatForm.querySelector("button")?.setAttribute("disabled", "true");
 
     try {
       const data = await api("/api/v1/command", { method: "POST", body: { session_id: sessionId, prompt } });
@@ -415,6 +728,8 @@
       pending.remove();
       if (err.unauthorized) return;
       addMessage(`Failed: ${err.message}`, "error");
+    } finally {
+      el.chatForm.querySelector("button")?.removeAttribute("disabled");
     }
   });
 
@@ -453,14 +768,28 @@
   async function refreshMissions() {
     let anyActive = false;
     try {
-      const list = await api("/api/v1/missions?limit=5");
+      const list = await api("/api/v1/missions?limit=25");
       $("mission-nav-count").textContent = list.missions.length ? String(list.missions.length) : "";
       el.missionList.innerHTML = "";
-
-      for (const summary of list.missions) {
-        const full = await api(`/api/v1/missions/${encodeURIComponent(summary.mission_id)}`);
-        if (ACTIVE_STATUSES.has(full.status)) anyActive = true;
-        el.missionList.appendChild(renderMission(full));
+      if (!list.missions.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "No missions yet. Give Jarvis a goal above to start one.";
+        el.missionList.appendChild(empty);
+      } else {
+        const details = await Promise.all(
+          list.missions.map((summary) =>
+            api(`/api/v1/missions/${encodeURIComponent(summary.mission_id)}`).catch((err) => ({
+              ...summary,
+              error: summary.error || err.message,
+              tasks: summary.tasks || [],
+            }))
+          )
+        );
+        for (const full of details) {
+          if (ACTIVE_STATUSES.has(full.status)) anyActive = true;
+          el.missionList.appendChild(renderMission(full));
+        }
       }
     } catch (err) {
       pushLog("error", `Could not load missions: ${err.message}`);
@@ -477,73 +806,157 @@
     el.workshopDetail.textContent = text;
   }
 
-  async function workshopPost(path, body) {
+  async function workshopPost(path, body = {}) {
     return api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}${path}`, {
       method: "POST", body,
     });
   }
 
-  function workshopButton(label, onClick) {
+  function workshopButton(label, onClick, danger = false) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "ghost";
+    button.className = danger ? "ghost danger" : "ghost";
     button.textContent = label;
     button.addEventListener("click", onClick);
     return button;
   }
 
-  function renderWorkshopActions() {
+  async function refreshWorkshopGrants() {
+    if (!workshopId) return;
+    try {
+      const data = await api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/grants`);
+      (data.grants || []).filter((grant) => grant.revoked !== "yes").forEach((grant) => {
+        const label = `Revoke ${grant.category || grant.grant_id}`;
+        el.workshopGrants.appendChild(workshopButton(label, async () => {
+          try {
+            await workshopPost(`/grants/${encodeURIComponent(grant.grant_id)}/revoke`, {});
+            workshopNote(`Revoked ${grant.grant_id}.`);
+            await renderWorkshopActions();
+          } catch (err) {
+            workshopNote(err.message);
+          }
+        }, true));
+      });
+    } catch (err) {
+      workshopNote(`Grants unavailable: ${err.message}`);
+    }
+  }
+
+  async function renderWorkshopActions() {
     el.workshopGrants.innerHTML = "";
+    if (!workshopId) {
+      workshopNote("Select or create a workspace to enable controls.");
+      return;
+    }
     ["repository_read", "workspace_write", "build_test"].forEach((category) => {
-      el.workshopGrants.appendChild(workshopButton(category, async () => {
+      el.workshopGrants.appendChild(workshopButton(`Grant ${category}`, async () => {
         try {
           await workshopPost("/grants", { category });
           workshopNote(`Granted ${category}.`);
+          await renderWorkshopActions();
         } catch (err) {
           workshopNote(err.message);
         }
       }));
     });
-    el.workshopGrants.appendChild(workshopButton("Inspect", async () => {
-      try {
-        const data = await api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/inspect`);
-        workshopNote(JSON.stringify(data.inspection, null, 2));
-      } catch (err) {
-        workshopNote(err.message);
-      }
-    }));
-    el.workshopGrants.appendChild(workshopButton("Diff", async () => {
-      try {
-        const data = await api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/diff`);
-        workshopNote(JSON.stringify(data.diff, null, 2));
-      } catch (err) {
-        workshopNote(err.message);
-      }
-    }));
-    el.workshopGrants.appendChild(workshopButton("Check", async () => {
-      try {
-        const data = await workshopPost("/checks", { profile: "python-compile" });
-        workshopNote(JSON.stringify(data.check, null, 2));
-      } catch (err) {
-        workshopNote(err.message);
-      }
-    }));
+    const actions = [
+      ["Intake", async () => workshopPost("/intake", {})],
+      ["Inspect", async () => api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/inspect`)],
+      ["Diff", async () => api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/diff`)],
+      ["Patch…", async () => {
+        const diff = window.prompt("Unified diff to apply");
+        if (diff === null) return null;
+        return workshopPost("/patch", { diff });
+      }],
+      ["Check", async () => workshopPost("/checks", { profile: "python-compile" })],
+      ["Repair", async () => workshopPost("/repair", { profiles: ["python-compile"] })],
+      ["Pause", async () => workshopPost("/pause", {})],
+      ["Resume", async () => workshopPost("/resume", {})],
+      ["Cancel", async () => workshopPost("/cancel", {})],
+      ["Cleanup preview", async () => api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/cleanup`)],
+      ["Cleanup", async () => {
+        if (!window.confirm("Confirm workspace cleanup?")) return null;
+        return workshopPost("/cleanup", { confirm: true });
+      }],
+    ];
+    actions.forEach(([label, runner]) => {
+      el.workshopGrants.appendChild(workshopButton(label, async () => {
+        try {
+          const data = await runner();
+          if (data == null) return;
+          workshopNote(JSON.stringify(data, null, 2));
+          await loadWorkshopList();
+        } catch (err) {
+          workshopNote(err.message);
+        }
+      }, label === "Cancel" || label === "Cleanup"));
+    });
+    await refreshWorkshopGrants();
   }
+
+  async function selectWorkshop(workspace) {
+    workshopId = workspace.workspace_id;
+    workshopNote(`Selected ${workshopId} · state ${workspace.state}.`);
+    if (workspace.mission_id) el.workshopMission.value = workspace.mission_id;
+    if (workspace.task_id) el.workshopTask.value = workspace.task_id;
+    await renderWorkshopActions();
+    await loadWorkshopList();
+  }
+
+  async function loadWorkshopList() {
+    if (!el.workshopList) return;
+    const taskId = el.workshopTask.value.trim();
+    if (!taskId) {
+      el.workshopList.replaceChildren(emptyState("Enter a task id, then List, to load workspaces for that task."));
+      return;
+    }
+    try {
+      const data = await api(`/api/v1/project-workspaces?task_id=${encodeURIComponent(taskId)}`);
+      const rows = data.workspaces || [];
+      el.workshopList.replaceChildren();
+      if (!rows.length) {
+        el.workshopList.appendChild(emptyState("No project workspaces for this task yet."));
+        return;
+      }
+      rows.forEach((workspace) => {
+        const row = moduleRow(
+          workspace.workspace_id,
+          `${workspace.state || "unknown"} · mission ${workspace.mission_id || "—"}`,
+          String(workspace.state || "READY").toUpperCase(),
+          workspace.workspace_id === workshopId ? "" : "offline",
+        );
+        row.style.cursor = "pointer";
+        row.addEventListener("click", () => selectWorkshop(workspace));
+        el.workshopList.appendChild(row);
+      });
+    } catch (err) {
+      el.workshopList.replaceChildren(emptyState(`Workspace list unavailable: ${err.message}`));
+    }
+  }
+
+  el.workshopRefresh?.addEventListener("click", loadWorkshopList);
 
   el.workshopForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const missionId = el.workshopMission.value.trim();
+    const taskId = el.workshopTask.value.trim();
+    if (!missionId || !taskId) {
+      workshopNote("Mission id and task id are required.");
+      return;
+    }
     try {
       const created = await api("/api/v1/project-workspaces", {
         method: "POST",
         body: {
-          mission_id: el.workshopMission.value.trim(),
-          task_id: el.workshopTask.value.trim(),
+          mission_id: missionId,
+          task_id: taskId,
           source_url: el.workshopUrl.value.trim(),
         },
       });
       workshopId = created.workspace.workspace_id;
       workshopNote(`Workspace ${workshopId} is ${created.workspace.state}. Nothing has been cloned or run.`);
-      renderWorkshopActions();
+      await renderWorkshopActions();
+      await loadWorkshopList();
     } catch (err) {
       workshopNote(err.message);
     }
@@ -684,13 +1097,21 @@
       mission.tasks.forEach((task) => {
         const row = document.createElement("div");
         row.className = `task ${(task.status || "").toLowerCase()}`;
+        const taskError = task.error ? ` — ${task.error}` : "";
         row.innerHTML =
           `<span class="task-dot"></span>` +
           `<span class="agent">${escapeHtml(task.agent_id)}</span>` +
-          `<span>${escapeHtml(task.objective)}</span>`;
+          `<span>${escapeHtml(task.objective)}${escapeHtml(taskError)}</span>`;
         list.appendChild(row);
       });
       node.appendChild(list);
+    }
+
+    if (mission.error) {
+      const err = document.createElement("div");
+      err.className = "mission-error";
+      err.textContent = mission.error;
+      node.appendChild(err);
     }
 
     if (mission.summary) {
@@ -699,6 +1120,83 @@
       summary.textContent = mission.summary;
       node.appendChild(summary);
     }
+
+    const actions = document.createElement("div");
+    actions.className = "mission-actions";
+    if (ACTIVE_STATUSES.has(mission.status)) {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "ghost danger";
+      cancel.textContent = "Cancel";
+      cancel.addEventListener("click", async () => {
+        cancel.disabled = true;
+        try {
+          await api(`/api/v1/missions/${encodeURIComponent(mission.mission_id)}/cancel`, {
+            method: "POST",
+          });
+          pushLog("mission", `Cancelled ${mission.mission_id}`);
+          refreshMissions();
+        } catch (err) {
+          cancel.disabled = false;
+          pushLog("error", `Cancel failed: ${err.message}`);
+        }
+      });
+      actions.appendChild(cancel);
+    }
+    if (mission.status === "FAILED" || mission.status === "CANCELLED") {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "ghost";
+      retry.textContent = "Retry";
+      retry.addEventListener("click", async () => {
+        retry.disabled = true;
+        try {
+          await api("/api/v1/missions", {
+            method: "POST",
+            body: { session_id: sessionId, goal: mission.goal },
+          });
+          pushLog("mission", `Retrying goal: ${mission.goal}`);
+          refreshMissions();
+          startMissionPolling();
+        } catch (err) {
+          retry.disabled = false;
+          pushLog("error", `Retry failed: ${err.message}`);
+        }
+      });
+      actions.appendChild(retry);
+    }
+    const details = document.createElement("button");
+    details.type = "button";
+    details.className = "ghost";
+    details.textContent = "Details";
+    const detailBox = document.createElement("pre");
+    detailBox.className = "mission-detail hidden";
+    details.addEventListener("click", async () => {
+      if (!detailBox.classList.contains("hidden")) {
+        detailBox.classList.add("hidden");
+        details.textContent = "Details";
+        return;
+      }
+      details.disabled = true;
+      try {
+        const data = await api(
+          `/api/v1/missions/${encodeURIComponent(mission.mission_id)}/messages`
+        );
+        detailBox.textContent = (data.messages || [])
+          .map((msg) => `${msg.sender || "?"} → ${msg.receiver || "?"}: ${msg.action || ""} ${msg.payload ? JSON.stringify(msg.payload) : ""}`)
+          .join("\n") || "No audited messages for this mission.";
+        detailBox.classList.remove("hidden");
+        details.textContent = "Hide details";
+      } catch (err) {
+        detailBox.textContent = err.message;
+        detailBox.classList.remove("hidden");
+      } finally {
+        details.disabled = false;
+      }
+    });
+    actions.appendChild(details);
+    if (actions.childNodes.length) node.appendChild(actions);
+    node.appendChild(detailBox);
     return node;
   }
 
@@ -736,19 +1234,77 @@
       if (brands.some((brand) => brand.id === current)) agencyBrandSelect.value = current;
       const active = agencyBrandSelect.value;
       renderAgencyRows($("agency-brand-list"), brands, "name", "kind", "No brands yet.");
+      const clearStudio = (message) => {
+        ["agency-client-list", "agency-content-list", "agency-project-list", "agency-lead-list",
+          "agency-campaign-list", "agency-competitor-list", "agency-contact-list",
+          "agency-calendar-list", "agency-onboarding"].forEach((id) => {
+          const node = $(id);
+          if (node) renderAgencyRows(node, [], "name", "detail", message);
+        });
+      };
       if (!active) {
-        renderAgencyRows($("agency-client-list"), [], "name", "website", "Choose or create a brand first.");
-        renderAgencyRows($("agency-content-list"), [], "title", "body", "Choose or create a brand first.");
+        clearStudio("Choose or create a brand first.");
         agencyStatus.textContent = "Create a brand workspace to begin.";
         return;
       }
-      const [clients, content] = await Promise.all([
+      const now = new Date();
+      const startsFrom = new Date(now.getTime() - 7 * 86400000).toISOString();
+      const startsTo = new Date(now.getTime() + 30 * 86400000).toISOString();
+      const settled = await Promise.allSettled([
         api(`/api/agency/clients?brand_id=${encodeURIComponent(active)}`),
         api(`/api/agency/content/items?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/projects?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/leads?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/campaigns?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/competitors?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/contacts?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/calendar/slots?brand_id=${encodeURIComponent(active)}&starts_from=${encodeURIComponent(startsFrom)}&starts_to=${encodeURIComponent(startsTo)}`),
+        api(`/api/agency/onboarding?brand_id=${encodeURIComponent(active)}`),
       ]);
-      renderAgencyRows($("agency-client-list"), clients.clients || [], "name", "website", "No clients in this workspace yet.");
-      renderAgencyRows($("agency-content-list"), content.items || [], "title", "body", "No content drafts in this workspace yet.");
-      agencyStatus.textContent = `Loaded ${brands.length} brand${brands.length === 1 ? "" : "s"}; ${clients.count} clients and ${content.count} drafts in the selected workspace.`;
+      const value = (index, key) => (settled[index].status === "fulfilled" ? (settled[index].value[key] || []) : []);
+      const err = (index) => (settled[index].status === "rejected" ? settled[index].reason.message : "");
+      renderAgencyRows($("agency-client-list"), value(0, "clients"), "name", "website", err(0) || "No clients in this workspace yet.");
+      renderAgencyRows($("agency-content-list"), value(1, "items"), "title", "body", err(1) || "No content drafts in this workspace yet.");
+      renderAgencyRows($("agency-project-list"), value(2, "projects"), "name", "description", err(2) || "No projects yet.");
+      renderAgencyRows($("agency-lead-list"), value(3, "leads"), "title", "source", err(3) || "No leads yet.");
+      renderAgencyRows($("agency-campaign-list"), value(4, "campaigns"), "name", "objective", err(4) || "No campaigns yet.");
+      renderAgencyRows($("agency-competitor-list"), value(5, "competitors"), "name", "website", err(5) || "No competitors yet.");
+      renderAgencyRows($("agency-contact-list"), value(6, "contacts"), "name", "email", err(6) || "No contacts yet.");
+      const slots = value(7, "slots");
+      renderAgencyRows(
+        $("agency-calendar-list"),
+        slots.map((slot) => ({
+          name: slot.title || slot.slot_id || "Slot",
+          detail: `${(slot.starts_at || "").slice(0, 16).replace("T", " ")} · ${slot.status || "planned"}`,
+          status: slot.status || "planned",
+        })),
+        "name",
+        "detail",
+        err(7) || "No calendar slots in the next month.",
+      );
+      const onboardingNode = $("agency-onboarding");
+      if (onboardingNode) {
+        onboardingNode.replaceChildren();
+        if (settled[8].status !== "fulfilled") {
+          onboardingNode.appendChild(emptyState(err(8) || "Onboarding unavailable."));
+        } else {
+          const report = settled[8].value.onboarding || {};
+          const lines = Object.entries(report).slice(0, 12).map(([key, val]) => ({
+            name: key,
+            detail: typeof val === "object" ? JSON.stringify(val) : String(val),
+            status: "info",
+          }));
+          renderAgencyRows(onboardingNode, lines, "name", "detail", "No onboarding report fields.");
+        }
+      }
+      if ($("agency-studio-limits")) {
+        $("agency-studio-limits").textContent =
+          "List endpoints for estimates, KPIs, and deliverables are not exposed yet. Create-only APIs exist; this panel stays honest instead of inventing rows.";
+      }
+      const failed = settled.filter((item) => item.status === "rejected").length;
+      agencyStatus.textContent = failed
+        ? `Loaded studio panels with ${failed} unavailable endpoint${failed === 1 ? "" : "s"}.`
+        : `Loaded studio for ${brands.length} brand${brands.length === 1 ? "" : "s"}.`;
     } catch (error) {
       agencyStatus.textContent = `Agency workspace unavailable: ${error.message}`;
     }
@@ -758,13 +1314,17 @@
   document.querySelectorAll('[data-page-target="agency"], [data-go-page="agency"]').forEach((node) => {
     node.addEventListener("click", refreshAgency);
   });
-  if (activePage === "agency") refreshAgency();
   agencyBrandSelect.addEventListener("change", refreshAgency);
   $("agency-brand-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const brandName = $("agency-brand-name").value.trim();
+    if (!brandName) {
+      agencyStatus.textContent = "Enter a brand name before creating a workspace.";
+      return;
+    }
     try {
       await api("/api/agency/brands", { method: "POST", body: {
-        name: $("agency-brand-name").value.trim(), kind: $("agency-brand-kind").value,
+        name: brandName, kind: $("agency-brand-kind").value,
       } });
       $("agency-brand-name").value = "";
       agencyStatus.textContent = "Brand workspace created.";
@@ -799,6 +1359,52 @@
       agencyStatus.textContent = "Content draft saved. It has not been sent or published.";
       await refreshAgency();
     } catch (error) { agencyStatus.textContent = error.message; }
+  });
+
+  async function agencyCreate(path, body, formId, okMessage) {
+    if (!agencyBrandSelect.value) { agencyStatus.textContent = "Create or select a brand first."; return; }
+    try {
+      await api(path, { method: "POST", body: { brand_id: agencyBrandSelect.value, ...body } });
+      if (formId) $(formId)?.reset();
+      agencyStatus.textContent = okMessage;
+      await refreshAgency();
+    } catch (error) { agencyStatus.textContent = error.message; }
+  }
+
+  $("agency-project-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await agencyCreate("/api/agency/projects", {
+      name: $("agency-project-name").value.trim(),
+      description: $("agency-project-desc").value.trim(),
+    }, "agency-project-form", "Project saved.");
+  });
+  $("agency-lead-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await agencyCreate("/api/agency/leads", {
+      title: $("agency-lead-title").value.trim(),
+      source: $("agency-lead-source").value.trim(),
+    }, "agency-lead-form", "Lead saved.");
+  });
+  $("agency-campaign-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await agencyCreate("/api/agency/campaigns", {
+      name: $("agency-campaign-name").value.trim(),
+      objective: $("agency-campaign-objective").value.trim(),
+    }, "agency-campaign-form", "Campaign saved.");
+  });
+  $("agency-competitor-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await agencyCreate("/api/agency/competitors", {
+      name: $("agency-competitor-name").value.trim(),
+      website: $("agency-competitor-website").value.trim(),
+    }, "agency-competitor-form", "Competitor saved.");
+  });
+  $("agency-contact-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await agencyCreate("/api/agency/contacts", {
+      name: $("agency-contact-name").value.trim(),
+      email: $("agency-contact-email").value.trim(),
+    }, "agency-contact-form", "Contact saved.");
   });
 
   async function refreshApprovals() {
@@ -836,7 +1442,12 @@
                 pushLog("approval", `${approval.tool_name} ${approve ? "approved" : "denied"}`);
                 refreshApprovals();
               } catch (err) {
+                actions.querySelectorAll("button").forEach((b) => (b.disabled = false));
                 pushLog("error", err.message);
+                el.approvalList.insertAdjacentHTML(
+                  "afterbegin",
+                  `<div class="empty-state">${escapeHtml(err.message)}</div>`,
+                );
               }
             });
             actions.appendChild(btn);
@@ -846,7 +1457,12 @@
         el.approvalList.appendChild(node);
       });
       el.approvals.classList.remove("hidden");
-    } catch (_) { /* approvals are best-effort */ }
+    } catch (err) {
+      pushLog("error", `Could not load approvals: ${err.message}`);
+      el.approvalList.innerHTML =
+        `<div class="empty-state">Could not load approvals: ${escapeHtml(err.message)}</div>`;
+      el.approvals.classList.remove("hidden");
+    }
   }
 
   // ----------------------------------------------------- system workspaces
@@ -882,8 +1498,55 @@
       if (!data.nodes.length) list.appendChild(emptyState("No worker nodes enrolled yet. Jarvis is running on this host."));
       (data.nodes || []).forEach((node) => {
         const capabilities = (node.capabilities || []).join(" · ") || "No capabilities reported";
-        const trust = node.untrusted_ok ? " · sandbox enabled" : " · sandbox not enabled";
-        list.appendChild(moduleRow(node.name || node.node_id, `${node.platform} · ${capabilities}${trust}`, node.connected ? "ONLINE" : "OFFLINE", node.connected ? "" : "offline"));
+        const trust = node.untrusted_ok ? "sandbox enabled" : "sandbox not enabled";
+        const row = moduleRow(
+          node.name || node.node_id,
+          `${node.platform || "unknown"} · ${capabilities} · ${trust}`,
+          node.connected ? "ONLINE" : "OFFLINE",
+          node.connected ? "" : "offline",
+        );
+        const actions = document.createElement("div");
+        actions.className = "fleet-actions";
+        const trustBtn = document.createElement("button");
+        trustBtn.type = "button";
+        trustBtn.className = "ghost";
+        trustBtn.textContent = node.untrusted_ok ? "Revoke trust" : "Trust sandbox";
+        trustBtn.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          const next = !node.untrusted_ok;
+          const confirmMsg = next
+            ? `Allow ${node.name || node.node_id} to run untrusted model-generated code?`
+            : `Remove untrusted-code trust from ${node.name || node.node_id}?`;
+          if (!window.confirm(confirmMsg)) return;
+          try {
+            await api(`/api/v1/nodes/${encodeURIComponent(node.node_id)}/trust`, {
+              method: "POST",
+              body: { untrusted_ok: next },
+            });
+            refreshFleet();
+          } catch (err) {
+            pushLog("error", err.message);
+            window.alert(err.message);
+          }
+        });
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "ghost danger";
+        deleteBtn.textContent = "Delete";
+        deleteBtn.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          if (!window.confirm(`Delete node ${node.name || node.node_id}? Its secret stops working immediately.`)) return;
+          try {
+            await api(`/api/v1/nodes/${encodeURIComponent(node.node_id)}`, { method: "DELETE" });
+            refreshFleet();
+          } catch (err) {
+            pushLog("error", err.message);
+            window.alert(err.message);
+          }
+        });
+        actions.append(trustBtn, deleteBtn);
+        row.appendChild(actions);
+        list.appendChild(row);
       });
     } catch (err) { list.replaceChildren(emptyState(`Node registry unavailable: ${err.message}`)); }
   }
@@ -934,12 +1597,63 @@
     } catch (err) { list.replaceChildren(emptyState(`Tool registry unavailable: ${err.message}`)); }
   }
 
+  async function refreshSkillRequests() {
+    const list = $("skill-request-list");
+    if (!list) return;
+    try {
+      const data = await api("/api/v1/skill-requests");
+      const rows = data.requests || [];
+      list.replaceChildren();
+      if (!rows.length) {
+        list.appendChild(emptyState("No skill gaps filed yet. Chat records them when a capability is missing."));
+        return;
+      }
+      rows.forEach((request) => {
+        const row = moduleRow(
+          request.skill || request.request_id,
+          `${request.need || request.reason || "No detail"} · hit ${request.times_hit || 1}×`,
+          String(request.status || "open").toUpperCase(),
+          request.status === "open" ? "warn" : "",
+        );
+        const actions = document.createElement("div");
+        actions.className = "fleet-actions";
+        ["planned", "done", "dismissed", "open"].forEach((status) => {
+          if (status === request.status) return;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "ghost";
+          btn.textContent = status;
+          btn.addEventListener("click", async () => {
+            try {
+              await api(`/api/v1/skill-requests/${encodeURIComponent(request.request_id)}`, {
+                method: "PATCH",
+                body: { status },
+              });
+              refreshSkillRequests();
+            } catch (err) {
+              pushLog("error", err.message);
+              window.alert(err.message);
+            }
+          });
+          actions.appendChild(btn);
+        });
+        row.appendChild(actions);
+        list.appendChild(row);
+      });
+    } catch (err) {
+      list.replaceChildren(emptyState(`Skill requests unavailable: ${err.message}`));
+    }
+  }
+
   document.querySelectorAll("[data-module-tab]").forEach((tab) => {
     tab.addEventListener("click", () => {
       document.querySelectorAll("[data-module-tab]").forEach((item) => item.classList.toggle("active", item === tab));
-      const tools = tab.dataset.moduleTab === "tools";
-      $("agent-list").classList.toggle("hidden", tools);
-      $("tool-list").classList.toggle("hidden", !tools);
+      const which = tab.dataset.moduleTab;
+      $("agent-list").classList.toggle("hidden", which !== "agents");
+      $("tool-list").classList.toggle("hidden", which !== "tools");
+      const skills = $("skill-request-list");
+      if (skills) skills.classList.toggle("hidden", which !== "skills");
+      if (which === "skills") refreshSkillRequests();
     });
   });
 
@@ -981,7 +1695,9 @@
 
   async function refreshProviderStatus() {
     try {
-      const health = await fetch("/health").then((response) => response.json());
+      const response = await fetch("/health");
+      if (!response.ok) throw new Error(`Health check failed (${response.status})`);
+      const health = await response.json();
       const engines = health.engines || {};
       const active = (engines.available || []).filter((provider) => provider !== "echo");
       $("provider-live-status").textContent = active.length ? `${active.length} ENGINE${active.length > 1 ? "S" : ""} WIRED` : "ECHO FALLBACK";
@@ -990,7 +1706,10 @@
       const pip = document.createElement("span"); pip.className = "status-pip";
       const text = document.createElement("span"); text.textContent = active.length ? `Jarvis can currently route to ${active.join(" + ")}.` : "No compatible model endpoint is active yet. Save Groq/Gemini or an OpenAI-compatible endpoint and model.";
       runtime.append(pip, text);
-    } catch (_) { $("provider-live-status").textContent = "STATUS UNAVAILABLE"; }
+    } catch (err) {
+      pushLog("error", `Provider health unavailable: ${err.message}`);
+      $("provider-live-status").textContent = "STATUS UNAVAILABLE";
+    }
     await loadProviderKeys();
   }
 
@@ -1092,11 +1811,50 @@
         toggleLabel.append(toggle, toggleText);
         const actions = document.createElement("div"); actions.className = "provider-key-actions";
         const makeButton = (label, handler, danger = false) => { const b = document.createElement("button"); b.type = "button"; b.className = danger ? "ghost danger" : "ghost"; b.textContent = label; b.addEventListener("click", handler); return b; };
-        actions.append(
-          makeButton("View", async () => { try { const key = await revealProvider(item.provider); providerPreset.value = item.provider; syncProviderPreset(false); providerProtocol.value = item.protocol || providerProtocol.value; providerEndpoint.value = item.endpoint || ""; providerModel.value = item.model || ""; if (item.provider === "custom" || ![...providerPreset.options].some((o) => !o.dataset.dynamic && o.value === item.provider)) { $("provider-custom-name").value = item.name || ""; } providerKeyInput.value = key; providerKeyInput.type = "text"; providerShowPlain.checked = true; $("provider-form-status").style.color = ""; $("provider-form-status").textContent = "Key revealed in the editor. Hide it when finished."; } catch (err) { window.alert(err.message); } }),
-          makeButton("Copy", async () => { try { const key = await revealProvider(item.provider); await navigator.clipboard.writeText(key); $("provider-form-status").textContent = `${item.name} key copied to clipboard.`; } catch (_) { $("provider-form-status").textContent = "Clipboard access failed. Use View, then copy the key."; } }),
-          makeButton("Clear", async () => { if (!window.confirm(`Clear the ${item.name} key?`)) return; try { await api(`/api/v1/settings/providers/${encodeURIComponent(item.provider)}`, { method: "DELETE" }); await loadProviderKeys(); } catch (err) { window.alert(err.message); } }, true),
-        );
+        const setProviderStatus = (message, color = "") => {
+          $("provider-form-status").style.color = color;
+          $("provider-form-status").textContent = message;
+        };
+        // View / Copy / Clear only make sense when a key is actually stored.
+        if (item.configured) {
+          actions.append(
+            makeButton("View", async () => {
+              try {
+                const key = await revealProvider(item.provider);
+                providerPreset.value = item.provider;
+                syncProviderPreset(false);
+                providerProtocol.value = item.protocol || providerProtocol.value;
+                providerEndpoint.value = item.endpoint || "";
+                providerModel.value = item.model || "";
+                if (item.provider === "custom" || ![...providerPreset.options].some((o) => !o.dataset.dynamic && o.value === item.provider)) {
+                  $("provider-custom-name").value = item.name || "";
+                }
+                providerKeyInput.value = key;
+                providerKeyInput.type = "text";
+                providerShowPlain.checked = true;
+                updateProviderFieldVisibility();
+                setProviderStatus("Key revealed in the editor. Hide it when finished.");
+              } catch (err) { window.alert(err.message); }
+            }),
+            makeButton("Copy", async () => {
+              try {
+                const key = await revealProvider(item.provider);
+                await navigator.clipboard.writeText(key);
+                setProviderStatus(`${item.name} key copied to clipboard.`);
+              } catch (_) {
+                setProviderStatus("Clipboard access failed. Use View, then copy the key.");
+              }
+            }),
+            makeButton("Clear", async () => {
+              if (!window.confirm(`Clear the ${item.name} key?`)) return;
+              try {
+                await api(`/api/v1/settings/providers/${encodeURIComponent(item.provider)}`, { method: "DELETE" });
+                setProviderStatus(`${item.name} key cleared.`);
+                await loadProviderKeys();
+              } catch (err) { window.alert(err.message); }
+            }, true),
+          );
+        }
         card.append(info, toggleLabel, actions); list.appendChild(card);
       });
     } catch (err) { list.replaceChildren(emptyState(`Could not load provider keys: ${err.message}`)); }
@@ -1106,7 +1864,11 @@
     const preset = providerPreset.value;
     const name = preset === "custom" ? $("provider-custom-name").value.trim() : providerPreset.selectedOptions[0].textContent;
     const provider = preset === "custom" ? providerSlug(name) : preset;
-    if (!provider || !providerKeyInput.value.trim()) { $("provider-form-status").textContent = "Enter an API key before testing."; return; }
+    if (!provider || !providerKeyInput.value.trim()) {
+      $("provider-form-status").style.color = "";
+      $("provider-form-status").textContent = "Enter an API key before testing.";
+      return;
+    }
     const button = $("provider-test"); button.disabled = true; button.textContent = "Testing…";
     try {
       const result = await api("/api/v1/settings/providers/test", { method: "POST", body: {
@@ -1115,7 +1877,10 @@
       }});
       $("provider-form-status").textContent = result.message;
       $("provider-form-status").style.color = result.ok ? "var(--good)" : "var(--warn)";
-    } catch (err) { $("provider-form-status").textContent = err.message; }
+    } catch (err) {
+      $("provider-form-status").style.color = "";
+      $("provider-form-status").textContent = err.message;
+    }
     finally { button.disabled = false; button.textContent = "Test key"; }
   });
 
@@ -1124,16 +1889,25 @@
     const preset = providerPreset.value;
     const name = preset === "custom" ? $("provider-custom-name").value.trim() : providerPreset.selectedOptions[0].textContent;
     const provider = preset === "custom" ? providerSlug(name) : preset;
-    if (!provider || !providerKeyInput.value.trim()) { $("provider-form-status").textContent = "Choose a provider and enter its API key."; return; }
+    if (!provider || !providerKeyInput.value.trim()) {
+      $("provider-form-status").style.color = "";
+      $("provider-form-status").textContent = "Choose a provider and enter its API key.";
+      return;
+    }
     const button = event.submitter || $("provider-key-form").querySelector("button[type=submit]"); button.disabled = true; button.textContent = "Saving…";
     try {
       await api("/api/v1/settings/providers", { method: "PUT", body: {
         provider, name, api_key: providerKeyInput.value, endpoint: $("provider-endpoint").value.trim(),
         model: $("provider-model").value.trim(), protocol: providerProtocol.value,
       }});
-      providerKeyInput.value = ""; $("provider-form-status").textContent = `${name} saved.`;
+      providerKeyInput.value = "";
+      $("provider-form-status").style.color = "";
+      $("provider-form-status").textContent = `${name} saved.`;
       await loadProviderKeys();
-    } catch (err) { $("provider-form-status").textContent = err.message; }
+    } catch (err) {
+      $("provider-form-status").style.color = "";
+      $("provider-form-status").textContent = err.message;
+    }
     finally { button.disabled = false; button.textContent = "Save provider"; }
   });
 
@@ -1161,38 +1935,125 @@
   });
 
   // --------------------------------------------------------------- todos
+  const TODO_TRACKS = ["jarvis", "job_switch", "saloni", "crypto", "docs_tool", "content", "personal"];
+  let todoFilterTrack = "";
+
+  function renderTodoTrackSwitcher(summary) {
+    if (!el.todoTracks) return;
+    const tracks = summary.tracks || TODO_TRACKS.map((track) => ({ track, is_active: false, open: 0 }));
+    el.todoTracks.replaceChildren();
+    tracks.forEach((entry) => {
+      const name = entry.track;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `scope-chip${entry.is_active ? " active" : ""}`;
+      btn.textContent = `${name}${entry.open ? ` (${entry.open})` : ""}`;
+      btn.title = entry.is_active ? `Park ${name}` : `Activate ${name}`;
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        try {
+          await api(`/api/v1/todos/tracks/${encodeURIComponent(name)}`, {
+            method: "POST",
+            body: { is_active: !entry.is_active },
+          });
+          loadTodos();
+        } catch (err) {
+          pushLog("error", err.message);
+          el.todoVerdict.textContent = err.message;
+        } finally {
+          btn.disabled = false;
+        }
+      });
+      el.todoTracks.appendChild(btn);
+    });
+  }
+
+  function renderTodoFilters(summary) {
+    if (!el.todoFilters) return;
+    const tracks = (summary.tracks || []).map((entry) => entry.track);
+    const names = tracks.length ? tracks : TODO_TRACKS;
+    el.todoFilters.replaceChildren();
+    [{ id: "", label: "active tracks" }, ...names.map((track) => ({ id: track, label: track }))].forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `scope-chip${todoFilterTrack === item.id ? " active" : ""}`;
+      btn.textContent = item.label;
+      btn.addEventListener("click", () => {
+        todoFilterTrack = item.id;
+        loadTodos();
+      });
+      el.todoFilters.appendChild(btn);
+    });
+  }
+
   async function loadTodos() {
     try {
+      const listPath = todoFilterTrack
+        ? `/api/v1/todos?track=${encodeURIComponent(todoFilterTrack)}`
+        : "/api/v1/todos?active_only=true";
       const [summary, nextData, listData] = await Promise.all([
         api("/api/v1/todos/summary"),
         api("/api/v1/todos/next"),
-        api("/api/v1/todos?active_only=true"),
+        api(listPath),
       ]);
       el.todoVerdict.textContent = summary.verdict || "";
+      renderTodoTrackSwitcher(summary);
+      renderTodoFilters(summary);
       if (nextData.todo) {
         const t = nextData.todo;
         el.todoNext.classList.remove("hidden");
         el.todoNext.innerHTML =
           `<strong>${escapeHtml(t.title)}</strong>` +
-          `<span class="hint"> · ${escapeHtml(t.track)} · ${escapeHtml(t.status)}</span>`;
+          `<span class="hint"> · ${escapeHtml(t.track)} · P${escapeHtml(String(t.priority))} · ${escapeHtml(t.status)}</span>`;
       } else {
         el.todoNext.classList.add("hidden");
       }
       el.todoList.innerHTML = "";
-      (listData.todos || []).slice(0, 20).forEach((todo) => {
+      const rows = listData.todos || [];
+      if (!rows.length) {
+        el.todoList.appendChild(emptyState(todoFilterTrack
+          ? `No todos on ${todoFilterTrack}.`
+          : "No open todos on active tracks."));
+        return;
+      }
+      rows.slice(0, 40).forEach((todo) => {
         const row = document.createElement("div");
         row.className = "todo-row";
+        const due = todo.due_at ? ` · due ${(todo.due_at || "").slice(0, 16).replace("T", " ")}` : "";
         row.innerHTML =
           `<span>${escapeHtml(todo.title)}</span>` +
-          `<span class="hint">${escapeHtml(todo.track)}</span>` +
-          `<button type="button" class="ghost" data-done="${escapeHtml(todo.todo_id)}">Done</button>`;
-        row.querySelector("button")?.addEventListener("click", async () => {
-          await api(`/api/v1/todos/${encodeURIComponent(todo.todo_id)}`, {
-            method: "PATCH",
-            body: { status: "done" },
-          });
-          loadTodos();
+          `<span class="hint">${escapeHtml(todo.track)} · P${escapeHtml(String(todo.priority))}${escapeHtml(due)}</span>`;
+        const done = document.createElement("button");
+        done.type = "button";
+        done.className = "ghost";
+        done.textContent = "Done";
+        done.addEventListener("click", async () => {
+          try {
+            await api(`/api/v1/todos/${encodeURIComponent(todo.todo_id)}`, {
+              method: "PATCH",
+              body: { status: "done" },
+            });
+            loadTodos();
+          } catch (err) {
+            pushLog("error", `Could not mark todo done: ${err.message}`);
+            el.todoVerdict.textContent = `Could not mark done: ${err.message}`;
+          }
         });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "ghost danger";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm(`Delete "${todo.title}"?`)) return;
+          try {
+            await api(`/api/v1/todos/${encodeURIComponent(todo.todo_id)}`, { method: "DELETE" });
+            loadTodos();
+          } catch (err) {
+            pushLog("error", `Could not delete todo: ${err.message}`);
+            el.todoVerdict.textContent = `Could not delete: ${err.message}`;
+          }
+        });
+        row.append(done, remove);
         el.todoList.appendChild(row);
       });
     } catch (err) {
@@ -1204,12 +2065,21 @@
     event.preventDefault();
     const title = el.todoTitle.value.trim();
     if (!title) return;
+    const track = (el.todoTrack?.value || "jarvis").trim();
+    const priority = Number(el.todoPriority?.value || 2);
+    const due_at = el.todoDue?.value ? el.todoDue.value : null;
     try {
-      await api("/api/v1/todos", { method: "POST", body: { title, track: "jarvis" } });
+      await api("/api/v1/todos", {
+        method: "POST",
+        body: { title, track, priority, due_at },
+      });
       el.todoTitle.value = "";
+      if (el.todoDue) el.todoDue.value = "";
+      if (el.todoPriority) el.todoPriority.value = "2";
       loadTodos();
     } catch (err) {
       pushLog("error", err.message);
+      el.todoVerdict.textContent = err.message;
     }
   });
 
@@ -1219,6 +2089,13 @@
   let memoryScope = "all";
   let memoryQuery = "";
 
+  function setMemoryScope(scope, { reload = true } = {}) {
+    memoryScope = SCOPES.includes(scope) ? scope : "all";
+    if (el.memoryScopeSelect) el.memoryScopeSelect.value = memoryScope;
+    renderScopeChips();
+    if (reload) loadMemory();
+  }
+
   function renderScopeChips() {
     el.memoryScopes.innerHTML = "";
     SCOPES.forEach((scope) => {
@@ -1226,11 +2103,7 @@
       btn.type = "button";
       btn.className = `scope-chip${scope === memoryScope ? " active" : ""}`;
       btn.textContent = scope;
-      btn.addEventListener("click", () => {
-        memoryScope = scope;
-        renderScopeChips();
-        loadMemory();
-      });
+      btn.addEventListener("click", () => setMemoryScope(scope));
       el.memoryScopes.appendChild(btn);
     });
   }
@@ -1258,8 +2131,137 @@
       }
       renderMemory(entries);
       loadDatasets();
+      loadCandidates();
+      loadEpisodes();
+      loadBriefing();
     } catch (err) {
       pushLog("error", `Memory load failed: ${err.message}`);
+    }
+  }
+
+  async function loadCandidates() {
+    if (!el.candidateList) return;
+    try {
+      const data = await api("/api/v1/memory/candidates");
+      const rows = data.candidates || [];
+      el.candidateList.replaceChildren();
+      if (!rows.length) {
+        el.candidateList.appendChild(emptyState("No open memory candidates."));
+        return;
+      }
+      rows.forEach((candidate) => {
+        const card = document.createElement("article");
+        card.className = "module-row brain-candidate";
+        const copy = document.createElement("div");
+        copy.className = "row-copy";
+        const title = document.createElement("strong");
+        title.textContent = candidate.mem_key || candidate.candidate_id;
+        const detail = document.createElement("small");
+        detail.textContent = `${candidate.value || ""} · ${candidate.candidate_type || "note"} · ${candidate.sensitivity || "normal"}`;
+        copy.append(title, detail);
+        const actions = document.createElement("div");
+        actions.className = "brain-actions";
+        const accept = document.createElement("button");
+        accept.type = "button";
+        accept.className = "ghost";
+        accept.textContent = "Accept";
+        accept.addEventListener("click", async () => {
+          try {
+            await api(`/api/v1/memory/candidates/${encodeURIComponent(candidate.candidate_id)}/accept`, { method: "POST", body: {} });
+            loadMemory();
+          } catch (err) { pushLog("error", err.message); }
+        });
+        const correct = document.createElement("button");
+        correct.type = "button";
+        correct.className = "ghost";
+        correct.textContent = "Correct";
+        correct.addEventListener("click", async () => {
+          const next = window.prompt("Corrected value", candidate.value || "");
+          if (next === null) return;
+          const value = next.trim();
+          if (!value) return;
+          try {
+            await api(`/api/v1/memory/candidates/${encodeURIComponent(candidate.candidate_id)}/correct`, {
+              method: "POST", body: { value },
+            });
+            loadMemory();
+          } catch (err) { pushLog("error", err.message); }
+        });
+        const reject = document.createElement("button");
+        reject.type = "button";
+        reject.className = "ghost danger";
+        reject.textContent = "Reject";
+        reject.addEventListener("click", async () => {
+          try {
+            await api(`/api/v1/memory/candidates/${encodeURIComponent(candidate.candidate_id)}/reject`, { method: "POST", body: {} });
+            loadCandidates();
+          } catch (err) { pushLog("error", err.message); }
+        });
+        actions.append(accept, correct, reject);
+        card.append(copy, actions);
+        el.candidateList.appendChild(card);
+      });
+    } catch (err) {
+      el.candidateList.replaceChildren(emptyState(`Candidates unavailable: ${err.message}`));
+    }
+  }
+
+  async function loadEpisodes() {
+    if (!el.episodeList) return;
+    try {
+      const data = await api("/api/v1/brain/episodes");
+      const rows = data.episodes || [];
+      el.episodeList.replaceChildren();
+      if (!rows.length) {
+        el.episodeList.appendChild(emptyState("No episodes consolidated yet."));
+        return;
+      }
+      rows.forEach((episode) => {
+        const row = moduleRow(
+          episode.summary || episode.episode_id,
+          `${(episode.ended_at || episode.started_at || "").slice(0, 16).replace("T", " ")} · ${episode.status || "ready"}`,
+          (episode.status || "EPISODE").toUpperCase(),
+        );
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "ghost danger";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("Hide this episode summary?")) return;
+          try {
+            await api(`/api/v1/brain/episodes/${encodeURIComponent(episode.episode_id)}`, { method: "DELETE" });
+            loadEpisodes();
+          } catch (err) { pushLog("error", err.message); }
+        });
+        row.appendChild(remove);
+        el.episodeList.appendChild(row);
+      });
+    } catch (err) {
+      el.episodeList.replaceChildren(emptyState(`Episodes unavailable: ${err.message}`));
+    }
+  }
+
+  async function loadBriefing() {
+    if (!el.briefingStatus) return;
+    try {
+      const data = await api("/api/v1/briefing");
+      const delivery = data.delivery;
+      el.briefingStatus.replaceChildren();
+      if (!delivery) {
+        el.briefingStatus.appendChild(emptyState("No briefing has been delivered yet."));
+        return;
+      }
+      el.briefingStatus.appendChild(moduleRow(
+        delivery.mission_id || `Briefing ${delivery.local_date || ""}`.trim() || "Latest briefing",
+        [
+          delivery.local_date ? `date ${delivery.local_date}` : "",
+          delivery.detail || "",
+          delivery.created_at ? String(delivery.created_at).slice(0, 16).replace("T", " ") : "",
+        ].filter(Boolean).join(" · ") || "Delivery recorded.",
+        String(delivery.status || "READY").toUpperCase(),
+      ));
+    } catch (err) {
+      el.briefingStatus.replaceChildren(emptyState(`Briefing unavailable: ${err.message}`));
     }
   }
 
@@ -1311,16 +2313,22 @@
     edit.textContent = "edit";
     edit.addEventListener("click", async () => {
       if (value.isContentEditable) {
-        value.contentEditable = "false";
-        edit.textContent = "edit";
+        const nextValue = value.textContent.trim();
+        edit.disabled = true;
         try {
           await api(`/api/v1/memory/${encodeURIComponent(entry.entry_id)}`, {
-            method: "PUT", body: { value: value.textContent.trim() },
+            method: "PUT", body: { value: nextValue },
           });
+          // Only leave edit mode after the server accepts the write.
+          value.contentEditable = "false";
+          value.textContent = nextValue;
+          edit.textContent = "edit";
           pushLog("system", `Memory updated: ${entry.mem_key}`);
           loadMemory();
         } catch (err) {
           pushLog("error", err.message);
+        } finally {
+          edit.disabled = false;
         }
       } else {
         value.contentEditable = "true";
@@ -1357,6 +2365,20 @@
     loadMemory();
   });
 
+  el.memoryClear?.addEventListener("click", () => {
+    memoryQuery = "";
+    el.memoryQuery.value = "";
+    loadMemory();
+  });
+
+  el.memoryScopeSelect?.addEventListener("change", () => {
+    setMemoryScope(el.memoryScopeSelect.value);
+  });
+
+  $("candidates-refresh")?.addEventListener("click", loadCandidates);
+  $("episodes-refresh")?.addEventListener("click", loadEpisodes);
+  $("briefing-refresh")?.addEventListener("click", loadBriefing);
+
   el.memoryAddForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const key = el.memoryNewKey.value.trim();
@@ -1375,6 +2397,114 @@
     } catch (err) {
       pushLog("error", err.message);
     }
+  });
+
+  // -------------------------------------------------------- Claude import
+
+  function renderClaudeProposals(target, statusNode, payload) {
+    if (!target) return;
+    target.replaceChildren();
+    const rows = payload.proposals || [];
+    if (statusNode) {
+      statusNode.textContent = payload.batch_id
+        ? `Batch ${payload.batch_id} · ${payload.proposal_count ?? rows.length} proposal(s)` +
+          (payload.quarantined_count != null ? ` · ${payload.quarantined_count} quarantined` : "") +
+          (payload.note ? ` · ${payload.note}` : "")
+        : "No Claude import loaded.";
+    }
+    if (!rows.length) {
+      target.appendChild(emptyState("No proposals in this batch."));
+      return;
+    }
+    rows.forEach((row) => {
+      const card = document.createElement("article");
+      card.className = "module-row brain-candidate";
+      const copy = document.createElement("div");
+      copy.className = "row-copy";
+      const title = document.createElement("strong");
+      title.textContent = row.candidate_id;
+      const detail = document.createElement("small");
+      detail.textContent = `${row.text || ""} · ${row.candidate_type || "note"} · ${row.status || "proposed"}`;
+      copy.append(title, detail);
+      const actions = document.createElement("div");
+      actions.className = "brain-actions";
+      if (row.status === "proposed") {
+        const accept = document.createElement("button");
+        accept.type = "button";
+        accept.className = "ghost";
+        accept.textContent = "Accept";
+        accept.addEventListener("click", async () => {
+          try {
+            await api(`/api/v1/imports/claude/candidates/${encodeURIComponent(row.candidate_id)}/accept`, {
+              method: "POST", body: {},
+            });
+            await loadClaudeBatch(claudeBatchId);
+            loadMemory();
+          } catch (err) {
+            pushLog("error", err.message);
+            if (statusNode) statusNode.textContent = err.message;
+          }
+        });
+        actions.appendChild(accept);
+      }
+      card.append(copy, actions);
+      target.appendChild(card);
+    });
+  }
+
+  async function loadClaudeBatch(batchId) {
+    if (!batchId) return;
+    claudeBatchId = batchId;
+    localStorage.setItem("jarvis.claude_batch", batchId);
+    try {
+      const data = await api(`/api/v1/imports/claude/${encodeURIComponent(batchId)}`);
+      renderClaudeProposals($("claude-import-list"), $("claude-import-status"), data);
+      renderClaudeProposals($("insights-claude-list"), $("insights-claude-status"), data);
+      if ($("insights-claude-batch")) $("insights-claude-batch").value = batchId;
+    } catch (err) {
+      const message = `Claude import unavailable: ${err.message}`;
+      if ($("claude-import-status")) $("claude-import-status").textContent = message;
+      if ($("insights-claude-status")) $("insights-claude-status").textContent = message;
+      $("claude-import-list")?.replaceChildren(emptyState(message));
+      $("insights-claude-list")?.replaceChildren(emptyState(message));
+    }
+  }
+
+  $("claude-import-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const file = $("claude-import-file")?.files?.[0];
+    const status = $("claude-import-status");
+    if (!file) {
+      if (status) status.textContent = "Choose a Claude export ZIP first.";
+      return;
+    }
+    if (status) status.textContent = "Uploading preview…";
+    try {
+      const bytes = await file.arrayBuffer();
+      const preview = await binaryApi(
+        "/api/v1/imports/claude/preview",
+        bytes,
+        file.type || "application/zip",
+      );
+      claudeBatchId = preview.batch_id || "";
+      if (claudeBatchId) localStorage.setItem("jarvis.claude_batch", claudeBatchId);
+      renderClaudeProposals($("claude-import-list"), status, preview);
+      renderClaudeProposals($("insights-claude-list"), $("insights-claude-status"), preview);
+      if ($("insights-claude-batch") && claudeBatchId) $("insights-claude-batch").value = claudeBatchId;
+    } catch (err) {
+      if (status) status.textContent = err.message;
+      pushLog("error", err.message);
+    }
+  });
+
+  $("insights-claude-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const batchId = $("insights-claude-batch")?.value.trim();
+    if (!batchId) {
+      if ($("insights-claude-status")) $("insights-claude-status").textContent = "Enter a batch id.";
+      return;
+    }
+    await loadClaudeBatch(batchId);
   });
 
   // -------------------------------------------------------- personal datasets
@@ -1442,6 +2572,7 @@
       report.addEventListener("click", async () => {
         if (!issuesLoaded) {
           report.disabled = true;
+          issueList.replaceChildren();
           try {
             const response = await api(`/api/v1/datasets/${encodeURIComponent(dataset.batch_id)}/issues`);
             const reasons = {
@@ -1490,6 +2621,7 @@
             const failure = document.createElement("li");
             failure.textContent = `Could not load report: ${err.message}`;
             issueList.appendChild(failure);
+            pushLog("error", `Dataset issues failed: ${err.message}`);
           } finally { report.disabled = false; }
         }
         const showing = issueList.classList.toggle("hidden");
@@ -1602,11 +2734,18 @@
         pushLog("system", evt.data);
       }
     });
-    current.addEventListener("close", () => {
+    current.addEventListener("close", (event) => {
       if (socketHeartbeat) window.clearInterval(socketHeartbeat);
       socketHeartbeat = null;
       if (socket === current) socket = null;
       if (!keepSocket) return;
+      // Auth rejection (1008) with an expired/missing token must not loop.
+      if (event.code === 1008 || event.code === 4401) {
+        keepSocket = false;
+        pushLog("error", "Live telemetry rejected the session token.");
+        expireSession();
+        return;
+      }
       if (socketWasConnected) pushLog("system", "Live telemetry disconnected; reconnecting.");
       socketRetryTimer = window.setTimeout(connectSocket, socketRetryMs);
       socketRetryMs = Math.min(socketRetryMs * 2, 30_000);
@@ -1642,7 +2781,9 @@
       const s = await api("/api/v1/telemetry/stats");
       el.stats.textContent =
         `${s.turns_logged} turns · ${s.mood_checkins} check-ins · ${s.training_examples_ready} training-ready`;
-    } catch (_) { /* stats are decorative */ }
+    } catch (err) {
+      pushLog("error", `Telemetry stats unavailable: ${err.message}`);
+    }
   }
 
   // ----------------------------------------------------------------- boot
@@ -1677,7 +2818,10 @@
     try {
       const [greetData, health] = await Promise.all([
         api("/api/v1/greeting"),
-        fetch("/health").then((r) => r.json()),
+        fetch("/health").then(async (r) => {
+          if (!r.ok) throw new Error(`Health check failed (${r.status})`);
+          return r.json();
+        }),
       ]);
 
       el.greeting.textContent = greetData.greeting + ".";
@@ -1699,7 +2843,10 @@
         });
         sessionId = s.session_id;
         localStorage.setItem(SESSION_KEY, sessionId);
+      } else {
+        await loadSessionTranscript(sessionId);
       }
+      await refreshSessions();
 
       el.subtitle.textContent = "Jarvis is listening.";
       keepSocket = true;
@@ -1715,8 +2862,10 @@
       refreshAdapters();
       refreshAgents();
       refreshTools();
+      refreshSkillRequests();
       refreshUsage();
       refreshProviderStatus();
+      if (activePage === "agency") refreshAgency();
     } catch (err) {
       if (err.unauthorized) {
         clearToken();
@@ -1737,16 +2886,31 @@
         localStorage.removeItem(PASSCODE_KEY);
       }
     }
-    // Probe auth: the loopback dev exception lets anyone through, in which
-    // case the lock screen would be pointless friction.
+    // Never probe /api/v1/greeting before auth — that paints a 401 on every
+    // cold load. Use public /health.auth_enabled for the loopback exception
+    // (no passcode configured) so the lock screen stays out of the way.
+    if (!token) {
+      try {
+        const healthRes = await fetch("/health");
+        if (!healthRes.ok) throw new Error(`Health check failed (${healthRes.status})`);
+        const health = await healthRes.json();
+        if (health.auth_enabled) {
+          showLock();
+          return;
+        }
+      } catch (err) {
+        el.app.classList.remove("hidden");
+        el.subtitle.textContent = `Couldn't connect: ${err.message}`;
+        return;
+      }
+    }
     try {
-      await api("/api/v1/greeting");
       el.app.classList.remove("hidden");
       await boot();
     } catch (err) {
       if (err.unauthorized) {
         clearToken();
-        showLock();
+        showLock("Session expired — enter your passcode.");
       } else if (err.locked) {
         showLock(err.message);
       } else {

@@ -1,11 +1,17 @@
-"""Facts proposed from chat. Sensitive categories are dropped and nothing is accepted alone."""
+"""Facts proposed from chat. Sensitive categories are dropped and nothing is accepted alone.
+
+Table: `continuity_memory_candidates` (never `memory_candidates` — that name
+belongs to `app/brain/candidates.py`). See D-058.
+"""
 
 from __future__ import annotations
 
 import uuid
 from typing import Any
 
-from app.core.db import execute, fetch_one, get_conn
+from app.core.db import execute, fetch_all, fetch_one, get_conn, is_postgres
+
+_TABLE = "continuity_memory_candidates"
 
 _CATEGORIES: dict[str, tuple[str, ...]] = {
     "emotion": ("i feel", "i'm sad", "i am sad", "depressed", "anxious", "feel low"),
@@ -29,10 +35,49 @@ def category(text: str) -> str | None:
     return None
 
 
+def _table_exists(conn: Any, name: str) -> bool:
+    if is_postgres():
+        row = fetch_one(
+            conn,
+            "SELECT 1 AS ok FROM information_schema.tables "
+            "WHERE table_schema = 'public' AND table_name = ?",
+            (name,),
+        )
+        return row is not None
+    row = fetch_one(
+        conn,
+        "SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?",
+        (name,),
+    )
+    return row is not None
+
+
+def _has_column(conn: Any, table: str, column: str) -> bool:
+    if is_postgres():
+        row = fetch_one(
+            conn,
+            "SELECT 1 AS ok FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?",
+            (table, column),
+        )
+        return row is not None
+    rows = fetch_all(conn, f"PRAGMA table_info({table})")
+    return any(str(row["name"]) == column for row in rows)
+
+
 def init_db() -> None:
     with get_conn() as conn:
+        # Continuity candidates used a `body` column; brain uses `value`.
+        # Rename only a continuity-shaped legacy table so brain data stays put.
+        if (
+            not _table_exists(conn, _TABLE)
+            and _table_exists(conn, "memory_candidates")
+            and _has_column(conn, "memory_candidates", "body")
+            and not _has_column(conn, "memory_candidates", "value")
+        ):
+            conn.execute("ALTER TABLE memory_candidates RENAME TO continuity_memory_candidates")
         conn.execute(
-            """CREATE TABLE IF NOT EXISTS memory_candidates (
+            """CREATE TABLE IF NOT EXISTS continuity_memory_candidates (
                 candidate_id TEXT PRIMARY KEY,
                 body TEXT NOT NULL,
                 status TEXT NOT NULL,
@@ -54,11 +99,13 @@ def consider(text: str, *, source_turn_id: str) -> dict[str, str] | None:
     with get_conn() as conn:
         execute(
             conn,
-            """INSERT INTO memory_candidates (candidate_id, body, status, source_turn_id, created_at)
+            """INSERT INTO continuity_memory_candidates (candidate_id, body, status, source_turn_id, created_at)
                VALUES (?, ?, 'pending', ?, CURRENT_TIMESTAMP)""",
             (candidate_id, text.strip(), source_turn_id),
         )
-        row = fetch_one(conn, "SELECT status FROM memory_candidates WHERE candidate_id = ?", (candidate_id,))
+        row = fetch_one(
+            conn, "SELECT status FROM continuity_memory_candidates WHERE candidate_id = ?", (candidate_id,)
+        )
     if row is None:
         raise CandidateError("the candidate was not stored")
     return {"candidate_id": candidate_id, "status": str(row["status"]), "body": text.strip()}
@@ -70,10 +117,12 @@ def accept(candidate_id: str) -> dict[str, Any]:
     with get_conn() as conn:
         execute(
             conn,
-            "UPDATE memory_candidates SET status = 'accepted' WHERE candidate_id = ? AND status = 'pending'",
+            "UPDATE continuity_memory_candidates SET status = 'accepted' WHERE candidate_id = ? AND status = 'pending'",
             (candidate_id,),
         )
-        row = fetch_one(conn, "SELECT status FROM memory_candidates WHERE candidate_id = ?", (candidate_id,))
+        row = fetch_one(
+            conn, "SELECT status FROM continuity_memory_candidates WHERE candidate_id = ?", (candidate_id,)
+        )
     if row is None or row["status"] != "accepted":
         raise CandidateError("only a pending candidate can be accepted")
     return {"candidate_id": candidate_id, "status": "accepted"}

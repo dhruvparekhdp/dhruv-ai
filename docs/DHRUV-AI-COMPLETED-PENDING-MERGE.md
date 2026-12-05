@@ -1,38 +1,16 @@
 # Dhruv-AI — Completed / Pending Merge
 
-**Updated:** 4 Dec 2026 · This file tracks implementation that exists on a working branch but is not yet confirmed merged into `origin/main`. A dirty filename alone does not prove a feature is complete; each row must be reviewed and have tests/evidence before it is called completed.
+**Updated:** 5 Dec 2026 · This file tracks implementation that exists on a working branch but is not yet confirmed merged into `origin/main`. A dirty filename alone does not prove a feature is complete; each row must be reviewed and have tests/evidence before it is called completed.
 
 ## Working branch verified
 
-Checked again after the S0 worktree was created. The list is unchanged.
+- Branch: `sprint/ui-happy-journey-fixes` (PR #62)
+- Base: current `origin/main` after #63 (`integrate/s8-s12`)
+- S1–S7 and S8–S12 test integrate are on `origin/main` — see [Dhruv-AI — Merged](DHRUV-AI-MERGED.md).
 
-- Branch: `dev/marathon`
-- HEAD: `c7bf804c1f752f5a67ce595c0b208492564ac980`
-- `origin/main`: `492f8b7b558531575aa6f67270e0fd11935bc959`
-- Local `main`: `8ba215ed2449012f9f1173ae75ba4ece7efee913` (older; do not use as the base)
+## Previously dirty `dev/marathon` items
 
-## User changes to preserve
-
-These files were dirty or untracked and were not edited, staged, or committed by the baseline. Status is **implementation present / not confirmed complete**.
-
-### Modified
-
-- `.gitignore` — adds `.migration-backups/` to the ignore list.
-- `app/agent/engines.py` — if the env key is empty, the router reads a key saved in the provider store. A missing table returns an empty key.
-- `app/agents/definitions/research.yaml` — research prompt says public `web.fetch` / `web.search` run without an approval card.
-- `app/agents/runner.py` — the default runner uses the orchestrator’s current router; an echo completion that was offered tools is not stored as a successful tool task.
-- `app/tools/cloud/escalation.py` — chat’s extra tool list includes `web.fetch` and `web.search`.
-- `app/tools/cloud/web.py` — those two tools are policy `READ` instead of `EXTERNAL`.
-- `docs/architecture/permission-matrix.md` — matrix text follows that policy change.
-- `tests/test_chat_ladder.py`, `tests/test_knowledge.py`, `tests/test_local_first.py`, `tests/test_observability.py`, `tests/test_permissions.py` — expectations updated for the policy change. Not run as a dedicated suite in this baseline.
-- Diff size at verification: 12 files, 98 insertions, 33 deletions.
-
-### Untracked
-
-- `:-` — not inspected as a product change; left in place.
-- `dhruv-ai/` — nested repository. Not edited and not committed from the parent repo.
-- `if-jarvis-were-my-ai.md` — left in place.
-- `tests/test_web_mission_engines.py` — new tests for stored provider keys, public web reads, and echo tool missions. Not run in this baseline.
+The public web-read / stored-provider-key work that lived only on dirty `dev/marathon` is now on `origin/main` via `fdd17bd`. Do not re-port it.
 
 ## Required completion process
 
@@ -43,17 +21,9 @@ These files were dirty or untracked and were not edited, staged, or committed by
 
 | Ticket / capability | Files | Test evidence | PR | State / blocker |
 |---|---|---|---|---|
-| Public web reads and stored provider keys | The 12 modified paths plus `tests/test_web_mission_engines.py` | Diff reviewed. Focused tests not run. Do not call this complete. | — | Present only in the dirty `dev/marathon` checkout |
-| S0 baseline trackers | `docs/DHRUV-AI-PLANNED.md`, `docs/DHRUV-AI-MERGED.md`, `docs/DHRUV-AI-COMPLETED-PENDING-MERGE.md`, `docs/DHRUV-AI-TESTED-BY-DHRUV.md` | SQLite `pytest -q` on `492f8b7`: 563 passed. Ruff and mypy baselines match. Postgres 16 absent. | https://github.com/dhruvparekhdp/dhruv-ai/pull/49 | Merged (`c3fdec0`). |
-| S1 — Health/version SHA, backup/restore drill, and security/ops regression suite | `app/main.py`, `scripts/backup_restore_drill.py`, `tests/test_s1_security_ops.py` | SQLite focused suite (`test_s1_security_ops.py`, `test_auth.py`, `test_http_surface.py`): 44 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s1-auth-ops` | Integrated into `integrate/s1-s7`. Not deployed. |
-| S2 persistent chats and groups | `app/core/telemetry.py`, `app/main.py`, `tests/test_s2_persistent_chats.py` | SQLite `pytest -q tests/test_s2_persistent_chats.py`: 4 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s2-persistent-chats` | Integrated into `integrate/s1-s7`. Not deployed. |
-| S3–S7 | see [DHRUV-AI-MERGED.md](DHRUV-AI-MERGED.md) | Merged via #51–#56 / integrate stack. | #51–#56 | Merged into `origin/main`. Not owner-tested. |
-| S8 Agency Studio workflow and isolation | `tests/test_s8_agency_studio.py` | SQLite focused: 2 passed (in integrate suite 31). | `integrate/s8-s12` (supersedes #57) | Opened. Not merged. Not deployed. Not owner-tested. |
-| S9 OCR/DocAI documents | `tests/test_s9_ocr_documents.py` | SQLite focused included in integrate suite. | `integrate/s8-s12` (supersedes #58) | Opened. Not merged. Not deployed. Not owner-tested. |
-| S10 connected projects | `tests/test_s10_connected_projects.py` | SQLite focused included in integrate suite. Sibling-repo live trading remains owner blocker. | `integrate/s8-s12` (supersedes #59) | Opened. Not merged. Not deployed. Not owner-tested. |
-| S11 voice/devices/node safety | `tests/test_s11_voice_devices.py` | SQLite focused included in integrate suite. Hardware remains owner blocker. | `integrate/s8-s12` (supersedes #61) | Opened. Not merged. Not deployed. Not owner-tested. |
-| S12 release readiness | `scripts/release_readiness_check.py`, `tests/test_s12_release_readiness.py` | SQLite focused included in integrate suite. EC2 SHA + manual acceptance remain owner blockers. | `integrate/s8-s12` (supersedes #60) | Opened. Not merged. Not deployed. Not owner-tested. |
-| Gitleaks test-fixture allowlist | `.gitleaks.toml` | `gitleaks detect`: no leaks found. | `integrate/s8-s12` / #62 | Unblocks CI `security` after S5 false positive. |
+| S0–S7 | see [DHRUV-AI-MERGED.md](DHRUV-AI-MERGED.md) | Merged. | #49–#56 | Merged into `origin/main`. Not owner-tested. |
+| S8–S12 tests + gitleaks allowlist | `tests/test_s8_*`…`test_s12_*`, `scripts/release_readiness_check.py`, `.gitleaks.toml` | CI green on #63 (lint/sqlite/postgres/security/ci-ok). | #63 | Merged. Owner blockers remain (Playwright, hardware, EC2 SHA, sibling trading, manual acceptance). |
+| UI Happy Journey (BE-FIX + UI-BUG + UI-FEAT) | `nodes/pc/agent.py`, `app/static/*`, brain/continuity rename, etc. | Focused 43+; CI green before rebase. | #62 | Open after rebase onto #63. Not owner-tested. Playwright pending. |
 
 ## Separate Codex snapshot
 

@@ -1,4 +1,8 @@
-"""Reviewable memory proposals. Extraction does not write a fact."""
+"""Reviewable memory proposals. Extraction does not write a fact.
+
+Canonical owner of the `memory_candidates` table. Continuity location
+proposals use `continuity_memory_candidates` (D-058).
+"""
 
 from __future__ import annotations
 

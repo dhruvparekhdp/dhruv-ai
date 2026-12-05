@@ -34,6 +34,7 @@ _TABLES = (
     "tool_executions", "mood_checkins", "agent_trajectories", "sessions",
     "agent_messages", "approvals", "tasks", "missions", "memory_audit", "llm_calls",
     "memory_candidates", "episodes", "procedures", "memory_entries",
+    "continuity_episodes", "continuity_memory_candidates", "procedure_registry",
     "nodes", "node_enrolments", "todos", "todo_tracks",
     "device_reports", "skill_requests", "channel_state", "auth_settings",
     "provider_secrets",

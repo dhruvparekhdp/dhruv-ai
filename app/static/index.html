@@ -75,7 +75,7 @@
   <section class="overview-hero" data-page="overview">
     <div class="hero-copy"><span class="hero-kicker"><i></i> PERSONAL OPERATIONS CONSOLE</span><h2>Good systems.<br><em>Clear signals.</em></h2><p>One place to direct your agents, organize your work, and understand what your system is doing.</p><button class="hero-action" data-go-page="assistant">Open assistant <span>↗</span></button></div>
     <div class="neural-orb" aria-hidden="true"><div class="orb-core"></div><div class="orb-ring ring-one"></div><div class="orb-ring ring-two"></div><div class="orb-ring ring-three"></div><div class="orb-scan"></div><span class="orb-label orb-top">JARVIS / CORE</span><span class="orb-label orb-bottom">SYSTEM ONLINE</span></div>
-    <div class="hero-index">01 <span>/ 12 MODULES</span></div>
+    <div class="hero-index">01 <span>/ 14 MODULES</span></div>
   </section>
   <section class="overview-grid" data-page="overview">
     <button class="overview-tile" data-go-page="missions"><span class="tile-icon">⌘</span><span><strong>Mission control</strong><small>Plan and follow agent work</small></span><b>↗</b></button>
@@ -102,13 +102,21 @@
 
   <!-- Conversation -->
   <section class="card conversation" data-page="assistant" aria-labelledby="chat-heading">
-    <h2 id="chat-heading">Conversation</h2>
-    <div id="messages" class="messages" aria-live="polite"></div>
-    <form id="chat-form" class="chat-form">
-      <input id="chat-input" type="text" maxlength="8000" autocomplete="off"
-             placeholder="Say hi to Jarvis…" aria-label="Message" />
-      <button type="submit" class="primary" aria-label="Send">↑</button>
-    </form>
+    <div class="chat-heading-row">
+      <h2 id="chat-heading">Conversation</h2>
+      <button id="new-chat" class="ghost" type="button">New Chat</button>
+    </div>
+    <div class="chat-layout">
+      <aside id="session-list" class="session-list" aria-label="Chat sessions"></aside>
+      <div class="chat-main">
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <form id="chat-form" class="chat-form">
+          <input id="chat-input" type="text" maxlength="8000" autocomplete="off"
+                 placeholder="Say hi to Jarvis…" aria-label="Message" />
+          <button type="submit" class="primary" aria-label="Send">↑</button>
+        </form>
+      </div>
+    </div>
   </section>
 
   <!-- Approvals: rendered only when something is parked awaiting a decision -->
@@ -135,7 +143,7 @@
     <div id="mission-list" class="mission-list"></div>
   </section>
 
-  <section class="card" aria-labelledby="workshop-heading">
+  <section class="card" data-page="missions" aria-labelledby="workshop-heading">
     <h2 id="workshop-heading">Project workshop</h2>
     <p class="hint">An isolated task directory. Repository text is untrusted. Checks run only in a sandbox after you grant that scope, and a missing runtime refuses to run them on this machine.</p>
     <form id="workshop-form" class="task-form">
@@ -143,7 +151,9 @@
       <input id="workshop-task" type="text" maxlength="100" placeholder="Task id" aria-label="Task id" required />
       <input id="workshop-url" type="url" maxlength="2048" placeholder="https:// public repository" aria-label="Repository URL" />
       <button type="submit" class="primary">Create</button>
+      <button id="workshop-refresh" class="ghost" type="button">List</button>
     </form>
+    <div id="workshop-list" class="module-list"></div>
     <div id="workshop-grants" class="workshop-row"></div>
     <pre id="workshop-detail" class="workshop-detail"></pre>
   </section>
@@ -152,9 +162,26 @@
   <section class="card" data-page="tasks" aria-labelledby="todos-heading">
     <h2 id="todos-heading">Todos</h2>
     <p id="todo-verdict" class="hint"></p>
+    <div id="todo-tracks" class="scope-chips" role="group" aria-label="Activate or park tracks"></div>
+    <div id="todo-filters" class="scope-chips" role="group" aria-label="Filter todos by track"></div>
     <div id="todo-next" class="todo-next hidden"></div>
-    <form id="todo-add-form" class="chat-form">
+    <form id="todo-add-form" class="todo-add-form">
       <input id="todo-title" type="text" maxlength="500" placeholder="Capture something…" aria-label="Todo title" />
+      <select id="todo-track" aria-label="Track">
+        <option value="jarvis">jarvis</option>
+        <option value="job_switch">job_switch</option>
+        <option value="saloni">saloni</option>
+        <option value="crypto">crypto</option>
+        <option value="docs_tool">docs_tool</option>
+        <option value="content">content</option>
+        <option value="personal">personal</option>
+      </select>
+      <select id="todo-priority" aria-label="Priority">
+        <option value="1">P1 high</option>
+        <option value="2" selected>P2</option>
+        <option value="3">P3 low</option>
+      </select>
+      <input id="todo-due" type="datetime-local" aria-label="Due date and time, IST" />
       <button type="submit" class="primary" aria-label="Add todo">+</button>
     </form>
     <div id="todo-list" class="todo-list"></div>
@@ -177,15 +204,57 @@
     <h2 id="memory-heading">Memory</h2>
     <p class="hint">Everything Jarvis believes about you. Search it, correct it, delete it.</p>
 
-    <form id="memory-search-form" class="chat-form">
+    <form id="memory-search-form" class="chat-form memory-search-form">
       <input id="memory-query" type="text" maxlength="1000" autocomplete="off"
              placeholder="Search memory…" aria-label="Search memory" />
+      <button id="memory-clear" class="ghost" type="button" aria-label="Clear search" title="Clear search">×</button>
       <button type="submit" class="primary" aria-label="Search">⌕</button>
     </form>
 
+    <label class="memory-scope-select" for="memory-scope-select">Scope
+      <select id="memory-scope-select" aria-label="Memory scope">
+        <option value="all">all</option>
+        <option value="user">user</option>
+        <option value="project">project</option>
+        <option value="mission">mission</option>
+      </select>
+    </label>
     <div id="memory-scopes" class="scope-chips" role="group" aria-label="Filter by scope"></div>
     <div id="memory-method" class="memory-method hidden"></div>
     <div id="memory-list" class="memory-list"></div>
+
+    <section class="brain-panel" aria-labelledby="candidates-heading">
+      <div class="dataset-heading-row">
+        <div>
+          <h3 id="candidates-heading">Memory candidates</h3>
+          <p class="hint">Proposed facts waiting for accept, correct, or reject. Nothing becomes memory until you decide.</p>
+        </div>
+        <button id="candidates-refresh" class="ghost" type="button">Refresh</button>
+      </div>
+      <div id="candidate-list" class="module-list"><div class="empty-state">Loading candidates…</div></div>
+    </section>
+
+    <section class="brain-panel" aria-labelledby="episodes-heading">
+      <div class="dataset-heading-row">
+        <div>
+          <h3 id="episodes-heading">Episodes</h3>
+          <p class="hint">Consolidated conversation summaries from the brain store.</p>
+        </div>
+        <button id="episodes-refresh" class="ghost" type="button">Refresh</button>
+      </div>
+      <div id="episode-list" class="module-list"><div class="empty-state">Loading episodes…</div></div>
+    </section>
+
+    <section class="brain-panel" aria-labelledby="briefing-heading">
+      <div class="dataset-heading-row">
+        <div>
+          <h3 id="briefing-heading">Daily briefing</h3>
+          <p class="hint">Latest briefing delivery status. The full text stays on the mission.</p>
+        </div>
+        <button id="briefing-refresh" class="ghost" type="button">Refresh</button>
+      </div>
+      <div id="briefing-status" class="module-list"><div class="empty-state">Loading briefing…</div></div>
+    </section>
 
     <section class="dataset-panel" aria-labelledby="dataset-heading">
       <div class="dataset-heading-row">
@@ -209,6 +278,23 @@
         <button class="primary" type="submit" aria-label="Search datasets">⌕</button>
       </form>
       <div id="dataset-results" class="dataset-list"></div>
+    </section>
+
+    <section class="brain-panel" aria-labelledby="claude-import-heading">
+      <div class="dataset-heading-row">
+        <div>
+          <h3 id="claude-import-heading">Claude export import</h3>
+          <p class="hint">Preview a Claude ZIP. User statements become candidates; nothing is saved until you accept.</p>
+        </div>
+      </div>
+      <form id="claude-import-form" class="dataset-upload-form">
+        <label class="dataset-file-label">Choose Claude export ZIP
+          <input id="claude-import-file" type="file" accept=".zip,application/zip,application/x-zip-compressed" />
+        </label>
+        <button class="primary" type="submit">Preview import</button>
+      </form>
+      <p id="claude-import-status" class="dataset-status" role="status" aria-live="polite"></p>
+      <div id="claude-import-list" class="module-list"></div>
     </section>
 
     <details class="memory-add">
@@ -235,9 +321,38 @@
   <section class="card module-card" data-page="fleet" aria-labelledby="fleet-heading"><div class="card-title-row"><div><span class="eyebrow">REMOTE EXECUTION</span><h2 id="fleet-heading">Fleet nodes</h2></div><span class="module-status">API CONNECTED</span></div><p class="hint">Machines dial out to Jarvis. Capabilities and trust status determine where work can run.</p><div id="fleet-list" class="module-list"><div class="empty-state">Loading node registry…</div></div><details class="module-details"><summary>Enroll a node</summary><p>Generate a one-time token, then start the PC agent on the machine you want to join.</p><button id="enroll-node" class="primary">Create enrollment token</button><pre id="enroll-result" class="code-result hidden"></pre></details></section>
   <section class="card module-card" data-page="fleet" aria-labelledby="devices-heading"><div class="card-title-row"><div><span class="eyebrow">COMPANION DEVICES</span><h2 id="devices-heading">Device reports</h2></div><span class="module-status">IOS CHECK-INS</span></div><p class="hint">Recent health and context reports from the iOS app and Shortcuts.</p><div id="device-list" class="module-list"><div class="empty-state">Loading device reports…</div></div></section>
   <section class="card module-card" data-page="alerts" aria-labelledby="integrations-heading"><div class="card-title-row"><div><span class="eyebrow">CONNECTED SERVICES</span><h2 id="integrations-heading">Adapters & watchers</h2></div><span class="module-status">READ-ONLY STATUS</span></div><p class="hint">Adapter circuit state plus configured URL watchers. Watchers alert on health changes.</p><div id="adapter-list" class="module-list"><div class="empty-state">Loading integration health…</div></div><div class="watcher-note"><span class="status-pip"></span><span>Watchers are configured in <code>JARVIS_WATCHERS_JSON</code>. See the setup walkthrough.</span></div></section>
-  <section class="card module-card" data-page="agents" aria-labelledby="agents-heading"><div class="card-title-row"><div><span class="eyebrow">DECLARATIVE ORCHESTRATION</span><h2 id="agents-heading">Agents & tools</h2></div><span class="module-status">LIVE REGISTRY</span></div><p class="hint">Agents are YAML definitions. Tool access is filtered by capability and risk.</p><div class="module-tabs"><button class="module-tab active" data-module-tab="agents">Agents</button><button class="module-tab" data-module-tab="tools">Tools</button></div><div id="agent-list" class="module-list"><div class="empty-state">Loading agent registry…</div></div><div id="tool-list" class="module-list hidden"></div></section>
-  <section class="card module-card" data-page="agency" aria-labelledby="agency-heading"><div class="card-title-row"><div><span class="eyebrow">CLIENT WORKSPACE</span><h2 id="agency-heading">Agency studio</h2></div><span class="module-status">API CONNECTED</span></div><p class="hint">Manage brand workspaces, client records, and content drafts. Creating a draft does not send or publish anything.</p><div class="agency-toolbar"><label for="agency-brand-select">Workspace</label><select id="agency-brand-select" aria-label="Agency workspace"></select><button id="agency-refresh" class="ghost" type="button">Refresh</button></div><p id="agency-status" class="hint" role="status" aria-live="polite"></p><div class="agency-grid"><article><h3>Brands</h3><form id="agency-brand-form"><label for="agency-brand-name">New brand name</label><input id="agency-brand-name" maxlength="120" required><label for="agency-brand-kind">Type</label><select id="agency-brand-kind"><option value="agency">Agency</option><option value="personal">Personal</option><option value="client">Client</option></select><button class="primary" type="submit">Create brand</button></form><div id="agency-brand-list" class="module-list"></div></article><article><h3>Clients</h3><form id="agency-client-form"><label for="agency-client-name">Client name</label><input id="agency-client-name" maxlength="120" required><label for="agency-client-website">Website</label><input id="agency-client-website" type="url" maxlength="500" placeholder="https://example.com"><button class="primary" type="submit">Add client</button></form><div id="agency-client-list" class="module-list"></div></article><article><h3>Content drafts</h3><form id="agency-content-form"><label for="agency-content-title">Title</label><input id="agency-content-title" maxlength="300" required><label for="agency-content-body">Draft</label><textarea id="agency-content-body" maxlength="20000" rows="4"></textarea><button class="primary" type="submit">Save draft</button></form><div id="agency-content-list" class="module-list"></div></article></div><div class="watcher-note"><span class="status-pip"></span><span>Publishing, billing, and outbound marketing are not connected here; drafts remain inside Jarvis until you review them.</span></div></section>
+  <section class="card module-card" data-page="agents" aria-labelledby="agents-heading"><div class="card-title-row"><div><span class="eyebrow">DECLARATIVE ORCHESTRATION</span><h2 id="agents-heading">Agents & tools</h2></div><span class="module-status">LIVE REGISTRY</span></div><p class="hint">Agents are YAML definitions. Tool access is filtered by capability and risk.</p><div class="module-tabs"><button class="module-tab active" data-module-tab="agents">Agents</button><button class="module-tab" data-module-tab="tools">Tools</button><button class="module-tab" data-module-tab="skills">Skill requests</button></div><div id="agent-list" class="module-list"><div class="empty-state">Loading agent registry…</div></div><div id="tool-list" class="module-list hidden"></div><div id="skill-request-list" class="module-list hidden"><div class="empty-state">Loading skill requests…</div></div></section>
+  <section class="card module-card" data-page="agency" aria-labelledby="agency-heading">
+    <div class="card-title-row"><div><span class="eyebrow">CLIENT WORKSPACE</span><h2 id="agency-heading">Agency studio</h2></div><span class="module-status">API CONNECTED</span></div>
+    <p class="hint">Manage brand workspaces, clients, studio entities, and onboarding. Creating a draft does not send or publish anything.</p>
+    <div class="agency-toolbar"><label for="agency-brand-select">Workspace</label><select id="agency-brand-select" aria-label="Agency workspace"></select><button id="agency-refresh" class="ghost" type="button">Refresh</button></div>
+    <p id="agency-status" class="hint" role="status" aria-live="polite"></p>
+    <div class="agency-grid">
+      <article><h3>Brands</h3><form id="agency-brand-form"><label for="agency-brand-name">New brand name</label><input id="agency-brand-name" maxlength="120" required><label for="agency-brand-kind">Type</label><select id="agency-brand-kind"><option value="agency">Agency</option><option value="personal">Personal</option><option value="client">Client</option></select><button class="primary" type="submit">Create brand</button></form><div id="agency-brand-list" class="module-list"></div></article>
+      <article><h3>Clients</h3><form id="agency-client-form"><label for="agency-client-name">Client name</label><input id="agency-client-name" maxlength="120" required><label for="agency-client-website">Website</label><input id="agency-client-website" type="url" maxlength="500" placeholder="https://example.com"><button class="primary" type="submit">Add client</button></form><div id="agency-client-list" class="module-list"></div></article>
+      <article><h3>Content drafts</h3><form id="agency-content-form"><label for="agency-content-title">Title</label><input id="agency-content-title" maxlength="300" required><label for="agency-content-body">Draft</label><textarea id="agency-content-body" maxlength="20000" rows="4"></textarea><button class="primary" type="submit">Save draft</button></form><div id="agency-content-list" class="module-list"></div></article>
+      <article><h3>Projects</h3><form id="agency-project-form"><label for="agency-project-name">Project name</label><input id="agency-project-name" maxlength="200" required><label for="agency-project-desc">Description</label><input id="agency-project-desc" maxlength="2000"><button class="primary" type="submit">Add project</button></form><div id="agency-project-list" class="module-list"></div></article>
+      <article><h3>Leads</h3><form id="agency-lead-form"><label for="agency-lead-title">Lead title</label><input id="agency-lead-title" maxlength="200" required><label for="agency-lead-source">Source</label><input id="agency-lead-source" maxlength="120"><button class="primary" type="submit">Add lead</button></form><div id="agency-lead-list" class="module-list"></div></article>
+      <article><h3>Campaigns</h3><form id="agency-campaign-form"><label for="agency-campaign-name">Campaign name</label><input id="agency-campaign-name" maxlength="200" required><label for="agency-campaign-objective">Objective</label><input id="agency-campaign-objective" maxlength="500"><button class="primary" type="submit">Add campaign</button></form><div id="agency-campaign-list" class="module-list"></div></article>
+      <article><h3>Competitors</h3><form id="agency-competitor-form"><label for="agency-competitor-name">Name</label><input id="agency-competitor-name" maxlength="200" required><label for="agency-competitor-website">Website</label><input id="agency-competitor-website" type="url" maxlength="500"><button class="primary" type="submit">Add competitor</button></form><div id="agency-competitor-list" class="module-list"></div></article>
+      <article><h3>Contacts</h3><form id="agency-contact-form"><label for="agency-contact-name">Contact name</label><input id="agency-contact-name" maxlength="200" required><label for="agency-contact-email">Email</label><input id="agency-contact-email" type="email" maxlength="200"><button class="primary" type="submit">Add contact</button></form><div id="agency-contact-list" class="module-list"></div></article>
+      <article><h3>Calendar slots</h3><div id="agency-calendar-list" class="module-list"></div></article>
+      <article><h3>Onboarding</h3><div id="agency-onboarding" class="module-list"></div></article>
+      <article><h3>Estimates / KPIs / Deliverables</h3><p id="agency-studio-limits" class="hint">List endpoints for estimates, KPIs, and deliverables are not exposed yet. Create-only APIs exist; this panel stays honest instead of inventing rows.</p></article>
+    </div>
+    <div class="watcher-note"><span class="status-pip"></span><span>Publishing, billing, and outbound marketing are not connected here; drafts remain inside Jarvis until you review them.</span></div>
+  </section>
   <section class="card module-card" data-page="insights" aria-labelledby="usage-heading"><div class="card-title-row"><div><span class="eyebrow">COST & QUALITY</span><h2 id="usage-heading">Usage ledger</h2></div><span class="module-status">ESTIMATED USD</span></div><p class="hint">Provider tokens and estimated costs, grouped by day and agent. Estimates can differ from provider invoices.</p><div id="usage-summary" class="usage-summary"><div class="empty-state">Loading usage…</div></div><div class="logs-actions"><span id="usage-caption" class="stats"></span><button id="usage-refresh" class="ghost">Refresh</button></div></section>
+  <section class="card module-card" data-page="insights" aria-labelledby="insights-import-heading">
+    <div class="card-title-row"><div><span class="eyebrow">MEMORY IMPORT</span><h2 id="insights-import-heading">Claude import review</h2></div><span class="module-status">OWNER REVIEW</span></div>
+    <p class="hint">Same Claude export preview as Memory. Accepting a proposal writes a memory candidate acceptance through <code>/api/v1/imports/claude/*</code>.</p>
+    <p id="insights-claude-status" class="hint" role="status" aria-live="polite">Open Memory to upload a ZIP, or refresh a known batch id below.</p>
+    <form id="insights-claude-form" class="chat-form">
+      <input id="insights-claude-batch" type="text" maxlength="80" placeholder="batch id" aria-label="Claude import batch id" />
+      <button class="primary" type="submit">Load batch</button>
+    </form>
+    <div id="insights-claude-list" class="module-list"></div>
+  </section>
 
   <section class="card module-card provider-page" data-page="providers" aria-labelledby="providers-heading">
     <div class="card-title-row"><div><span class="eyebrow">PROVIDER SETTINGS</span><h2 id="providers-heading">AI gateway keys</h2></div><span id="provider-live-status" class="module-status">CHECKING</span></div>

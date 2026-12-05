@@ -81,10 +81,9 @@ def classify_intent(prompt: str) -> str:
 
 
 def is_supported(intent: str) -> bool:
-    """Whether this build can actually execute the intent.
+    """Whether this build can route the intent without a Phase-1 refusal.
 
-    Phase 1 ships conversation only. OS control, the coding agent, and the
-    trading engine are recognised by the router but not yet wired to tools --
-    so Jarvis says so plainly instead of hallucinating that it ran something.
+    Coding, trading, OS automation and chat all have real tool paths now.
+    Unknown labels still return False so the orchestrator can warn plainly.
     """
-    return intent == PERSONAL_CHAT
+    return intent in INTENTS
