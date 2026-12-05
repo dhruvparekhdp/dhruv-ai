@@ -26,6 +26,7 @@
     moodScale: $("mood-scale"), moodNote: $("mood-note"), moodSubmit: $("mood-submit"),
     moodTrend: $("mood-trend"), trendBars: $("trend-bars"), trendAvg: $("trend-avg"),
     messages: $("messages"), chatForm: $("chat-form"), chatInput: $("chat-input"),
+    sessionList: $("session-list"), newChat: $("new-chat"),
     logsToggle: $("logs-toggle"), logsPanel: $("logs-panel"), logs: $("logs"),
     logoutBtn: $("logout-btn"),
     stats: $("stats"), exportBtn: $("export-btn"),
@@ -98,6 +99,7 @@
     $("page-heading").textContent = info[1];
     $("page-description").textContent = info[2];
     if (updateHash) history.replaceState(null, "", `#${page}`);
+    if (page === "assistant") refreshSessions();
     if (page === "approvals") refreshApprovals();
     if (page === "missions") refreshMissions();
     if (page === "tasks") { refreshTasks(); loadTodos(); }
@@ -357,6 +359,119 @@
       pushLog("error", `Could not reload chat transcript: ${err.message}`);
     }
   }
+
+  function sessionTitle(session) {
+    const title = (session.title || "").trim();
+    if (title) return title;
+    return `Chat ${(session.session_id || "").slice(-6) || "untitled"}`;
+  }
+
+  function groupSessions(sessions) {
+    const groups = new Map();
+    (sessions || []).forEach((session) => {
+      const key = (session.group_name || "").trim() || "Ungrouped";
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(session);
+    });
+    return [...groups.entries()].sort(([a], [b]) => {
+      if (a === "Ungrouped") return 1;
+      if (b === "Ungrouped") return -1;
+      return a.localeCompare(b);
+    });
+  }
+
+  async function selectSession(id, { reload = true } = {}) {
+    if (!id) return;
+    sessionId = id;
+    localStorage.setItem(SESSION_KEY, sessionId);
+    if (reload) await loadSessionTranscript(sessionId);
+    refreshSessions();
+  }
+
+  async function startNewChat() {
+    try {
+      const created = await api("/api/v1/session/start", {
+        method: "POST",
+        body: {
+          client_type: window.matchMedia("(display-mode: standalone)").matches ? "IOS_PWA" : "WEB_PWA",
+          user_agent: navigator.userAgent,
+          title: "New chat",
+        },
+      });
+      el.messages.replaceChildren();
+      await selectSession(created.session_id, { reload: false });
+    } catch (err) {
+      pushLog("error", `Could not start a new chat: ${err.message}`);
+    }
+  }
+
+  async function renameSession(session, button) {
+    const next = window.prompt("Rename chat", sessionTitle(session));
+    if (next === null) return;
+    const title = next.trim();
+    if (!title) {
+      pushLog("error", "Chat title must not be empty.");
+      return;
+    }
+    button.disabled = true;
+    try {
+      await api(`/api/v1/session/${encodeURIComponent(session.session_id)}`, {
+        method: "PATCH",
+        body: { title },
+      });
+      await refreshSessions();
+    } catch (err) {
+      pushLog("error", `Could not rename chat: ${err.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function refreshSessions() {
+    if (!el.sessionList || !token) return;
+    try {
+      const data = await api("/api/v1/sessions?limit=50");
+      const sessions = data.sessions || [];
+      el.sessionList.replaceChildren();
+      if (!sessions.length) {
+        el.sessionList.appendChild(emptyState("No saved chats yet."));
+        return;
+      }
+      groupSessions(sessions).forEach(([groupName, items]) => {
+        const group = document.createElement("div");
+        group.className = "session-group";
+        const heading = document.createElement("div");
+        heading.className = "session-group-name";
+        heading.textContent = groupName;
+        group.appendChild(heading);
+        items.forEach((session) => {
+          const row = document.createElement("div");
+          row.className = `session-row${session.session_id === sessionId ? " active" : ""}`;
+          const open = document.createElement("button");
+          open.type = "button";
+          open.className = "session-open";
+          open.textContent = sessionTitle(session);
+          open.title = session.session_id;
+          open.addEventListener("click", () => selectSession(session.session_id));
+          const rename = document.createElement("button");
+          rename.type = "button";
+          rename.className = "ghost session-rename";
+          rename.textContent = "Rename";
+          rename.addEventListener("click", (event) => {
+            event.stopPropagation();
+            renameSession(session, rename);
+          });
+          row.append(open, rename);
+          group.appendChild(row);
+        });
+        el.sessionList.appendChild(group);
+      });
+    } catch (err) {
+      el.sessionList.replaceChildren(emptyState(`Sessions unavailable: ${err.message}`));
+    }
+  }
+
+  el.newChat?.addEventListener("click", startNewChat);
 
   // ----------------------------------------------------------------- mood
 
@@ -1943,6 +2058,7 @@
       } else {
         await loadSessionTranscript(sessionId);
       }
+      await refreshSessions();
 
       el.subtitle.textContent = "Jarvis is listening.";
       keepSocket = true;

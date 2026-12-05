@@ -102,13 +102,21 @@
 
   <!-- Conversation -->
   <section class="card conversation" data-page="assistant" aria-labelledby="chat-heading">
-    <h2 id="chat-heading">Conversation</h2>
-    <div id="messages" class="messages" aria-live="polite"></div>
-    <form id="chat-form" class="chat-form">
-      <input id="chat-input" type="text" maxlength="8000" autocomplete="off"
-             placeholder="Say hi to Jarvis…" aria-label="Message" />
-      <button type="submit" class="primary" aria-label="Send">↑</button>
-    </form>
+    <div class="chat-heading-row">
+      <h2 id="chat-heading">Conversation</h2>
+      <button id="new-chat" class="ghost" type="button">New Chat</button>
+    </div>
+    <div class="chat-layout">
+      <aside id="session-list" class="session-list" aria-label="Chat sessions"></aside>
+      <div class="chat-main">
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <form id="chat-form" class="chat-form">
+          <input id="chat-input" type="text" maxlength="8000" autocomplete="off"
+                 placeholder="Say hi to Jarvis…" aria-label="Message" />
+          <button type="submit" class="primary" aria-label="Send">↑</button>
+        </form>
+      </div>
+    </div>
   </section>
 
   <!-- Approvals: rendered only when something is parked awaiting a decision -->

@@ -241,6 +241,69 @@ button.ghost {
 
 /* ---------- Conversation ---------- */
 
+.chat-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.chat-heading-row h2 { margin: 0; }
+.chat-layout {
+  display: grid;
+  grid-template-columns: minmax(120px, 34%) 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 52vh;
+  overflow: auto;
+  padding-right: 4px;
+}
+.session-group-name {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+.session-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.session-row.active .session-open {
+  border-color: var(--accent);
+  background: rgba(91, 140, 255, 0.14);
+  color: var(--text);
+}
+.session-open {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  border-radius: 8px;
+  padding: 7px 9px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-rename {
+  flex: none;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+.chat-main { min-width: 0; }
+
 .messages { display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow-y: auto; padding-right: 12px; }
 .messages:empty { display: none; }
 #messages { padding-right: 12px; }
@@ -259,6 +322,11 @@ button.ghost {
 .chat-form { display: flex; gap: 8px; margin-top: 12px; }
 .chat-form input { flex: 1; }
 .chat-form button { flex: none; width: 46px; margin-top: 0; font-size: 18px; }
+
+@media (max-width: 640px) {
+  .chat-layout { grid-template-columns: 1fr; }
+  .session-list { max-height: 160px; }
+}
 
 /* ---------- Missions ---------- */
 
