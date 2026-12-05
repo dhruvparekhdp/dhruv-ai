@@ -532,12 +532,18 @@
 
   el.workshopForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const missionId = el.workshopMission.value.trim();
+    const taskId = el.workshopTask.value.trim();
+    if (!missionId || !taskId) {
+      workshopNote("Mission id and task id are required.");
+      return;
+    }
     try {
       const created = await api("/api/v1/project-workspaces", {
         method: "POST",
         body: {
-          mission_id: el.workshopMission.value.trim(),
-          task_id: el.workshopTask.value.trim(),
+          mission_id: missionId,
+          task_id: taskId,
           source_url: el.workshopUrl.value.trim(),
         },
       });
@@ -762,9 +768,14 @@
   agencyBrandSelect.addEventListener("change", refreshAgency);
   $("agency-brand-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const brandName = $("agency-brand-name").value.trim();
+    if (!brandName) {
+      agencyStatus.textContent = "Enter a brand name before creating a workspace.";
+      return;
+    }
     try {
       await api("/api/agency/brands", { method: "POST", body: {
-        name: $("agency-brand-name").value.trim(), kind: $("agency-brand-kind").value,
+        name: brandName, kind: $("agency-brand-kind").value,
       } });
       $("agency-brand-name").value = "";
       agencyStatus.textContent = "Brand workspace created.";
