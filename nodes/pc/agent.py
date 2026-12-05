@@ -26,6 +26,7 @@ import json
 import logging
 import os
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -122,7 +123,10 @@ class NodeTools:
     # -- path safety --------------------------------------------------
 
     def _resolve(self, raw: str) -> Path:
-        path = Path(raw).expanduser().resolve()
+        # Relative paths must jail to the first root, not the process cwd —
+        # otherwise "note.txt" quietly escapes the configured workspace.
+        expanded = Path(raw).expanduser()
+        path = (self.roots[0] / expanded).resolve() if not expanded.is_absolute() else expanded.resolve()
         if not any(path == root or root in path.parents for root in self.roots):
             allowed = ", ".join(str(r) for r in self.roots)
             raise ToolError(f"path outside the allowed roots ({allowed}): {path}")
@@ -171,17 +175,23 @@ class NodeTools:
     # -- shell --------------------------------------------------------
 
     def shell_exec(self, command: str, timeout: int = 60) -> str:
-        head = (command or "").strip().split()
-        if not head:
+        try:
+            argv = shlex.split(command or "")
+        except ValueError as exc:
+            raise ToolError(f"could not parse command: {exc}") from exc
+        if not argv:
             raise ToolError("empty command")
-        if self.shell_allowlist and head[0] not in self.shell_allowlist:
+        if not self.shell_allowlist:
+            raise ToolError("shell allowlist is empty; refusing all commands")
+        if argv[0] not in self.shell_allowlist:
             raise ToolError(
-                f"'{head[0]}' is not in this node's shell allowlist "
+                f"'{argv[0]}' is not in this node's shell allowlist "
                 f"({', '.join(self.shell_allowlist)})"
             )
         try:
-            done = subprocess.run(
-                command, shell=True, capture_output=True, text=True,
+            # shell=False + argv list: metacharacters stay literal arguments.
+            done = subprocess.run(  # noqa: S603
+                argv, shell=False, capture_output=True, text=True,
                 timeout=timeout, cwd=self.roots[0],
             )
         except subprocess.TimeoutExpired:
@@ -295,7 +305,9 @@ async def session(url: str, config: dict, tools: NodeTools, name: str, enrol_tok
                 arguments = message.get("arguments") or {}
                 log.info("running %s %s", tool, arguments)
                 try:
-                    output = tools.run(tool, arguments)
+                    # Node tools are sync (subprocess / filesystem). Offload so
+                    # heartbeats and other socket traffic keep flowing.
+                    output = await asyncio.to_thread(tools.run, tool, arguments)
                     reply = {"type": "result", "request_id": request_id, "ok": True, "output": output}
                 except ToolError as exc:
                     reply = {"type": "result", "request_id": request_id, "ok": False, "error": str(exc)}
@@ -340,13 +352,17 @@ def main() -> None:
     parser.add_argument("--root", action="append", default=[],
                         help="Directory this node may touch; repeatable. Defaults to ~/jarvis-workspace")
     parser.add_argument("--allow", action="append", default=[],
-                        help="Permitted shell command, repeatable. Empty means allow anything "
-                             "(only sensible on a node cleared for untrusted code)")
+                        help="Permitted shell binary, repeatable. Must be non-empty.")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
 
     if not args.root:
         args.root = [str(Path.home() / "jarvis-workspace")]
+    if not args.allow:
+        raise SystemExit(
+            "Refusing to start with an empty --allow list. Pass at least one "
+            "permitted shell binary, e.g. --allow echo --allow ls"
+        )
 
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,

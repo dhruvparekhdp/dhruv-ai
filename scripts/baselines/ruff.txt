@@ -124,7 +124,6 @@
 1	drills/run.py	S603	`subprocess` call: check for execution of untrusted input
 1	nodes/pc/agent.py	ASYNC240	Async functions should not perform blocking pathlib.Path operations
 1	nodes/pc/agent.py	B904	Within an `except` clause, raise exceptions with `raise ... from err` or `raise ... from None` to distinguish them from errors in exception handling
-1	nodes/pc/agent.py	S602	`subprocess` call with `shell=True` identified, security issue
 2	nodes/pc/agent.py	SIM105	Use `contextlib.suppress(OSError)` instead of `try`-`except`-`pass`
 1	tests/test_adapters.py	C408	Unnecessary `dict()` call (rewrite as a literal)
 1	tests/test_adapters.py	S105	Possible hardcoded password assigned to: "TOKEN"
@@ -164,3 +163,4 @@
 3	tests/test_trading_analysts.py	PT018	Assertion should be broken down into multiple parts
 2	tests/test_trading_contract.py	PT018	Assertion should be broken down into multiple parts
 1	tests/test_trading_contract.py	S105	Possible hardcoded password assigned to: "TOKEN"
+1	tests/test_ui_happy_be_fix01.py	PT018	Assertion should be broken down into multiple parts
