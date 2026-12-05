@@ -280,6 +280,23 @@
       <div id="dataset-results" class="dataset-list"></div>
     </section>
 
+    <section class="brain-panel" aria-labelledby="claude-import-heading">
+      <div class="dataset-heading-row">
+        <div>
+          <h3 id="claude-import-heading">Claude export import</h3>
+          <p class="hint">Preview a Claude ZIP. User statements become candidates; nothing is saved until you accept.</p>
+        </div>
+      </div>
+      <form id="claude-import-form" class="dataset-upload-form">
+        <label class="dataset-file-label">Choose Claude export ZIP
+          <input id="claude-import-file" type="file" accept=".zip,application/zip,application/x-zip-compressed" />
+        </label>
+        <button class="primary" type="submit">Preview import</button>
+      </form>
+      <p id="claude-import-status" class="dataset-status" role="status" aria-live="polite"></p>
+      <div id="claude-import-list" class="module-list"></div>
+    </section>
+
     <details class="memory-add">
       <summary>Add a fact</summary>
       <form id="memory-add-form">
@@ -305,8 +322,37 @@
   <section class="card module-card" data-page="fleet" aria-labelledby="devices-heading"><div class="card-title-row"><div><span class="eyebrow">COMPANION DEVICES</span><h2 id="devices-heading">Device reports</h2></div><span class="module-status">IOS CHECK-INS</span></div><p class="hint">Recent health and context reports from the iOS app and Shortcuts.</p><div id="device-list" class="module-list"><div class="empty-state">Loading device reports…</div></div></section>
   <section class="card module-card" data-page="alerts" aria-labelledby="integrations-heading"><div class="card-title-row"><div><span class="eyebrow">CONNECTED SERVICES</span><h2 id="integrations-heading">Adapters & watchers</h2></div><span class="module-status">READ-ONLY STATUS</span></div><p class="hint">Adapter circuit state plus configured URL watchers. Watchers alert on health changes.</p><div id="adapter-list" class="module-list"><div class="empty-state">Loading integration health…</div></div><div class="watcher-note"><span class="status-pip"></span><span>Watchers are configured in <code>JARVIS_WATCHERS_JSON</code>. See the setup walkthrough.</span></div></section>
   <section class="card module-card" data-page="agents" aria-labelledby="agents-heading"><div class="card-title-row"><div><span class="eyebrow">DECLARATIVE ORCHESTRATION</span><h2 id="agents-heading">Agents & tools</h2></div><span class="module-status">LIVE REGISTRY</span></div><p class="hint">Agents are YAML definitions. Tool access is filtered by capability and risk.</p><div class="module-tabs"><button class="module-tab active" data-module-tab="agents">Agents</button><button class="module-tab" data-module-tab="tools">Tools</button><button class="module-tab" data-module-tab="skills">Skill requests</button></div><div id="agent-list" class="module-list"><div class="empty-state">Loading agent registry…</div></div><div id="tool-list" class="module-list hidden"></div><div id="skill-request-list" class="module-list hidden"><div class="empty-state">Loading skill requests…</div></div></section>
-  <section class="card module-card" data-page="agency" aria-labelledby="agency-heading"><div class="card-title-row"><div><span class="eyebrow">CLIENT WORKSPACE</span><h2 id="agency-heading">Agency studio</h2></div><span class="module-status">API CONNECTED</span></div><p class="hint">Manage brand workspaces, client records, and content drafts. Creating a draft does not send or publish anything.</p><div class="agency-toolbar"><label for="agency-brand-select">Workspace</label><select id="agency-brand-select" aria-label="Agency workspace"></select><button id="agency-refresh" class="ghost" type="button">Refresh</button></div><p id="agency-status" class="hint" role="status" aria-live="polite"></p><div class="agency-grid"><article><h3>Brands</h3><form id="agency-brand-form"><label for="agency-brand-name">New brand name</label><input id="agency-brand-name" maxlength="120" required><label for="agency-brand-kind">Type</label><select id="agency-brand-kind"><option value="agency">Agency</option><option value="personal">Personal</option><option value="client">Client</option></select><button class="primary" type="submit">Create brand</button></form><div id="agency-brand-list" class="module-list"></div></article><article><h3>Clients</h3><form id="agency-client-form"><label for="agency-client-name">Client name</label><input id="agency-client-name" maxlength="120" required><label for="agency-client-website">Website</label><input id="agency-client-website" type="url" maxlength="500" placeholder="https://example.com"><button class="primary" type="submit">Add client</button></form><div id="agency-client-list" class="module-list"></div></article><article><h3>Content drafts</h3><form id="agency-content-form"><label for="agency-content-title">Title</label><input id="agency-content-title" maxlength="300" required><label for="agency-content-body">Draft</label><textarea id="agency-content-body" maxlength="20000" rows="4"></textarea><button class="primary" type="submit">Save draft</button></form><div id="agency-content-list" class="module-list"></div></article></div><div class="watcher-note"><span class="status-pip"></span><span>Publishing, billing, and outbound marketing are not connected here; drafts remain inside Jarvis until you review them.</span></div></section>
+  <section class="card module-card" data-page="agency" aria-labelledby="agency-heading">
+    <div class="card-title-row"><div><span class="eyebrow">CLIENT WORKSPACE</span><h2 id="agency-heading">Agency studio</h2></div><span class="module-status">API CONNECTED</span></div>
+    <p class="hint">Manage brand workspaces, clients, studio entities, and onboarding. Creating a draft does not send or publish anything.</p>
+    <div class="agency-toolbar"><label for="agency-brand-select">Workspace</label><select id="agency-brand-select" aria-label="Agency workspace"></select><button id="agency-refresh" class="ghost" type="button">Refresh</button></div>
+    <p id="agency-status" class="hint" role="status" aria-live="polite"></p>
+    <div class="agency-grid">
+      <article><h3>Brands</h3><form id="agency-brand-form"><label for="agency-brand-name">New brand name</label><input id="agency-brand-name" maxlength="120" required><label for="agency-brand-kind">Type</label><select id="agency-brand-kind"><option value="agency">Agency</option><option value="personal">Personal</option><option value="client">Client</option></select><button class="primary" type="submit">Create brand</button></form><div id="agency-brand-list" class="module-list"></div></article>
+      <article><h3>Clients</h3><form id="agency-client-form"><label for="agency-client-name">Client name</label><input id="agency-client-name" maxlength="120" required><label for="agency-client-website">Website</label><input id="agency-client-website" type="url" maxlength="500" placeholder="https://example.com"><button class="primary" type="submit">Add client</button></form><div id="agency-client-list" class="module-list"></div></article>
+      <article><h3>Content drafts</h3><form id="agency-content-form"><label for="agency-content-title">Title</label><input id="agency-content-title" maxlength="300" required><label for="agency-content-body">Draft</label><textarea id="agency-content-body" maxlength="20000" rows="4"></textarea><button class="primary" type="submit">Save draft</button></form><div id="agency-content-list" class="module-list"></div></article>
+      <article><h3>Projects</h3><form id="agency-project-form"><label for="agency-project-name">Project name</label><input id="agency-project-name" maxlength="200" required><label for="agency-project-desc">Description</label><input id="agency-project-desc" maxlength="2000"><button class="primary" type="submit">Add project</button></form><div id="agency-project-list" class="module-list"></div></article>
+      <article><h3>Leads</h3><form id="agency-lead-form"><label for="agency-lead-title">Lead title</label><input id="agency-lead-title" maxlength="200" required><label for="agency-lead-source">Source</label><input id="agency-lead-source" maxlength="120"><button class="primary" type="submit">Add lead</button></form><div id="agency-lead-list" class="module-list"></div></article>
+      <article><h3>Campaigns</h3><form id="agency-campaign-form"><label for="agency-campaign-name">Campaign name</label><input id="agency-campaign-name" maxlength="200" required><label for="agency-campaign-objective">Objective</label><input id="agency-campaign-objective" maxlength="500"><button class="primary" type="submit">Add campaign</button></form><div id="agency-campaign-list" class="module-list"></div></article>
+      <article><h3>Competitors</h3><form id="agency-competitor-form"><label for="agency-competitor-name">Name</label><input id="agency-competitor-name" maxlength="200" required><label for="agency-competitor-website">Website</label><input id="agency-competitor-website" type="url" maxlength="500"><button class="primary" type="submit">Add competitor</button></form><div id="agency-competitor-list" class="module-list"></div></article>
+      <article><h3>Contacts</h3><form id="agency-contact-form"><label for="agency-contact-name">Contact name</label><input id="agency-contact-name" maxlength="200" required><label for="agency-contact-email">Email</label><input id="agency-contact-email" type="email" maxlength="200"><button class="primary" type="submit">Add contact</button></form><div id="agency-contact-list" class="module-list"></div></article>
+      <article><h3>Calendar slots</h3><div id="agency-calendar-list" class="module-list"></div></article>
+      <article><h3>Onboarding</h3><div id="agency-onboarding" class="module-list"></div></article>
+      <article><h3>Estimates / KPIs / Deliverables</h3><p id="agency-studio-limits" class="hint">List endpoints for estimates, KPIs, and deliverables are not exposed yet. Create-only APIs exist; this panel stays honest instead of inventing rows.</p></article>
+    </div>
+    <div class="watcher-note"><span class="status-pip"></span><span>Publishing, billing, and outbound marketing are not connected here; drafts remain inside Jarvis until you review them.</span></div>
+  </section>
   <section class="card module-card" data-page="insights" aria-labelledby="usage-heading"><div class="card-title-row"><div><span class="eyebrow">COST & QUALITY</span><h2 id="usage-heading">Usage ledger</h2></div><span class="module-status">ESTIMATED USD</span></div><p class="hint">Provider tokens and estimated costs, grouped by day and agent. Estimates can differ from provider invoices.</p><div id="usage-summary" class="usage-summary"><div class="empty-state">Loading usage…</div></div><div class="logs-actions"><span id="usage-caption" class="stats"></span><button id="usage-refresh" class="ghost">Refresh</button></div></section>
+  <section class="card module-card" data-page="insights" aria-labelledby="insights-import-heading">
+    <div class="card-title-row"><div><span class="eyebrow">MEMORY IMPORT</span><h2 id="insights-import-heading">Claude import review</h2></div><span class="module-status">OWNER REVIEW</span></div>
+    <p class="hint">Same Claude export preview as Memory. Accepting a proposal writes a memory candidate acceptance through <code>/api/v1/imports/claude/*</code>.</p>
+    <p id="insights-claude-status" class="hint" role="status" aria-live="polite">Open Memory to upload a ZIP, or refresh a known batch id below.</p>
+    <form id="insights-claude-form" class="chat-form">
+      <input id="insights-claude-batch" type="text" maxlength="80" placeholder="batch id" aria-label="Claude import batch id" />
+      <button class="primary" type="submit">Load batch</button>
+    </form>
+    <div id="insights-claude-list" class="module-list"></div>
+  </section>
 
   <section class="card module-card provider-page" data-page="providers" aria-labelledby="providers-heading">
     <div class="card-title-row"><div><span class="eyebrow">PROVIDER SETTINGS</span><h2 id="providers-heading">AI gateway keys</h2></div><span id="provider-live-status" class="module-status">CHECKING</span></div>

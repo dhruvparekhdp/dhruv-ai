@@ -83,6 +83,38 @@ def test_ui_feat_04_safe_markdown_contract() -> None:
     assert ".md-code" in css
 
 
+def test_ui_feat_06_agency_studio_and_claude_import() -> None:
+    html = INDEX.read_text(encoding="utf-8")
+    js = APP_JS.read_text(encoding="utf-8")
+
+    for element_id in (
+        "agency-project-list",
+        "agency-lead-list",
+        "agency-campaign-list",
+        "agency-competitor-list",
+        "agency-contact-list",
+        "agency-calendar-list",
+        "agency-onboarding",
+        "agency-studio-limits",
+        "claude-import-form",
+        "insights-claude-form",
+    ):
+        assert f'id="{element_id}"' in html
+
+    assert "/api/agency/projects" in js
+    assert "/api/agency/leads" in js
+    assert "/api/agency/campaigns" in js
+    assert "/api/agency/competitors" in js
+    assert "/api/agency/contacts" in js
+    assert "/api/agency/calendar/slots" in js
+    assert "/api/agency/onboarding" in js
+    assert "/api/v1/imports/claude/preview" in js
+    assert "/api/v1/imports/claude/" in js
+    assert "binaryApi" in js
+    assert "List endpoints for estimates, KPIs, and deliverables are not exposed yet" in js
+    assert "grant.revoked !== \"yes\"" in js or "grant.revoked !== 'yes'" in js
+
+
 def test_ui_feat_05_workshop_fleet_and_skill_requests() -> None:
     html = INDEX.read_text(encoding="utf-8")
     js = APP_JS.read_text(encoding="utf-8")

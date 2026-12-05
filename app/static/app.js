@@ -59,6 +59,7 @@
 
   let token = localStorage.getItem(TOKEN_KEY) || "";
   let sessionId = null;
+  let claudeBatchId = localStorage.getItem("jarvis.claude_batch") || "";
   let selectedMood = null;
   let socket = null;
   let keepSocket = false;
@@ -113,7 +114,10 @@
     if (page === "alerts") { refreshAlerts(); refreshAdapters(); }
     if (page === "fleet") { refreshFleet(); refreshDevices(); }
     if (page === "agents") { refreshAgents(); refreshTools(); refreshSkillRequests(); }
-    if (page === "insights") refreshUsage();
+    if (page === "insights") {
+      refreshUsage();
+      if (claudeBatchId) loadClaudeBatch(claudeBatchId);
+    }
     if (page === "providers") refreshProviderStatus();
     if (page === "agency" && token) refreshAgency();
   }
@@ -319,6 +323,25 @@
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.detail || `Upload failed (${res.status})`);
+    }
+    return res.json();
+  }
+
+  async function binaryApi(path, body, contentType) {
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": contentType },
+      body,
+    });
+    if (res.status === 401) {
+      expireSession();
+      const err = new Error("Session expired. Sign in again.");
+      err.unauthorized = true;
+      throw err;
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || `Request failed (${res.status})`);
     }
     return res.json();
   }
@@ -802,7 +825,7 @@
     if (!workshopId) return;
     try {
       const data = await api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/grants`);
-      (data.grants || []).filter((grant) => !Number(grant.revoked)).forEach((grant) => {
+      (data.grants || []).filter((grant) => grant.revoked !== "yes").forEach((grant) => {
         const label = `Revoke ${grant.category || grant.grant_id}`;
         el.workshopGrants.appendChild(workshopButton(label, async () => {
           try {
@@ -1211,19 +1234,77 @@
       if (brands.some((brand) => brand.id === current)) agencyBrandSelect.value = current;
       const active = agencyBrandSelect.value;
       renderAgencyRows($("agency-brand-list"), brands, "name", "kind", "No brands yet.");
+      const clearStudio = (message) => {
+        ["agency-client-list", "agency-content-list", "agency-project-list", "agency-lead-list",
+          "agency-campaign-list", "agency-competitor-list", "agency-contact-list",
+          "agency-calendar-list", "agency-onboarding"].forEach((id) => {
+          const node = $(id);
+          if (node) renderAgencyRows(node, [], "name", "detail", message);
+        });
+      };
       if (!active) {
-        renderAgencyRows($("agency-client-list"), [], "name", "website", "Choose or create a brand first.");
-        renderAgencyRows($("agency-content-list"), [], "title", "body", "Choose or create a brand first.");
+        clearStudio("Choose or create a brand first.");
         agencyStatus.textContent = "Create a brand workspace to begin.";
         return;
       }
-      const [clients, content] = await Promise.all([
+      const now = new Date();
+      const startsFrom = new Date(now.getTime() - 7 * 86400000).toISOString();
+      const startsTo = new Date(now.getTime() + 30 * 86400000).toISOString();
+      const settled = await Promise.allSettled([
         api(`/api/agency/clients?brand_id=${encodeURIComponent(active)}`),
         api(`/api/agency/content/items?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/projects?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/leads?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/campaigns?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/competitors?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/contacts?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/calendar/slots?brand_id=${encodeURIComponent(active)}&starts_from=${encodeURIComponent(startsFrom)}&starts_to=${encodeURIComponent(startsTo)}`),
+        api(`/api/agency/onboarding?brand_id=${encodeURIComponent(active)}`),
       ]);
-      renderAgencyRows($("agency-client-list"), clients.clients || [], "name", "website", "No clients in this workspace yet.");
-      renderAgencyRows($("agency-content-list"), content.items || [], "title", "body", "No content drafts in this workspace yet.");
-      agencyStatus.textContent = `Loaded ${brands.length} brand${brands.length === 1 ? "" : "s"}; ${clients.count} clients and ${content.count} drafts in the selected workspace.`;
+      const value = (index, key) => (settled[index].status === "fulfilled" ? (settled[index].value[key] || []) : []);
+      const err = (index) => (settled[index].status === "rejected" ? settled[index].reason.message : "");
+      renderAgencyRows($("agency-client-list"), value(0, "clients"), "name", "website", err(0) || "No clients in this workspace yet.");
+      renderAgencyRows($("agency-content-list"), value(1, "items"), "title", "body", err(1) || "No content drafts in this workspace yet.");
+      renderAgencyRows($("agency-project-list"), value(2, "projects"), "name", "description", err(2) || "No projects yet.");
+      renderAgencyRows($("agency-lead-list"), value(3, "leads"), "title", "source", err(3) || "No leads yet.");
+      renderAgencyRows($("agency-campaign-list"), value(4, "campaigns"), "name", "objective", err(4) || "No campaigns yet.");
+      renderAgencyRows($("agency-competitor-list"), value(5, "competitors"), "name", "website", err(5) || "No competitors yet.");
+      renderAgencyRows($("agency-contact-list"), value(6, "contacts"), "name", "email", err(6) || "No contacts yet.");
+      const slots = value(7, "slots");
+      renderAgencyRows(
+        $("agency-calendar-list"),
+        slots.map((slot) => ({
+          name: slot.title || slot.slot_id || "Slot",
+          detail: `${(slot.starts_at || "").slice(0, 16).replace("T", " ")} · ${slot.status || "planned"}`,
+          status: slot.status || "planned",
+        })),
+        "name",
+        "detail",
+        err(7) || "No calendar slots in the next month.",
+      );
+      const onboardingNode = $("agency-onboarding");
+      if (onboardingNode) {
+        onboardingNode.replaceChildren();
+        if (settled[8].status !== "fulfilled") {
+          onboardingNode.appendChild(emptyState(err(8) || "Onboarding unavailable."));
+        } else {
+          const report = settled[8].value.onboarding || {};
+          const lines = Object.entries(report).slice(0, 12).map(([key, val]) => ({
+            name: key,
+            detail: typeof val === "object" ? JSON.stringify(val) : String(val),
+            status: "info",
+          }));
+          renderAgencyRows(onboardingNode, lines, "name", "detail", "No onboarding report fields.");
+        }
+      }
+      if ($("agency-studio-limits")) {
+        $("agency-studio-limits").textContent =
+          "List endpoints for estimates, KPIs, and deliverables are not exposed yet. Create-only APIs exist; this panel stays honest instead of inventing rows.";
+      }
+      const failed = settled.filter((item) => item.status === "rejected").length;
+      agencyStatus.textContent = failed
+        ? `Loaded studio panels with ${failed} unavailable endpoint${failed === 1 ? "" : "s"}.`
+        : `Loaded studio for ${brands.length} brand${brands.length === 1 ? "" : "s"}.`;
     } catch (error) {
       agencyStatus.textContent = `Agency workspace unavailable: ${error.message}`;
     }
@@ -1278,6 +1359,52 @@
       agencyStatus.textContent = "Content draft saved. It has not been sent or published.";
       await refreshAgency();
     } catch (error) { agencyStatus.textContent = error.message; }
+  });
+
+  async function agencyCreate(path, body, formId, okMessage) {
+    if (!agencyBrandSelect.value) { agencyStatus.textContent = "Create or select a brand first."; return; }
+    try {
+      await api(path, { method: "POST", body: { brand_id: agencyBrandSelect.value, ...body } });
+      if (formId) $(formId)?.reset();
+      agencyStatus.textContent = okMessage;
+      await refreshAgency();
+    } catch (error) { agencyStatus.textContent = error.message; }
+  }
+
+  $("agency-project-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await agencyCreate("/api/agency/projects", {
+      name: $("agency-project-name").value.trim(),
+      description: $("agency-project-desc").value.trim(),
+    }, "agency-project-form", "Project saved.");
+  });
+  $("agency-lead-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await agencyCreate("/api/agency/leads", {
+      title: $("agency-lead-title").value.trim(),
+      source: $("agency-lead-source").value.trim(),
+    }, "agency-lead-form", "Lead saved.");
+  });
+  $("agency-campaign-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await agencyCreate("/api/agency/campaigns", {
+      name: $("agency-campaign-name").value.trim(),
+      objective: $("agency-campaign-objective").value.trim(),
+    }, "agency-campaign-form", "Campaign saved.");
+  });
+  $("agency-competitor-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await agencyCreate("/api/agency/competitors", {
+      name: $("agency-competitor-name").value.trim(),
+      website: $("agency-competitor-website").value.trim(),
+    }, "agency-competitor-form", "Competitor saved.");
+  });
+  $("agency-contact-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await agencyCreate("/api/agency/contacts", {
+      name: $("agency-contact-name").value.trim(),
+      email: $("agency-contact-email").value.trim(),
+    }, "agency-contact-form", "Contact saved.");
   });
 
   async function refreshApprovals() {
@@ -2270,6 +2397,114 @@
     } catch (err) {
       pushLog("error", err.message);
     }
+  });
+
+  // -------------------------------------------------------- Claude import
+
+  function renderClaudeProposals(target, statusNode, payload) {
+    if (!target) return;
+    target.replaceChildren();
+    const rows = payload.proposals || [];
+    if (statusNode) {
+      statusNode.textContent = payload.batch_id
+        ? `Batch ${payload.batch_id} · ${payload.proposal_count ?? rows.length} proposal(s)` +
+          (payload.quarantined_count != null ? ` · ${payload.quarantined_count} quarantined` : "") +
+          (payload.note ? ` · ${payload.note}` : "")
+        : "No Claude import loaded.";
+    }
+    if (!rows.length) {
+      target.appendChild(emptyState("No proposals in this batch."));
+      return;
+    }
+    rows.forEach((row) => {
+      const card = document.createElement("article");
+      card.className = "module-row brain-candidate";
+      const copy = document.createElement("div");
+      copy.className = "row-copy";
+      const title = document.createElement("strong");
+      title.textContent = row.candidate_id;
+      const detail = document.createElement("small");
+      detail.textContent = `${row.text || ""} · ${row.candidate_type || "note"} · ${row.status || "proposed"}`;
+      copy.append(title, detail);
+      const actions = document.createElement("div");
+      actions.className = "brain-actions";
+      if (row.status === "proposed") {
+        const accept = document.createElement("button");
+        accept.type = "button";
+        accept.className = "ghost";
+        accept.textContent = "Accept";
+        accept.addEventListener("click", async () => {
+          try {
+            await api(`/api/v1/imports/claude/candidates/${encodeURIComponent(row.candidate_id)}/accept`, {
+              method: "POST", body: {},
+            });
+            await loadClaudeBatch(claudeBatchId);
+            loadMemory();
+          } catch (err) {
+            pushLog("error", err.message);
+            if (statusNode) statusNode.textContent = err.message;
+          }
+        });
+        actions.appendChild(accept);
+      }
+      card.append(copy, actions);
+      target.appendChild(card);
+    });
+  }
+
+  async function loadClaudeBatch(batchId) {
+    if (!batchId) return;
+    claudeBatchId = batchId;
+    localStorage.setItem("jarvis.claude_batch", batchId);
+    try {
+      const data = await api(`/api/v1/imports/claude/${encodeURIComponent(batchId)}`);
+      renderClaudeProposals($("claude-import-list"), $("claude-import-status"), data);
+      renderClaudeProposals($("insights-claude-list"), $("insights-claude-status"), data);
+      if ($("insights-claude-batch")) $("insights-claude-batch").value = batchId;
+    } catch (err) {
+      const message = `Claude import unavailable: ${err.message}`;
+      if ($("claude-import-status")) $("claude-import-status").textContent = message;
+      if ($("insights-claude-status")) $("insights-claude-status").textContent = message;
+      $("claude-import-list")?.replaceChildren(emptyState(message));
+      $("insights-claude-list")?.replaceChildren(emptyState(message));
+    }
+  }
+
+  $("claude-import-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const file = $("claude-import-file")?.files?.[0];
+    const status = $("claude-import-status");
+    if (!file) {
+      if (status) status.textContent = "Choose a Claude export ZIP first.";
+      return;
+    }
+    if (status) status.textContent = "Uploading preview…";
+    try {
+      const bytes = await file.arrayBuffer();
+      const preview = await binaryApi(
+        "/api/v1/imports/claude/preview",
+        bytes,
+        file.type || "application/zip",
+      );
+      claudeBatchId = preview.batch_id || "";
+      if (claudeBatchId) localStorage.setItem("jarvis.claude_batch", claudeBatchId);
+      renderClaudeProposals($("claude-import-list"), status, preview);
+      renderClaudeProposals($("insights-claude-list"), $("insights-claude-status"), preview);
+      if ($("insights-claude-batch") && claudeBatchId) $("insights-claude-batch").value = claudeBatchId;
+    } catch (err) {
+      if (status) status.textContent = err.message;
+      pushLog("error", err.message);
+    }
+  });
+
+  $("insights-claude-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const batchId = $("insights-claude-batch")?.value.trim();
+    if (!batchId) {
+      if ($("insights-claude-status")) $("insights-claude-status").textContent = "Enter a batch id.";
+      return;
+    }
+    await loadClaudeBatch(batchId);
   });
 
   // -------------------------------------------------------- personal datasets
