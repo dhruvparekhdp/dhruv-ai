@@ -558,9 +558,7 @@ class MissionScheduler:
         failed = [t for t in tasks if t.status in (TaskStatus.FAILED, TaskStatus.SKIPPED)]
 
         summary = "\n\n".join(f"[{t.agent_id}] {t.result}" for t in succeeded if t.result)
-        status = MissionStatus.COMPLETED if succeeded and not failed else (
-            MissionStatus.FAILED if not succeeded else MissionStatus.COMPLETED
-        )
+        status = MissionStatus.COMPLETED if succeeded and not failed else MissionStatus.FAILED
         error = f"{len(failed)} task(s) did not succeed" if failed else ""
 
         store.update_mission(mission_id, status=status, summary=summary, error=error)

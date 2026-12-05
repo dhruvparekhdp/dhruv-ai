@@ -51,6 +51,7 @@ These files were dirty or untracked and were not edited, staged, or committed by
 | S4 import memory hardening | `app/imports/claude_export.py`, `app/imports/datasets.py`, `tests/test_s4_import_memory.py` | SQLite `pytest -q tests/test_s4_import_memory.py`: 11 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s4-import-memory` | Opened. Not merged. Not deployed. Not owner-tested. |
 | S5 brain search and local-first memory lookup | `app/brain/direct.py`, `tests/test_s5_brain_search.py` | SQLite `pytest -q tests/test_s5_brain_search.py`: 20 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s5-brain-search` | Opened. Not merged. Not deployed. Not owner-tested. |
 | S6 domain evals and scorecard | `app/evals/scorecard.py`, `tests/test_s6_domain_evals.py` | SQLite `pytest -q tests/test_s6_domain_evals.py`: 7 passed. Ruff and mypy baselines match. | `sprint/s6-domain-evals` | Opened. Not merged. Not deployed. Not owner-tested. |
+| S7 missions, approvals, workshop guard | `app/missions/scheduler.py`, `tests/test_s7_missions_workshop.py` | SQLite `pytest -q tests/test_s7_missions_workshop.py tests/test_missions.py`: 38 passed. Ruff and mypy baselines match. | `sprint/s7-missions-workshop` | Opened. Not merged. Not deployed. Not owner-tested. |
 
 ## Separate Codex snapshot
 
