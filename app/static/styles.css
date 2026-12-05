@@ -438,6 +438,30 @@ button.ghost {
 
 /* ---------- Memory ---------- */
 
+.memory-search-form #memory-clear { width: auto; flex: none; min-width: 42px; }
+.memory-scope-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.memory-scope-select select {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12px;
+}
+.brain-panel { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.brain-candidate, .brain-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.brain-candidate { justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.brain-candidate .row-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.brain-candidate small { color: var(--text-dim); font-size: 11px; line-height: 1.4; }
+
 .scope-chips { display: flex; gap: 6px; margin: 12px 0 10px; flex-wrap: wrap; }
 .scope-chip {
   border: 1px solid var(--border);

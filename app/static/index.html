@@ -202,15 +202,57 @@
     <h2 id="memory-heading">Memory</h2>
     <p class="hint">Everything Jarvis believes about you. Search it, correct it, delete it.</p>
 
-    <form id="memory-search-form" class="chat-form">
+    <form id="memory-search-form" class="chat-form memory-search-form">
       <input id="memory-query" type="text" maxlength="1000" autocomplete="off"
              placeholder="Search memory…" aria-label="Search memory" />
+      <button id="memory-clear" class="ghost" type="button" aria-label="Clear search" title="Clear search">×</button>
       <button type="submit" class="primary" aria-label="Search">⌕</button>
     </form>
 
+    <label class="memory-scope-select" for="memory-scope-select">Scope
+      <select id="memory-scope-select" aria-label="Memory scope">
+        <option value="all">all</option>
+        <option value="user">user</option>
+        <option value="project">project</option>
+        <option value="mission">mission</option>
+      </select>
+    </label>
     <div id="memory-scopes" class="scope-chips" role="group" aria-label="Filter by scope"></div>
     <div id="memory-method" class="memory-method hidden"></div>
     <div id="memory-list" class="memory-list"></div>
+
+    <section class="brain-panel" aria-labelledby="candidates-heading">
+      <div class="dataset-heading-row">
+        <div>
+          <h3 id="candidates-heading">Memory candidates</h3>
+          <p class="hint">Proposed facts waiting for accept, correct, or reject. Nothing becomes memory until you decide.</p>
+        </div>
+        <button id="candidates-refresh" class="ghost" type="button">Refresh</button>
+      </div>
+      <div id="candidate-list" class="module-list"><div class="empty-state">Loading candidates…</div></div>
+    </section>
+
+    <section class="brain-panel" aria-labelledby="episodes-heading">
+      <div class="dataset-heading-row">
+        <div>
+          <h3 id="episodes-heading">Episodes</h3>
+          <p class="hint">Consolidated conversation summaries from the brain store.</p>
+        </div>
+        <button id="episodes-refresh" class="ghost" type="button">Refresh</button>
+      </div>
+      <div id="episode-list" class="module-list"><div class="empty-state">Loading episodes…</div></div>
+    </section>
+
+    <section class="brain-panel" aria-labelledby="briefing-heading">
+      <div class="dataset-heading-row">
+        <div>
+          <h3 id="briefing-heading">Daily briefing</h3>
+          <p class="hint">Latest briefing delivery status. The full text stays on the mission.</p>
+        </div>
+        <button id="briefing-refresh" class="ghost" type="button">Refresh</button>
+      </div>
+      <div id="briefing-status" class="module-list"><div class="empty-state">Loading briefing…</div></div>
+    </section>
 
     <section class="dataset-panel" aria-labelledby="dataset-heading">
       <div class="dataset-heading-row">

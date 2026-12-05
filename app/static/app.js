@@ -39,9 +39,12 @@
     alertList: $("alert-list"),
     approvals: $("approvals"), approvalList: $("approval-list"),
     memoryForm: $("memory-search-form"), memoryQuery: $("memory-query"),
+    memoryClear: $("memory-clear"), memoryScopeSelect: $("memory-scope-select"),
     memoryScopes: $("memory-scopes"), memoryMethod: $("memory-method"),
     memoryList: $("memory-list"), memoryAddForm: $("memory-add-form"),
     memoryNewKey: $("memory-new-key"), memoryNewValue: $("memory-new-value"),
+    candidateList: $("candidate-list"), episodeList: $("episode-list"),
+    briefingStatus: $("briefing-status"),
     datasetUploadForm: $("dataset-upload-form"), datasetFiles: $("dataset-files"),
     datasetFolder: $("dataset-folder"), datasetStatus: $("dataset-status"),
     datasetList: $("dataset-list"), datasetRefresh: $("dataset-refresh"),
@@ -1648,6 +1651,13 @@
   let memoryScope = "all";
   let memoryQuery = "";
 
+  function setMemoryScope(scope, { reload = true } = {}) {
+    memoryScope = SCOPES.includes(scope) ? scope : "all";
+    if (el.memoryScopeSelect) el.memoryScopeSelect.value = memoryScope;
+    renderScopeChips();
+    if (reload) loadMemory();
+  }
+
   function renderScopeChips() {
     el.memoryScopes.innerHTML = "";
     SCOPES.forEach((scope) => {
@@ -1655,11 +1665,7 @@
       btn.type = "button";
       btn.className = `scope-chip${scope === memoryScope ? " active" : ""}`;
       btn.textContent = scope;
-      btn.addEventListener("click", () => {
-        memoryScope = scope;
-        renderScopeChips();
-        loadMemory();
-      });
+      btn.addEventListener("click", () => setMemoryScope(scope));
       el.memoryScopes.appendChild(btn);
     });
   }
@@ -1687,8 +1693,137 @@
       }
       renderMemory(entries);
       loadDatasets();
+      loadCandidates();
+      loadEpisodes();
+      loadBriefing();
     } catch (err) {
       pushLog("error", `Memory load failed: ${err.message}`);
+    }
+  }
+
+  async function loadCandidates() {
+    if (!el.candidateList) return;
+    try {
+      const data = await api("/api/v1/memory/candidates");
+      const rows = data.candidates || [];
+      el.candidateList.replaceChildren();
+      if (!rows.length) {
+        el.candidateList.appendChild(emptyState("No open memory candidates."));
+        return;
+      }
+      rows.forEach((candidate) => {
+        const card = document.createElement("article");
+        card.className = "module-row brain-candidate";
+        const copy = document.createElement("div");
+        copy.className = "row-copy";
+        const title = document.createElement("strong");
+        title.textContent = candidate.mem_key || candidate.candidate_id;
+        const detail = document.createElement("small");
+        detail.textContent = `${candidate.value || ""} · ${candidate.candidate_type || "note"} · ${candidate.sensitivity || "normal"}`;
+        copy.append(title, detail);
+        const actions = document.createElement("div");
+        actions.className = "brain-actions";
+        const accept = document.createElement("button");
+        accept.type = "button";
+        accept.className = "ghost";
+        accept.textContent = "Accept";
+        accept.addEventListener("click", async () => {
+          try {
+            await api(`/api/v1/memory/candidates/${encodeURIComponent(candidate.candidate_id)}/accept`, { method: "POST", body: {} });
+            loadMemory();
+          } catch (err) { pushLog("error", err.message); }
+        });
+        const correct = document.createElement("button");
+        correct.type = "button";
+        correct.className = "ghost";
+        correct.textContent = "Correct";
+        correct.addEventListener("click", async () => {
+          const next = window.prompt("Corrected value", candidate.value || "");
+          if (next === null) return;
+          const value = next.trim();
+          if (!value) return;
+          try {
+            await api(`/api/v1/memory/candidates/${encodeURIComponent(candidate.candidate_id)}/correct`, {
+              method: "POST", body: { value },
+            });
+            loadMemory();
+          } catch (err) { pushLog("error", err.message); }
+        });
+        const reject = document.createElement("button");
+        reject.type = "button";
+        reject.className = "ghost danger";
+        reject.textContent = "Reject";
+        reject.addEventListener("click", async () => {
+          try {
+            await api(`/api/v1/memory/candidates/${encodeURIComponent(candidate.candidate_id)}/reject`, { method: "POST", body: {} });
+            loadCandidates();
+          } catch (err) { pushLog("error", err.message); }
+        });
+        actions.append(accept, correct, reject);
+        card.append(copy, actions);
+        el.candidateList.appendChild(card);
+      });
+    } catch (err) {
+      el.candidateList.replaceChildren(emptyState(`Candidates unavailable: ${err.message}`));
+    }
+  }
+
+  async function loadEpisodes() {
+    if (!el.episodeList) return;
+    try {
+      const data = await api("/api/v1/brain/episodes");
+      const rows = data.episodes || [];
+      el.episodeList.replaceChildren();
+      if (!rows.length) {
+        el.episodeList.appendChild(emptyState("No episodes consolidated yet."));
+        return;
+      }
+      rows.forEach((episode) => {
+        const row = moduleRow(
+          episode.summary || episode.episode_id,
+          `${(episode.ended_at || episode.started_at || "").slice(0, 16).replace("T", " ")} · ${episode.status || "ready"}`,
+          (episode.status || "EPISODE").toUpperCase(),
+        );
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "ghost danger";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("Hide this episode summary?")) return;
+          try {
+            await api(`/api/v1/brain/episodes/${encodeURIComponent(episode.episode_id)}`, { method: "DELETE" });
+            loadEpisodes();
+          } catch (err) { pushLog("error", err.message); }
+        });
+        row.appendChild(remove);
+        el.episodeList.appendChild(row);
+      });
+    } catch (err) {
+      el.episodeList.replaceChildren(emptyState(`Episodes unavailable: ${err.message}`));
+    }
+  }
+
+  async function loadBriefing() {
+    if (!el.briefingStatus) return;
+    try {
+      const data = await api("/api/v1/briefing");
+      const delivery = data.delivery;
+      el.briefingStatus.replaceChildren();
+      if (!delivery) {
+        el.briefingStatus.appendChild(emptyState("No briefing has been delivered yet."));
+        return;
+      }
+      el.briefingStatus.appendChild(moduleRow(
+        delivery.mission_id || `Briefing ${delivery.local_date || ""}`.trim() || "Latest briefing",
+        [
+          delivery.local_date ? `date ${delivery.local_date}` : "",
+          delivery.detail || "",
+          delivery.created_at ? String(delivery.created_at).slice(0, 16).replace("T", " ") : "",
+        ].filter(Boolean).join(" · ") || "Delivery recorded.",
+        String(delivery.status || "READY").toUpperCase(),
+      ));
+    } catch (err) {
+      el.briefingStatus.replaceChildren(emptyState(`Briefing unavailable: ${err.message}`));
     }
   }
 
@@ -1791,6 +1926,20 @@
     memoryQuery = el.memoryQuery.value.trim();
     loadMemory();
   });
+
+  el.memoryClear?.addEventListener("click", () => {
+    memoryQuery = "";
+    el.memoryQuery.value = "";
+    loadMemory();
+  });
+
+  el.memoryScopeSelect?.addEventListener("change", () => {
+    setMemoryScope(el.memoryScopeSelect.value);
+  });
+
+  $("candidates-refresh")?.addEventListener("click", loadCandidates);
+  $("episodes-refresh")?.addEventListener("click", loadEpisodes);
+  $("briefing-refresh")?.addEventListener("click", loadBriefing);
 
   el.memoryAddForm.addEventListener("submit", async (e) => {
     e.preventDefault();

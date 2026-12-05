@@ -46,3 +46,22 @@ def test_ui_feat_02_todos_tracks_delete_and_rich_add() -> None:
     assert "due_at" in js
     assert "todoFilterTrack" in js
     assert "Delete" in js
+
+
+def test_ui_feat_03_brain_memory_review_ui() -> None:
+    html = INDEX.read_text(encoding="utf-8")
+    js = APP_JS.read_text(encoding="utf-8")
+
+    assert 'id="candidate-list"' in html
+    assert 'id="episode-list"' in html
+    assert 'id="briefing-status"' in html
+    assert 'id="memory-clear"' in html
+    assert 'id="memory-scope-select"' in html
+    assert "/api/v1/memory/candidates" in js
+    assert "/accept" in js
+    assert "/reject" in js
+    assert "/correct" in js
+    assert "/api/v1/brain/episodes" in js
+    assert "/api/v1/briefing" in js
+    assert "memoryClear" in js or "memory-clear" in js
+    assert "setMemoryScope" in js
