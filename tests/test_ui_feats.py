@@ -6,7 +6,10 @@ static assets and assert API wiring contracts.
 
 from __future__ import annotations
 
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
@@ -26,8 +29,10 @@ def test_ui_feat_01_persistent_chat_sessions() -> None:
     assert re.search(r"/api/v1/session/\$\{encodeURIComponent\([^)]+\)\}/messages", js)
     assert 'method: "PATCH"' in js
     assert "group_name" in js
-    assert "startNewChat" in js or "New Chat" in html
-    assert "session-group" in js or "session-group" in css
+    assert "startNewChat" in js
+    assert "New Chat" in html
+    assert "session-group" in js
+    assert "session-group" in css
     assert "Rename" in js
     assert 'if (page === "assistant") refreshSessions()' in js
 
@@ -63,7 +68,7 @@ def test_ui_feat_03_brain_memory_review_ui() -> None:
     assert "/correct" in js
     assert "/api/v1/brain/episodes" in js
     assert "/api/v1/briefing" in js
-    assert "memoryClear" in js or "memory-clear" in js
+    assert "memoryClear" in js
     assert "setMemoryScope" in js
 
 
@@ -112,7 +117,7 @@ def test_ui_feat_06_agency_studio_and_claude_import() -> None:
     assert "/api/v1/imports/claude/" in js
     assert "binaryApi" in js
     assert "List endpoints for estimates, KPIs, and deliverables are not exposed yet" in js
-    assert "grant.revoked !== \"yes\"" in js or "grant.revoked !== 'yes'" in js
+    assert 'grant.revoked !== "yes"' in js
 
 
 def test_ui_feat_05_workshop_fleet_and_skill_requests() -> None:
@@ -129,8 +134,10 @@ def test_ui_feat_05_workshop_fleet_and_skill_requests() -> None:
     assert "/pause" in js
     assert "/resume" in js
     assert "/cleanup" in js
-    assert "/grants/" in js and "revoke" in js
-    assert "/api/v1/nodes/" in js and "/trust" in js
+    assert "/grants/" in js
+    assert "revoke" in js
+    assert "/api/v1/nodes/" in js
+    assert "/trust" in js
     assert re.search(
         r'/api/v1/nodes/\$\{encodeURIComponent\([^)]+\)\}[`\'"],\s*\{\s*method:\s*"DELETE"',
         js,
@@ -141,11 +148,8 @@ def test_ui_feat_05_workshop_fleet_and_skill_requests() -> None:
 
 def test_ui_feat_04_markdown_escapes_xss_fixture() -> None:
     """Execute the shipped renderer in Node to prove XSS fixtures stay inert."""
-    import json
-    import shutil
-    import subprocess
-
-    if not shutil.which("node"):
+    node = shutil.which("node")
+    if not node:
         return
     js = APP_JS.read_text(encoding="utf-8")
     start = js.index("const escapeHtml = ")
@@ -163,8 +167,8 @@ const fixtures = [
 const out = fixtures.map((f) => renderMarkdown(f));
 process.stdout.write(JSON.stringify(out));
 """
-    result = subprocess.run(
-        ["node", "-e", script],
+    result = subprocess.run(  # noqa: S603 — absolute node path from shutil.which
+        [node, "-e", script],
         check=True,
         capture_output=True,
         text=True,
