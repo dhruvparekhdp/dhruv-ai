@@ -107,6 +107,7 @@
     if (page === "agents") { refreshAgents(); refreshTools(); }
     if (page === "insights") refreshUsage();
     if (page === "providers") refreshProviderStatus();
+    if (page === "agency" && token) refreshAgency();
   }
 
   document.querySelectorAll("[data-page-target]").forEach((button) => {
@@ -897,7 +898,6 @@
   document.querySelectorAll('[data-page-target="agency"], [data-go-page="agency"]').forEach((node) => {
     node.addEventListener("click", refreshAgency);
   });
-  if (activePage === "agency") refreshAgency();
   agencyBrandSelect.addEventListener("change", refreshAgency);
   $("agency-brand-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1923,6 +1923,7 @@
       refreshTools();
       refreshUsage();
       refreshProviderStatus();
+      if (activePage === "agency") refreshAgency();
     } catch (err) {
       if (err.unauthorized) {
         clearToken();

@@ -42,6 +42,18 @@ def test_ui_bug_02_url_inputs_dark_and_empty_create_validation() -> None:
     assert "Mission id and task id are required." in js or "Enter a mission id" in js
 
 
+def test_ui_bug_09_agency_refresh_after_auth_only() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    # Top-level eager call removed; route + boot remain.
+    assert not re.search(
+        r"addEventListener\(\"change\", refreshAgency\);\s*if \(activePage === \"agency\"\) refreshAgency\(\);",
+        js,
+    )
+    assert 'if (page === "agency" && token) refreshAgency();' in js
+    boot = re.search(r"async function boot\(\) \{(?P<body>.*?)\n  \}", js, re.S)
+    assert boot and "refreshAgency" in boot.group("body")
+
+
 def test_ui_bug_08_todo_done_surfaces_errors() -> None:
     js = APP_JS.read_text(encoding="utf-8")
     assert 'status: "done"' in js
