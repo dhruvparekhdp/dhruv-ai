@@ -247,6 +247,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if schedule_enabled:
         schedule_runner.register("reminders", schedule_jobs.run_reminders)
         schedule_runner.register("watchers", schedule_jobs.run_watcher_job)
+        schedule_runner.register("alerts", schedule_jobs.run_alert_evaluation)
         schedule_runner.register("consolidate", schedule_jobs.run_consolidation)
         schedule_runner.register("briefing", schedule_jobs.run_daily_briefing)
         schedule_task = asyncio.create_task(schedule_runner.run_loop(), name="schedule-loop")

@@ -104,8 +104,6 @@
 1	app/nodes/models.py	UP042	Class NodeCapability inherits from both `str` and `enum.Enum`
 1	app/nodes/models.py	UP042	Class NodeStatus inherits from both `str` and `enum.Enum`
 1	app/nodes/store.py	S608	Possible SQL injection vector through string-based query construction
-1	app/schedule/jobs.py	S110	`try`-`except`-`pass` detected, consider logging the exception
-1	app/schedule/jobs.py	SIM105	Use `contextlib.suppress(Exception)` instead of `try`-`except`-`pass`
 1	app/schedule/runner.py	SIM105	Use `contextlib.suppress(TimeoutError)` instead of `try`-`except`-`pass`
 1	app/todos/models.py	UP042	Class Source inherits from both `str` and `enum.Enum`
 1	app/todos/models.py	UP042	Class TodoStatus inherits from both `str` and `enum.Enum`

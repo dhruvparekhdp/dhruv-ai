@@ -34,6 +34,9 @@ def init_db() -> None:
         defaults = (
             ("reminders", 300),
             ("watchers", 60),
+            # Alert rules against trading snapshots. Empty snapshots are honest
+            # when engines are unconfigured — never fabricate prices.
+            ("alerts", 300),
             ("consolidate", 86_400),
             # Hourly wake-up. The calendar gate is briefing_due, not this interval.
             ("briefing", 3_600),
