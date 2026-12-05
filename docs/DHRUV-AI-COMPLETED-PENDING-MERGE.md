@@ -44,7 +44,9 @@ These files were dirty or untracked and were not edited, staged, or committed by
 | Ticket / capability | Files | Test evidence | PR | State / blocker |
 |---|---|---|---|---|
 | Public web reads and stored provider keys | The 12 modified paths plus `tests/test_web_mission_engines.py` | Diff reviewed. Focused tests not run. Do not call this complete. | — | Present only in the dirty `dev/marathon` checkout |
-| S1 — Health/version SHA, backup/restore drill, and security/ops regression suite | `app/main.py`, `scripts/backup_restore_drill.py`, `tests/test_s1_security_ops.py` | SQLite focused suite (`test_s1_security_ops.py`, `test_auth.py`, `test_http_surface.py`): 44 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s1-auth-ops` (opening PR) | Not merged. Not deployed. Not owner-tested. |
+| S0 baseline trackers | `docs/DHRUV-AI-PLANNED.md`, `docs/DHRUV-AI-MERGED.md`, `docs/DHRUV-AI-COMPLETED-PENDING-MERGE.md`, `docs/DHRUV-AI-TESTED-BY-DHRUV.md` | SQLite `pytest -q` on `492f8b7`: 563 passed. Ruff and mypy baselines match. Postgres 16 absent. | https://github.com/dhruvparekhdp/dhruv-ai/pull/49 | Merged (`c3fdec0`). |
+| S1 — Health/version SHA, backup/restore drill, and security/ops regression suite | `app/main.py`, `scripts/backup_restore_drill.py`, `tests/test_s1_security_ops.py` | SQLite focused suite (`test_s1_security_ops.py`, `test_auth.py`, `test_http_surface.py`): 44 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s1-auth-ops` | Integrated into `integrate/s1-s7`. Not deployed. |
+| S2 persistent chats and groups | `app/core/telemetry.py`, `app/main.py`, `tests/test_s2_persistent_chats.py` | SQLite `pytest -q tests/test_s2_persistent_chats.py`: 4 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s2-persistent-chats` | Integrated into `integrate/s1-s7`. Not deployed. |
 
 ## Separate Codex snapshot
 
