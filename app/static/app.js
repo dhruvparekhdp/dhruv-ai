@@ -1525,16 +1525,22 @@
     edit.textContent = "edit";
     edit.addEventListener("click", async () => {
       if (value.isContentEditable) {
-        value.contentEditable = "false";
-        edit.textContent = "edit";
+        const nextValue = value.textContent.trim();
+        edit.disabled = true;
         try {
           await api(`/api/v1/memory/${encodeURIComponent(entry.entry_id)}`, {
-            method: "PUT", body: { value: value.textContent.trim() },
+            method: "PUT", body: { value: nextValue },
           });
+          // Only leave edit mode after the server accepts the write.
+          value.contentEditable = "false";
+          value.textContent = nextValue;
+          edit.textContent = "edit";
           pushLog("system", `Memory updated: ${entry.mem_key}`);
           loadMemory();
         } catch (err) {
           pushLog("error", err.message);
+        } finally {
+          edit.disabled = false;
         }
       } else {
         value.contentEditable = "true";

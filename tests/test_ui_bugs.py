@@ -42,6 +42,18 @@ def test_ui_bug_02_url_inputs_dark_and_empty_create_validation() -> None:
     assert "Mission id and task id are required." in js or "Enter a mission id" in js
 
 
+def test_ui_bug_11_memory_edit_commits_after_successful_put() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    assert 'Only leave edit mode after the server accepts the write.' in js
+    put_idx = js.index('/api/v1/memory/${encodeURIComponent(entry.entry_id)}')
+    # The memory PUT block — contentEditable must flip false after the await.
+    window = js[put_idx : put_idx + 450]
+    false_idx = window.find('contentEditable = "false"')
+    assert false_idx != -1
+    assert window.find("await api") < false_idx
+    assert "catch (err)" in window
+
+
 def test_ui_bug_10_approvals_reenable_and_show_errors() -> None:
     js = APP_JS.read_text(encoding="utf-8")
     approve = re.search(
