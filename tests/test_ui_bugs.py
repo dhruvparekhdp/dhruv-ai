@@ -42,6 +42,21 @@ def test_ui_bug_02_url_inputs_dark_and_empty_create_validation() -> None:
     assert "Mission id and task id are required." in js or "Enter a mission id" in js
 
 
+def test_ui_bug_12_ws_health_dataset_and_catch_logging() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    # Expired-token WS closes must stop the reconnect loop.
+    assert 'addEventListener("close", (event)' in js
+    assert "event.code === 1008" in js
+    assert "expireSession()" in js
+    # /health responses must check r.ok / healthRes.ok before .json().
+    assert re.search(r"fetch\(\"/health\"\)[\s\S]{0,220}?\.ok", js)
+    # Dataset issue retry must not append duplicate <li> rows.
+    assert "issueList.replaceChildren()" in js or 'issueList.innerHTML = ""' in js
+    # Decorative catches should still log.
+    assert "Mood trend unavailable:" in js
+    assert "Telemetry stats unavailable:" in js
+
+
 def test_ui_bug_11_memory_edit_commits_after_successful_put() -> None:
     js = APP_JS.read_text(encoding="utf-8")
     assert 'Only leave edit mode after the server accepts the write.' in js

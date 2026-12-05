@@ -423,7 +423,9 @@
       });
       el.trendAvg.textContent = `avg ${data.average}`;
       el.moodTrend.classList.remove("hidden");
-    } catch (_) { /* trend is decorative */ }
+    } catch (err) {
+      pushLog("error", `Mood trend unavailable: ${err.message}`);
+    }
   }
 
   // ----------------------------------------------------------------- chat
@@ -1135,7 +1137,9 @@
 
   async function refreshProviderStatus() {
     try {
-      const health = await fetch("/health").then((response) => response.json());
+      const response = await fetch("/health");
+      if (!response.ok) throw new Error(`Health check failed (${response.status})`);
+      const health = await response.json();
       const engines = health.engines || {};
       const active = (engines.available || []).filter((provider) => provider !== "echo");
       $("provider-live-status").textContent = active.length ? `${active.length} ENGINE${active.length > 1 ? "S" : ""} WIRED` : "ECHO FALLBACK";
@@ -1144,7 +1148,10 @@
       const pip = document.createElement("span"); pip.className = "status-pip";
       const text = document.createElement("span"); text.textContent = active.length ? `Jarvis can currently route to ${active.join(" + ")}.` : "No compatible model endpoint is active yet. Save Groq/Gemini or an OpenAI-compatible endpoint and model.";
       runtime.append(pip, text);
-    } catch (_) { $("provider-live-status").textContent = "STATUS UNAVAILABLE"; }
+    } catch (err) {
+      pushLog("error", `Provider health unavailable: ${err.message}`);
+      $("provider-live-status").textContent = "STATUS UNAVAILABLE";
+    }
     await loadProviderKeys();
   }
 
@@ -1662,6 +1669,7 @@
       report.addEventListener("click", async () => {
         if (!issuesLoaded) {
           report.disabled = true;
+          issueList.replaceChildren();
           try {
             const response = await api(`/api/v1/datasets/${encodeURIComponent(dataset.batch_id)}/issues`);
             const reasons = {
@@ -1710,6 +1718,7 @@
             const failure = document.createElement("li");
             failure.textContent = `Could not load report: ${err.message}`;
             issueList.appendChild(failure);
+            pushLog("error", `Dataset issues failed: ${err.message}`);
           } finally { report.disabled = false; }
         }
         const showing = issueList.classList.toggle("hidden");
@@ -1822,11 +1831,18 @@
         pushLog("system", evt.data);
       }
     });
-    current.addEventListener("close", () => {
+    current.addEventListener("close", (event) => {
       if (socketHeartbeat) window.clearInterval(socketHeartbeat);
       socketHeartbeat = null;
       if (socket === current) socket = null;
       if (!keepSocket) return;
+      // Auth rejection (1008) with an expired/missing token must not loop.
+      if (event.code === 1008 || event.code === 4401) {
+        keepSocket = false;
+        pushLog("error", "Live telemetry rejected the session token.");
+        expireSession();
+        return;
+      }
       if (socketWasConnected) pushLog("system", "Live telemetry disconnected; reconnecting.");
       socketRetryTimer = window.setTimeout(connectSocket, socketRetryMs);
       socketRetryMs = Math.min(socketRetryMs * 2, 30_000);
@@ -1862,7 +1878,9 @@
       const s = await api("/api/v1/telemetry/stats");
       el.stats.textContent =
         `${s.turns_logged} turns · ${s.mood_checkins} check-ins · ${s.training_examples_ready} training-ready`;
-    } catch (_) { /* stats are decorative */ }
+    } catch (err) {
+      pushLog("error", `Telemetry stats unavailable: ${err.message}`);
+    }
   }
 
   // ----------------------------------------------------------------- boot
@@ -1897,7 +1915,10 @@
     try {
       const [greetData, health] = await Promise.all([
         api("/api/v1/greeting"),
-        fetch("/health").then((r) => r.json()),
+        fetch("/health").then(async (r) => {
+          if (!r.ok) throw new Error(`Health check failed (${r.status})`);
+          return r.json();
+        }),
       ]);
 
       el.greeting.textContent = greetData.greeting + ".";
