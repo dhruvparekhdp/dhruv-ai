@@ -1,0 +1,14 @@
+# Extend the default rule set, then allow known false positives.
+# CI runs `gitleaks detect` over full git history (`make security`).
+
+title = "dhruv-ai"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Tests and drills intentionally use secret-shaped fixtures for redaction/refusal coverage"
+paths = [
+  '''(^|/)tests/''',
+  '''(^|/)drills/''',
+]
