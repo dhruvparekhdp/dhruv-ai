@@ -19,7 +19,13 @@ from app.gaps.store import GapError
 from app.tools.policy import PolicyLevel
 from app.tools.registry import Capability, Risk, ToolError, tool
 
-CHAT_ONLY_TOOLS = ("brain.escalate", "missions.propose", "skills.request")
+CHAT_ONLY_TOOLS = (
+    "brain.escalate",
+    "missions.propose",
+    "skills.request",
+    "web.fetch",
+    "web.search",
+)
 
 
 @tool(
@@ -27,8 +33,8 @@ CHAT_ONLY_TOOLS = ("brain.escalate", "missions.propose", "skills.request")
     description=(
         "Hand this question to a stronger reasoning model. Use only when the answer needs "
         "careful multi-step reasoning, analysis or planning you are not confident about. "
-        "Not for questions that need fresh information from the internet -- use "
-        "missions.propose for those."
+        "Not for questions that need a public page. Use web.search or web.fetch, "
+        "which run in this chat."
     ),
     parameters={
         "type": "object",

@@ -85,7 +85,16 @@ ApprovalHook = Callable[[str, dict[str, Any]], Awaitable[str | None]]
 
 class AgentRunner:
     def __init__(self, engines: EngineRouter | None = None) -> None:
-        self.engines = engines or EngineRouter()
+        # None follows the orchestrator's current router. A key saved in the
+        # UI is then visible to the next mission without rebuilding this runner.
+        self._engines = engines
+
+    def _router(self) -> EngineRouter:
+        if self._engines is not None:
+            return self._engines
+        from app.agent.orchestrator import orchestrator
+
+        return orchestrator.engines
 
     async def run(
         self,
@@ -149,7 +158,7 @@ class AgentRunner:
 
                 try:
                     completion = await asyncio.to_thread(
-                        self.engines.chat,
+                        self._router().chat,
                         messages=messages,
                         tools=schemas or None,
                         prefer=definition.model_preference,
@@ -161,6 +170,22 @@ class AgentRunner:
                 result.model = completion.model
                 result.prompt_tokens += completion.prompt_tokens
                 result.completion_tokens += completion.completion_tokens
+
+                # Echo never calls tools. A greeting can still be the degraded
+                # answer. Any other tool-using mission did not run, and storing
+                # the fallback text would mark it complete.
+                if (
+                    mission_id
+                    and schemas
+                    and completion.provider.lower() == "echo"
+                    and not _echo_greeting(objective)
+                ):
+                    result.text = (
+                        "No live model is configured, so this task did not run. "
+                        "Add a Groq or Gemini key and try again."
+                    )
+                    result.accepted = False
+                    break
 
                 # The call is already on the ledger. Stop before tools or another
                 # round so crossing the budget does not keep spending.
@@ -284,6 +309,14 @@ class AgentRunner:
             agent_id=definition.id,
             approval_id=approval_id,
         )
+
+
+def _echo_greeting(objective: str) -> bool:
+    """True when the echo engine's own greeting or mood reply is a real answer."""
+    lowered = objective.lower()
+    if lowered.startswith("mood check-in:"):
+        return True
+    return any(word in lowered for word in ("hi", "hello", "hey", "yo", "morning", "evening"))
 
 
 def _build_user_message(objective: str, context: str) -> str:

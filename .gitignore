@@ -33,5 +33,6 @@ nodes/**/node.json
 data/
 tmp/
 output/
+.migration-backups/
 *.zip
 drills/.state.json
