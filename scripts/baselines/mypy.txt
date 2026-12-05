@@ -223,6 +223,7 @@
 1	tests/test_trading_contract.py	attr-defined	"StrictModel" has no attribute "mode"
 1	tests/test_trading_contract.py	attr-defined	"StrictModel" has no attribute "schema_version"
 1	tests/test_trading_contract.py	attr-defined	"StrictModel" has no attribute "source_engine"
+1	tests/test_ui_happy_be_fix07.py	arg-type	Argument 1 to "getsource" has incompatible type "function"; expected Module | type[Any] | MethodType | FunctionType | TracebackType | FrameType | CodeType | Callable[..., Any]
 1	tests/test_usage.py	comparison-overlap	Non-overlapping identity check (left operand type: "Literal[MissionStatus.NEEDS_APPROVAL]", right operand type: "Literal[MissionStatus.FAILED]")
 1	tests/test_usage.py	no-untyped-call	Call to untyped function "_go" in typed context
 2	tests/test_usage.py	no-untyped-def	Function is missing a return type annotation

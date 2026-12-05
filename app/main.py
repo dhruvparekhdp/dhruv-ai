@@ -1757,10 +1757,13 @@ async def intake_project_workspace(
 ) -> dict[str, Any]:
     workspace = _project_workspace(workspace_id)
     try:
-        updated = (
-            workspace_intake.intake_local(workspace, req.local_path)
-            if req.local_path else workspace_intake.intake_public(workspace)
-        )
+        # intake runs git clone/checkout — keep the event loop free.
+        if req.local_path:
+            updated = await asyncio.to_thread(
+                workspace_intake.intake_local, workspace, req.local_path,
+            )
+        else:
+            updated = await asyncio.to_thread(workspace_intake.intake_public, workspace)
     except WorkspaceError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     return {"status": "success", "workspace": updated.describe()}
@@ -1770,7 +1773,8 @@ async def intake_project_workspace(
 async def diff_project_workspace(workspace_id: str, _: Guarded) -> dict[str, Any]:
     workspace = _project_workspace(workspace_id)
     try:
-        return {"status": "success", "diff": workspace_changes.workspace_diff(workspace)}
+        diff = await asyncio.to_thread(workspace_changes.workspace_diff, workspace)
+        return {"status": "success", "diff": diff}
     except WorkspaceError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
@@ -1781,7 +1785,10 @@ async def patch_project_workspace(
 ) -> dict[str, Any]:
     workspace = _project_workspace(workspace_id)
     try:
-        return {"status": "success", "patch": workspace_changes.apply_patch(workspace, req.diff)}
+        patch = await asyncio.to_thread(
+            workspace_changes.apply_patch, workspace, req.diff,
+        )
+        return {"status": "success", "patch": patch}
     except WorkspaceError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
@@ -1792,8 +1799,12 @@ async def check_project_workspace(
 ) -> dict[str, Any]:
     workspace = _project_workspace(workspace_id)
     try:
-        result = workspace_checks.run_check(
-            workspace, req.profile, network=req.network, preview=req.preview,
+        result = await asyncio.to_thread(
+            workspace_checks.run_check,
+            workspace,
+            req.profile,
+            network=req.network,
+            preview=req.preview,
         )
     except WorkspaceError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
@@ -1806,8 +1817,11 @@ async def repair_project_workspace(
 ) -> dict[str, Any]:
     workspace = _project_workspace(workspace_id)
     try:
-        result = workspace_repair.run_approved_checks(
-            workspace, req.profiles, network=req.network,
+        result = await asyncio.to_thread(
+            workspace_repair.run_approved_checks,
+            workspace,
+            req.profiles,
+            network=req.network,
         )
     except WorkspaceError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
@@ -1824,7 +1838,7 @@ async def project_workspace_activity(workspace_id: str, _: Guarded) -> dict[str,
 async def pause_project_workspace(workspace_id: str, _: Guarded) -> dict[str, Any]:
     workspace = _project_workspace(workspace_id)
     try:
-        updated = workspace_lifecycle.pause(workspace)
+        updated = await asyncio.to_thread(workspace_lifecycle.pause, workspace)
     except WorkspaceError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     return {"status": "success", "workspace": updated.describe()}
@@ -1834,7 +1848,7 @@ async def pause_project_workspace(workspace_id: str, _: Guarded) -> dict[str, An
 async def resume_project_workspace(workspace_id: str, _: Guarded) -> dict[str, Any]:
     workspace = _project_workspace(workspace_id)
     try:
-        updated = workspace_lifecycle.resume(workspace)
+        updated = await asyncio.to_thread(workspace_lifecycle.resume, workspace)
     except WorkspaceError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     return {"status": "success", "workspace": updated.describe()}
@@ -1844,7 +1858,7 @@ async def resume_project_workspace(workspace_id: str, _: Guarded) -> dict[str, A
 async def cancel_project_workspace(workspace_id: str, _: Guarded) -> dict[str, Any]:
     workspace = _project_workspace(workspace_id)
     try:
-        updated = workspace_lifecycle.cancel(workspace)
+        updated = await asyncio.to_thread(workspace_lifecycle.cancel, workspace)
     except WorkspaceError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     return {"status": "success", "workspace": updated.describe()}
@@ -1854,7 +1868,8 @@ async def cancel_project_workspace(workspace_id: str, _: Guarded) -> dict[str, A
 async def preview_project_workspace_cleanup(workspace_id: str, _: Guarded) -> dict[str, Any]:
     workspace = _project_workspace(workspace_id)
     try:
-        return {"status": "success", "cleanup": workspace_lifecycle.cleanup_preview(workspace)}
+        cleanup = await asyncio.to_thread(workspace_lifecycle.cleanup_preview, workspace)
+        return {"status": "success", "cleanup": cleanup}
     except WorkspaceError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
@@ -1865,7 +1880,10 @@ async def cleanup_project_workspace(
 ) -> dict[str, Any]:
     workspace = _project_workspace(workspace_id)
     try:
-        return {"status": "success", **workspace_lifecycle.cleanup(workspace, confirm=req.confirm)}
+        cleaned = await asyncio.to_thread(
+            workspace_lifecycle.cleanup, workspace, confirm=req.confirm,
+        )
+        return {"status": "success", **cleaned}
     except WorkspaceError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
