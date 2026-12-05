@@ -12,7 +12,9 @@ _CALC = re.compile(
     r"(?i)^\s*(?:what(?:'s| is)|calculate|compute)\s+(.+?)\s*\??\s*$"
 )
 _BARE = re.compile(r"^\s*[0-9(][0-9.+\-*/%()\s]*$")
-_MEMORY = re.compile(r"(?i)^\s*what(?:'s| is) my ([a-z][a-z0-9 ]{0,40})\s*\??\s*$")
+_MEMORY = re.compile(
+    r"(?i)^\s*what(?:'s| is) (my|the project) ([a-z][a-z0-9 _-]{0,40})\s*\??\s*$"
+)
 def _add(left: float, right: float) -> float:
     return left + right
 
@@ -108,17 +110,27 @@ def _memory(prompt: str) -> DirectAnswer | None:
     match = _MEMORY.match(prompt)
     if match is None:
         return None
-    key = " ".join(match.group(1).split())
-    try:
-        rows = memory_store.read("user", key)
-    except Exception:  # noqa: BLE001 - a lookup failure must not invent a fact
-        return None
-    if len(rows) != 1:
-        return None
-    row = rows[0]
-    if row.get("sensitivity") == "private":
-        return None
-    return DirectAnswer(
-        f"Stored fact {row['entry_id']}: {row['value']}",
-        "stored_memory",
-    )
+    prefix = match.group(1).lower()
+    key = " ".join(match.group(2).split())
+    lookups: list[tuple[str, str]]
+    if prefix == "the project":
+        lookups = [("project", key)]
+    else:
+        lookups = [("user", key), ("project", key)]
+        if key.lower().startswith("project ") and len(key) > len("project "):
+            lookups.append(("project", key[len("project "):].strip()))
+    for scope, candidate_key in lookups:
+        try:
+            rows = memory_store.read(scope, candidate_key)
+        except Exception:  # noqa: BLE001 - a lookup failure must not invent a fact
+            return None
+        if len(rows) != 1:
+            continue
+        row = rows[0]
+        if row.get("sensitivity") == "private":
+            return None
+        return DirectAnswer(
+            f"Stored fact {row['entry_id']}: {row['value']}",
+            "stored_memory",
+        )
+    return None

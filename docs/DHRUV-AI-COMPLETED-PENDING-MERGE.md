@@ -49,6 +49,7 @@ These files were dirty or untracked and were not edited, staged, or committed by
 | S2 persistent chats and groups | `app/core/telemetry.py`, `app/main.py`, `tests/test_s2_persistent_chats.py` | SQLite `pytest -q tests/test_s2_persistent_chats.py`: 4 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s2-persistent-chats` | Integrated into `integrate/s1-s7`. Not deployed. |
 | S3 all pages and primary controls | `tests/test_s3_pages_controls.py` | SQLite `pytest -q tests/test_s3_pages_controls.py`: 66 passed. Ruff and mypy baselines match. Playwright browser run pending. | `sprint/s3-pages-controls` | Opened. Not merged. Not deployed. Not owner-tested. |
 | S4 import memory hardening | `app/imports/claude_export.py`, `app/imports/datasets.py`, `tests/test_s4_import_memory.py` | SQLite `pytest -q tests/test_s4_import_memory.py`: 11 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s4-import-memory` | Opened. Not merged. Not deployed. Not owner-tested. |
+| S5 brain search and local-first memory lookup | `app/brain/direct.py`, `tests/test_s5_brain_search.py` | SQLite `pytest -q tests/test_s5_brain_search.py`: 20 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s5-brain-search` | Opened. Not merged. Not deployed. Not owner-tested. |
 
 ## Separate Codex snapshot
 
