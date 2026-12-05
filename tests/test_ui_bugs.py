@@ -42,6 +42,22 @@ def test_ui_bug_02_url_inputs_dark_and_empty_create_validation() -> None:
     assert "Mission id and task id are required." in js or "Enter a mission id" in js
 
 
+def test_ui_bug_05_missions_error_controls_limit_and_empty() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    assert "/api/v1/missions?limit=25" in js or 'missions?limit=25' in js
+    assert "/cancel" in js
+    assert "Retry" in js
+    assert "No missions yet" in js or "no missions" in js.lower()
+    assert "mission.error" in js or "mission?.error" in js or "full.error" in js or "error)" in js
+    # Prefer parallel detail fetches over serial await-in-loop N+1.
+    assert "Promise.all" in js
+    render = re.search(r"function renderMission\(mission\) \{(?P<body>.*?)\n  \}", js, re.S)
+    assert render
+    body = render.group("body")
+    assert "error" in body
+    assert "Cancel" in body
+
+
 def test_ui_bug_04_chat_ux_reload_loading_feedback_and_echo() -> None:
     css = STYLES.read_text(encoding="utf-8")
     js = APP_JS.read_text(encoding="utf-8")

@@ -477,14 +477,28 @@
   async function refreshMissions() {
     let anyActive = false;
     try {
-      const list = await api("/api/v1/missions?limit=5");
+      const list = await api("/api/v1/missions?limit=25");
       $("mission-nav-count").textContent = list.missions.length ? String(list.missions.length) : "";
       el.missionList.innerHTML = "";
-
-      for (const summary of list.missions) {
-        const full = await api(`/api/v1/missions/${encodeURIComponent(summary.mission_id)}`);
-        if (ACTIVE_STATUSES.has(full.status)) anyActive = true;
-        el.missionList.appendChild(renderMission(full));
+      if (!list.missions.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "No missions yet. Give Jarvis a goal above to start one.";
+        el.missionList.appendChild(empty);
+      } else {
+        const details = await Promise.all(
+          list.missions.map((summary) =>
+            api(`/api/v1/missions/${encodeURIComponent(summary.mission_id)}`).catch((err) => ({
+              ...summary,
+              error: summary.error || err.message,
+              tasks: summary.tasks || [],
+            }))
+          )
+        );
+        for (const full of details) {
+          if (ACTIVE_STATUSES.has(full.status)) anyActive = true;
+          el.missionList.appendChild(renderMission(full));
+        }
       }
     } catch (err) {
       pushLog("error", `Could not load missions: ${err.message}`);
@@ -714,13 +728,21 @@
       mission.tasks.forEach((task) => {
         const row = document.createElement("div");
         row.className = `task ${(task.status || "").toLowerCase()}`;
+        const taskError = task.error ? ` — ${task.error}` : "";
         row.innerHTML =
           `<span class="task-dot"></span>` +
           `<span class="agent">${escapeHtml(task.agent_id)}</span>` +
-          `<span>${escapeHtml(task.objective)}</span>`;
+          `<span>${escapeHtml(task.objective)}${escapeHtml(taskError)}</span>`;
         list.appendChild(row);
       });
       node.appendChild(list);
+    }
+
+    if (mission.error) {
+      const err = document.createElement("div");
+      err.className = "mission-error";
+      err.textContent = mission.error;
+      node.appendChild(err);
     }
 
     if (mission.summary) {
@@ -729,6 +751,83 @@
       summary.textContent = mission.summary;
       node.appendChild(summary);
     }
+
+    const actions = document.createElement("div");
+    actions.className = "mission-actions";
+    if (ACTIVE_STATUSES.has(mission.status)) {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "ghost danger";
+      cancel.textContent = "Cancel";
+      cancel.addEventListener("click", async () => {
+        cancel.disabled = true;
+        try {
+          await api(`/api/v1/missions/${encodeURIComponent(mission.mission_id)}/cancel`, {
+            method: "POST",
+          });
+          pushLog("mission", `Cancelled ${mission.mission_id}`);
+          refreshMissions();
+        } catch (err) {
+          cancel.disabled = false;
+          pushLog("error", `Cancel failed: ${err.message}`);
+        }
+      });
+      actions.appendChild(cancel);
+    }
+    if (mission.status === "FAILED" || mission.status === "CANCELLED") {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "ghost";
+      retry.textContent = "Retry";
+      retry.addEventListener("click", async () => {
+        retry.disabled = true;
+        try {
+          await api("/api/v1/missions", {
+            method: "POST",
+            body: { session_id: sessionId, goal: mission.goal },
+          });
+          pushLog("mission", `Retrying goal: ${mission.goal}`);
+          refreshMissions();
+          startMissionPolling();
+        } catch (err) {
+          retry.disabled = false;
+          pushLog("error", `Retry failed: ${err.message}`);
+        }
+      });
+      actions.appendChild(retry);
+    }
+    const details = document.createElement("button");
+    details.type = "button";
+    details.className = "ghost";
+    details.textContent = "Details";
+    const detailBox = document.createElement("pre");
+    detailBox.className = "mission-detail hidden";
+    details.addEventListener("click", async () => {
+      if (!detailBox.classList.contains("hidden")) {
+        detailBox.classList.add("hidden");
+        details.textContent = "Details";
+        return;
+      }
+      details.disabled = true;
+      try {
+        const data = await api(
+          `/api/v1/missions/${encodeURIComponent(mission.mission_id)}/messages`
+        );
+        detailBox.textContent = (data.messages || [])
+          .map((msg) => `${msg.sender || "?"} → ${msg.receiver || "?"}: ${msg.action || ""} ${msg.payload ? JSON.stringify(msg.payload) : ""}`)
+          .join("\n") || "No audited messages for this mission.";
+        detailBox.classList.remove("hidden");
+        details.textContent = "Hide details";
+      } catch (err) {
+        detailBox.textContent = err.message;
+        detailBox.classList.remove("hidden");
+      } finally {
+        details.disabled = false;
+      }
+    });
+    actions.appendChild(details);
+    if (actions.childNodes.length) node.appendChild(actions);
+    node.appendChild(detailBox);
     return node;
   }
 
