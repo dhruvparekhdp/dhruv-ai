@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import json
-import logging
 from typing import Any
-
-import pytest
+from unittest.mock import patch
 
 from app.agents.runner import AgentRunner
 from app.missions.models import Budget
@@ -18,16 +16,14 @@ def _plan_json(tasks: list[dict[str, Any]], notes: str = "") -> str:
     return json.dumps({"tasks": tasks, "notes": notes})
 
 
-async def test_cyclic_plan_falls_back_to_single_task(
-    agents: Any, caplog: pytest.LogCaptureFixture
-) -> None:
+async def test_cyclic_plan_falls_back_to_single_task(agents: Any) -> None:
     router, _ = scripted_router([
         text_result(_plan_json([
             {"id": "t1", "agent": "research", "objective": "A", "depends_on": ["t2"]},
             {"id": "t2", "agent": "research", "objective": "B", "depends_on": ["t1"]},
         ]))
     ])
-    with caplog.at_level(logging.WARNING, logger="jarvis.planner"):
+    with patch("app.missions.planner.log.warning") as warn:
         tasks, notes = await plan_mission(
             mission_id="msn_1",
             goal="Do the thing",
@@ -37,7 +33,8 @@ async def test_cyclic_plan_falls_back_to_single_task(
     assert len(tasks) == 1
     assert tasks[0].objective == "Do the thing"
     assert "cycle" in notes.lower() or "invalid" in notes.lower() or "validat" in notes.lower()
-    assert any("validat" in r.message.lower() or "cycle" in r.message.lower() for r in caplog.records)
+    assert warn.called
+    assert any("validat" in str(call).lower() or "cycle" in str(call).lower() for call in warn.call_args_list)
 
 
 async def test_excessive_depth_falls_back_to_single_task(agents: Any) -> None:

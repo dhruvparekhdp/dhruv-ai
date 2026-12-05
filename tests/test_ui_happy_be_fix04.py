@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -52,7 +51,7 @@ async def test_run_alert_evaluation_with_empty_snapshots_is_honest() -> None:
 
 
 @pytest.mark.asyncio
-async def test_run_watcher_job_logs_telegram_failures(caplog: pytest.LogCaptureFixture) -> None:
+async def test_run_watcher_job_logs_telegram_failures() -> None:
     with (
         patch(
             "app.schedule.jobs.run_watchers",
@@ -62,12 +61,13 @@ async def test_run_watcher_job_logs_telegram_failures(caplog: pytest.LogCaptureF
             "app.schedule.jobs.telegram_channel.send_owner_text",
             new=AsyncMock(side_effect=RuntimeError("telegram down")),
         ),
-        caplog.at_level(logging.WARNING, logger="jarvis.schedule"),
+        patch("app.schedule.jobs.log.warning") as warn,
     ):
         result = await schedule_jobs.run_watcher_job()
 
     assert result["alerts"] == ["watcher fired"]
-    assert any("telegram" in r.message.lower() or "watcher" in r.message.lower() for r in caplog.records)
+    assert warn.called
+    assert any("telegram" in str(call).lower() or "watcher" in str(call).lower() for call in warn.call_args_list)
 
 
 def test_record_batch_is_file_alerts_alias() -> None:
