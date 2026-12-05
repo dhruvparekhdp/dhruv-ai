@@ -42,6 +42,19 @@ def test_ui_bug_02_url_inputs_dark_and_empty_create_validation() -> None:
     assert "Mission id and task id are required." in js or "Enter a mission id" in js
 
 
+def test_ui_bug_06_sidebar_pills_sync_and_module_count() -> None:
+    html = INDEX.read_text(encoding="utf-8")
+    css = STYLES.read_text(encoding="utf-8")
+    js = APP_JS.read_text(encoding="utf-8")
+    assert "/ 14 MODULES" in html or "/ 14 modules" in html.lower()
+    assert re.search(r"\.nav-count:empty\s*\{[^}]*display:\s*none", css, re.S)
+    # Sidebar active state must update for data-go-page and hash/in-page links.
+    assert "data-page-target" in js and "data-go-page" in js
+    assert 'button.classList.toggle("active"' in js or "classList.toggle(\"active\"" in js
+    pages = set(re.findall(r'data-page-target="([^"]+)"', html))
+    assert len(pages) == 14
+
+
 def test_ui_bug_05_missions_error_controls_limit_and_empty() -> None:
     js = APP_JS.read_text(encoding="utf-8")
     assert "/api/v1/missions?limit=25" in js or 'missions?limit=25' in js

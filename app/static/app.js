@@ -115,6 +115,16 @@
   document.querySelectorAll("[data-go-page]").forEach((button) => {
     button.addEventListener("click", () => setPage(button.dataset.goPage));
   });
+  // Brand / hash links and the live-telemetry icon must keep the sidebar
+  // [active] marker in sync with the visible page.
+  document.querySelectorAll('a[href^="#"]').forEach((link) => {
+    link.addEventListener("click", (event) => {
+      const page = (link.getAttribute("href") || "").slice(1);
+      if (!validPages.has(page)) return;
+      event.preventDefault();
+      setPage(page);
+    });
+  });
   window.addEventListener("hashchange", () => setPage(location.hash.slice(1), false));
   setPage(validPages.has(location.hash.slice(1)) ? location.hash.slice(1) : "overview", false);
 

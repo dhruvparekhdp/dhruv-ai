@@ -506,6 +506,7 @@ body::before {
 .nav-item.active { color: #dffaff; background: linear-gradient(90deg, rgba(48, 196, 224, .14), rgba(48, 196, 224, .035)); border-color: rgba(73, 218, 239, .18); box-shadow: inset 2px 0 #4fe0f2, 0 0 20px rgba(24, 174, 201, .045); }
 .nav-icon { width: 18px; color: #63dcef; text-align: center; font-size: 15px; }
 .nav-count { margin-left: auto; min-width: 18px; padding: 2px 5px; border-radius: 10px; background: rgba(255, 194, 107, .15); color: var(--warn); text-align: center; font-size: 10px; }
+.nav-count:empty { display: none; }
 .sidebar-bottom { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 14px 10px 3px; border-top: 1px solid var(--border); color: #627d91; font-size: 8px; letter-spacing: .12em; }
 .sidebar-version { margin-left: auto; color: #415a70; }
 .status-pip { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 9px rgba(101, 224, 176, .7); animation: statusPulse 2.8s ease-in-out infinite; }
