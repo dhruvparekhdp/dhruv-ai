@@ -980,7 +980,12 @@
                 pushLog("approval", `${approval.tool_name} ${approve ? "approved" : "denied"}`);
                 refreshApprovals();
               } catch (err) {
+                actions.querySelectorAll("button").forEach((b) => (b.disabled = false));
                 pushLog("error", err.message);
+                el.approvalList.insertAdjacentHTML(
+                  "afterbegin",
+                  `<div class="empty-state">${escapeHtml(err.message)}</div>`,
+                );
               }
             });
             actions.appendChild(btn);
@@ -990,7 +995,12 @@
         el.approvalList.appendChild(node);
       });
       el.approvals.classList.remove("hidden");
-    } catch (_) { /* approvals are best-effort */ }
+    } catch (err) {
+      pushLog("error", `Could not load approvals: ${err.message}`);
+      el.approvalList.innerHTML =
+        `<div class="empty-state">Could not load approvals: ${escapeHtml(err.message)}</div>`;
+      el.approvals.classList.remove("hidden");
+    }
   }
 
   // ----------------------------------------------------- system workspaces

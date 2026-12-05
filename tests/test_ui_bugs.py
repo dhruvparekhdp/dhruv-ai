@@ -42,6 +42,22 @@ def test_ui_bug_02_url_inputs_dark_and_empty_create_validation() -> None:
     assert "Mission id and task id are required." in js or "Enter a mission id" in js
 
 
+def test_ui_bug_10_approvals_reenable_and_show_errors() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    approve = re.search(
+        r'btn\.addEventListener\("click", async \(\) => \{(?P<body>[\s\S]*?)\}\);\s*actions\.appendChild\(btn\)',
+        js,
+    )
+    assert approve, "approval button handler missing"
+    body = approve.group("body")
+    assert "catch" in body
+    assert "disabled = false" in body
+    refresh = re.search(r"async function refreshApprovals\(\) \{(?P<body>.*?)\n  \}", js, re.S)
+    assert refresh
+    assert "catch (_)" not in refresh.group("body")
+    assert "pushLog" in refresh.group("body") or "err.message" in refresh.group("body")
+
+
 def test_ui_bug_09_agency_refresh_after_auth_only() -> None:
     js = APP_JS.read_text(encoding="utf-8")
     # Top-level eager call removed; route + boot remain.
