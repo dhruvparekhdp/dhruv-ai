@@ -36,6 +36,7 @@ _TABLES = (
     "memory_candidates", "episodes", "procedures", "memory_entries",
     "nodes", "node_enrolments", "todos", "todo_tracks",
     "device_reports", "skill_requests", "channel_state", "auth_settings",
+    "provider_secrets",
     "watcher_checks", "watchers", "schedule_jobs",
     # Agency tables. CASCADE makes order irrelevant on Postgres; children are
     # listed first anyway so a future drop without CASCADE still works.
