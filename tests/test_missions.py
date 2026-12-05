@@ -86,17 +86,20 @@ async def test_planner_naming_an_unknown_agent_is_corrected(agents) -> None:
     assert tasks[0].agent_id == "assistant"     # coerced to the default, not invented
 
 
-async def test_cyclic_plan_is_flattened_rather_than_deadlocking(agents) -> None:
+async def test_cyclic_plan_falls_back_to_single_task(agents) -> None:
     router, _ = scripted_router([
         text_result(_plan_json([
             {"id": "t1", "agent": "research", "objective": "A", "depends_on": ["t2"]},
             {"id": "t2", "agent": "research", "objective": "B", "depends_on": ["t1"]},
         ]))
     ])
-    tasks, _ = await plan_mission(
+    tasks, notes = await plan_mission(
         mission_id="msn_1", goal="x", runner=AgentRunner(router), budget=Budget()
     )
-    assert all(not t.depends_on for t in tasks)   # cycle broken, mission can run
+    # validate_plan refuses cycles; degrade to one honest task rather than a broken graph.
+    assert len(tasks) == 1
+    assert tasks[0].objective == "x"
+    assert "invalid" in notes
 
 
 async def test_planner_respects_max_tasks(agents) -> None:
