@@ -83,6 +83,30 @@ def test_ui_feat_04_safe_markdown_contract() -> None:
     assert ".md-code" in css
 
 
+def test_ui_feat_05_workshop_fleet_and_skill_requests() -> None:
+    html = INDEX.read_text(encoding="utf-8")
+    js = APP_JS.read_text(encoding="utf-8")
+
+    assert 'id="workshop-list"' in html
+    assert 'id="workshop-refresh"' in html
+    assert 'id="skill-request-list"' in html
+    assert "/api/v1/project-workspaces?task_id=" in js
+    assert "/intake" in js
+    assert "/patch" in js
+    assert "/repair" in js
+    assert "/pause" in js
+    assert "/resume" in js
+    assert "/cleanup" in js
+    assert "/grants/" in js and "revoke" in js
+    assert "/api/v1/nodes/" in js and "/trust" in js
+    assert re.search(
+        r'/api/v1/nodes/\$\{encodeURIComponent\([^)]+\)\}[`\'"],\s*\{\s*method:\s*"DELETE"',
+        js,
+    )
+    assert "/api/v1/skill-requests" in js
+    assert "refreshSkillRequests" in js
+
+
 def test_ui_feat_04_markdown_escapes_xss_fixture() -> None:
     """Execute the shipped renderer in Node to prove XSS fixtures stay inert."""
     import json

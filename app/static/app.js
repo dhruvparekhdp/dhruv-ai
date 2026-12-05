@@ -34,6 +34,7 @@
     missionForm: $("mission-form"), missionInput: $("mission-input"), missionList: $("mission-list"),
     workshopForm: $("workshop-form"), workshopMission: $("workshop-mission"),
     workshopTask: $("workshop-task"), workshopUrl: $("workshop-url"),
+    workshopList: $("workshop-list"), workshopRefresh: $("workshop-refresh"),
     workshopGrants: $("workshop-grants"), workshopDetail: $("workshop-detail"),
     taskForm: $("task-form"), taskTitle: $("task-title"), taskDue: $("task-due"), taskList: $("task-list"),
     alertList: $("alert-list"),
@@ -111,7 +112,7 @@
     if (page === "memory") loadMemory();
     if (page === "alerts") { refreshAlerts(); refreshAdapters(); }
     if (page === "fleet") { refreshFleet(); refreshDevices(); }
-    if (page === "agents") { refreshAgents(); refreshTools(); }
+    if (page === "agents") { refreshAgents(); refreshTools(); refreshSkillRequests(); }
     if (page === "insights") refreshUsage();
     if (page === "providers") refreshProviderStatus();
     if (page === "agency" && token) refreshAgency();
@@ -782,58 +783,135 @@
     el.workshopDetail.textContent = text;
   }
 
-  async function workshopPost(path, body) {
+  async function workshopPost(path, body = {}) {
     return api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}${path}`, {
       method: "POST", body,
     });
   }
 
-  function workshopButton(label, onClick) {
+  function workshopButton(label, onClick, danger = false) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "ghost";
+    button.className = danger ? "ghost danger" : "ghost";
     button.textContent = label;
     button.addEventListener("click", onClick);
     return button;
   }
 
-  function renderWorkshopActions() {
+  async function refreshWorkshopGrants() {
+    if (!workshopId) return;
+    try {
+      const data = await api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/grants`);
+      (data.grants || []).filter((grant) => !Number(grant.revoked)).forEach((grant) => {
+        const label = `Revoke ${grant.category || grant.grant_id}`;
+        el.workshopGrants.appendChild(workshopButton(label, async () => {
+          try {
+            await workshopPost(`/grants/${encodeURIComponent(grant.grant_id)}/revoke`, {});
+            workshopNote(`Revoked ${grant.grant_id}.`);
+            await renderWorkshopActions();
+          } catch (err) {
+            workshopNote(err.message);
+          }
+        }, true));
+      });
+    } catch (err) {
+      workshopNote(`Grants unavailable: ${err.message}`);
+    }
+  }
+
+  async function renderWorkshopActions() {
     el.workshopGrants.innerHTML = "";
+    if (!workshopId) {
+      workshopNote("Select or create a workspace to enable controls.");
+      return;
+    }
     ["repository_read", "workspace_write", "build_test"].forEach((category) => {
-      el.workshopGrants.appendChild(workshopButton(category, async () => {
+      el.workshopGrants.appendChild(workshopButton(`Grant ${category}`, async () => {
         try {
           await workshopPost("/grants", { category });
           workshopNote(`Granted ${category}.`);
+          await renderWorkshopActions();
         } catch (err) {
           workshopNote(err.message);
         }
       }));
     });
-    el.workshopGrants.appendChild(workshopButton("Inspect", async () => {
-      try {
-        const data = await api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/inspect`);
-        workshopNote(JSON.stringify(data.inspection, null, 2));
-      } catch (err) {
-        workshopNote(err.message);
-      }
-    }));
-    el.workshopGrants.appendChild(workshopButton("Diff", async () => {
-      try {
-        const data = await api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/diff`);
-        workshopNote(JSON.stringify(data.diff, null, 2));
-      } catch (err) {
-        workshopNote(err.message);
-      }
-    }));
-    el.workshopGrants.appendChild(workshopButton("Check", async () => {
-      try {
-        const data = await workshopPost("/checks", { profile: "python-compile" });
-        workshopNote(JSON.stringify(data.check, null, 2));
-      } catch (err) {
-        workshopNote(err.message);
-      }
-    }));
+    const actions = [
+      ["Intake", async () => workshopPost("/intake", {})],
+      ["Inspect", async () => api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/inspect`)],
+      ["Diff", async () => api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/diff`)],
+      ["Patch…", async () => {
+        const diff = window.prompt("Unified diff to apply");
+        if (diff === null) return null;
+        return workshopPost("/patch", { diff });
+      }],
+      ["Check", async () => workshopPost("/checks", { profile: "python-compile" })],
+      ["Repair", async () => workshopPost("/repair", { profiles: ["python-compile"] })],
+      ["Pause", async () => workshopPost("/pause", {})],
+      ["Resume", async () => workshopPost("/resume", {})],
+      ["Cancel", async () => workshopPost("/cancel", {})],
+      ["Cleanup preview", async () => api(`/api/v1/project-workspaces/${encodeURIComponent(workshopId)}/cleanup`)],
+      ["Cleanup", async () => {
+        if (!window.confirm("Confirm workspace cleanup?")) return null;
+        return workshopPost("/cleanup", { confirm: true });
+      }],
+    ];
+    actions.forEach(([label, runner]) => {
+      el.workshopGrants.appendChild(workshopButton(label, async () => {
+        try {
+          const data = await runner();
+          if (data == null) return;
+          workshopNote(JSON.stringify(data, null, 2));
+          await loadWorkshopList();
+        } catch (err) {
+          workshopNote(err.message);
+        }
+      }, label === "Cancel" || label === "Cleanup"));
+    });
+    await refreshWorkshopGrants();
   }
+
+  async function selectWorkshop(workspace) {
+    workshopId = workspace.workspace_id;
+    workshopNote(`Selected ${workshopId} · state ${workspace.state}.`);
+    if (workspace.mission_id) el.workshopMission.value = workspace.mission_id;
+    if (workspace.task_id) el.workshopTask.value = workspace.task_id;
+    await renderWorkshopActions();
+    await loadWorkshopList();
+  }
+
+  async function loadWorkshopList() {
+    if (!el.workshopList) return;
+    const taskId = el.workshopTask.value.trim();
+    if (!taskId) {
+      el.workshopList.replaceChildren(emptyState("Enter a task id, then List, to load workspaces for that task."));
+      return;
+    }
+    try {
+      const data = await api(`/api/v1/project-workspaces?task_id=${encodeURIComponent(taskId)}`);
+      const rows = data.workspaces || [];
+      el.workshopList.replaceChildren();
+      if (!rows.length) {
+        el.workshopList.appendChild(emptyState("No project workspaces for this task yet."));
+        return;
+      }
+      rows.forEach((workspace) => {
+        const row = moduleRow(
+          workspace.workspace_id,
+          `${workspace.state || "unknown"} · mission ${workspace.mission_id || "—"}`,
+          String(workspace.state || "READY").toUpperCase(),
+          workspace.workspace_id === workshopId ? "" : "offline",
+        );
+        row.style.cursor = "pointer";
+        row.addEventListener("click", () => selectWorkshop(workspace));
+        el.workshopList.appendChild(row);
+      });
+    } catch (err) {
+      el.workshopList.replaceChildren(emptyState(`Workspace list unavailable: ${err.message}`));
+    }
+  }
+
+  el.workshopRefresh?.addEventListener("click", loadWorkshopList);
 
   el.workshopForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -854,7 +932,8 @@
       });
       workshopId = created.workspace.workspace_id;
       workshopNote(`Workspace ${workshopId} is ${created.workspace.state}. Nothing has been cloned or run.`);
-      renderWorkshopActions();
+      await renderWorkshopActions();
+      await loadWorkshopList();
     } catch (err) {
       workshopNote(err.message);
     }
@@ -1292,8 +1371,55 @@
       if (!data.nodes.length) list.appendChild(emptyState("No worker nodes enrolled yet. Jarvis is running on this host."));
       (data.nodes || []).forEach((node) => {
         const capabilities = (node.capabilities || []).join(" · ") || "No capabilities reported";
-        const trust = node.untrusted_ok ? " · sandbox enabled" : " · sandbox not enabled";
-        list.appendChild(moduleRow(node.name || node.node_id, `${node.platform} · ${capabilities}${trust}`, node.connected ? "ONLINE" : "OFFLINE", node.connected ? "" : "offline"));
+        const trust = node.untrusted_ok ? "sandbox enabled" : "sandbox not enabled";
+        const row = moduleRow(
+          node.name || node.node_id,
+          `${node.platform || "unknown"} · ${capabilities} · ${trust}`,
+          node.connected ? "ONLINE" : "OFFLINE",
+          node.connected ? "" : "offline",
+        );
+        const actions = document.createElement("div");
+        actions.className = "fleet-actions";
+        const trustBtn = document.createElement("button");
+        trustBtn.type = "button";
+        trustBtn.className = "ghost";
+        trustBtn.textContent = node.untrusted_ok ? "Revoke trust" : "Trust sandbox";
+        trustBtn.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          const next = !node.untrusted_ok;
+          const confirmMsg = next
+            ? `Allow ${node.name || node.node_id} to run untrusted model-generated code?`
+            : `Remove untrusted-code trust from ${node.name || node.node_id}?`;
+          if (!window.confirm(confirmMsg)) return;
+          try {
+            await api(`/api/v1/nodes/${encodeURIComponent(node.node_id)}/trust`, {
+              method: "POST",
+              body: { untrusted_ok: next },
+            });
+            refreshFleet();
+          } catch (err) {
+            pushLog("error", err.message);
+            window.alert(err.message);
+          }
+        });
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "ghost danger";
+        deleteBtn.textContent = "Delete";
+        deleteBtn.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          if (!window.confirm(`Delete node ${node.name || node.node_id}? Its secret stops working immediately.`)) return;
+          try {
+            await api(`/api/v1/nodes/${encodeURIComponent(node.node_id)}`, { method: "DELETE" });
+            refreshFleet();
+          } catch (err) {
+            pushLog("error", err.message);
+            window.alert(err.message);
+          }
+        });
+        actions.append(trustBtn, deleteBtn);
+        row.appendChild(actions);
+        list.appendChild(row);
       });
     } catch (err) { list.replaceChildren(emptyState(`Node registry unavailable: ${err.message}`)); }
   }
@@ -1344,12 +1470,63 @@
     } catch (err) { list.replaceChildren(emptyState(`Tool registry unavailable: ${err.message}`)); }
   }
 
+  async function refreshSkillRequests() {
+    const list = $("skill-request-list");
+    if (!list) return;
+    try {
+      const data = await api("/api/v1/skill-requests");
+      const rows = data.requests || [];
+      list.replaceChildren();
+      if (!rows.length) {
+        list.appendChild(emptyState("No skill gaps filed yet. Chat records them when a capability is missing."));
+        return;
+      }
+      rows.forEach((request) => {
+        const row = moduleRow(
+          request.skill || request.request_id,
+          `${request.need || request.reason || "No detail"} · hit ${request.times_hit || 1}×`,
+          String(request.status || "open").toUpperCase(),
+          request.status === "open" ? "warn" : "",
+        );
+        const actions = document.createElement("div");
+        actions.className = "fleet-actions";
+        ["planned", "done", "dismissed", "open"].forEach((status) => {
+          if (status === request.status) return;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "ghost";
+          btn.textContent = status;
+          btn.addEventListener("click", async () => {
+            try {
+              await api(`/api/v1/skill-requests/${encodeURIComponent(request.request_id)}`, {
+                method: "PATCH",
+                body: { status },
+              });
+              refreshSkillRequests();
+            } catch (err) {
+              pushLog("error", err.message);
+              window.alert(err.message);
+            }
+          });
+          actions.appendChild(btn);
+        });
+        row.appendChild(actions);
+        list.appendChild(row);
+      });
+    } catch (err) {
+      list.replaceChildren(emptyState(`Skill requests unavailable: ${err.message}`));
+    }
+  }
+
   document.querySelectorAll("[data-module-tab]").forEach((tab) => {
     tab.addEventListener("click", () => {
       document.querySelectorAll("[data-module-tab]").forEach((item) => item.classList.toggle("active", item === tab));
-      const tools = tab.dataset.moduleTab === "tools";
-      $("agent-list").classList.toggle("hidden", tools);
-      $("tool-list").classList.toggle("hidden", !tools);
+      const which = tab.dataset.moduleTab;
+      $("agent-list").classList.toggle("hidden", which !== "agents");
+      $("tool-list").classList.toggle("hidden", which !== "tools");
+      const skills = $("skill-request-list");
+      if (skills) skills.classList.toggle("hidden", which !== "skills");
+      if (which === "skills") refreshSkillRequests();
     });
   });
 
@@ -2450,6 +2627,7 @@
       refreshAdapters();
       refreshAgents();
       refreshTools();
+      refreshSkillRequests();
       refreshUsage();
       refreshProviderStatus();
       if (activePage === "agency") refreshAgency();

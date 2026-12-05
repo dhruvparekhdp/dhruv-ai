@@ -408,6 +408,8 @@ button.ghost {
 }
 
 .workshop-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.fleet-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; width: 100%; }
+.fleet-actions .ghost { width: auto; padding: 6px 10px; font-size: 11px; }
 .workshop-detail {
   margin-top: 12px;
   max-height: 280px;
