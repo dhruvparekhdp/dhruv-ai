@@ -40,3 +40,22 @@ def test_ui_bug_02_url_inputs_dark_and_empty_create_validation() -> None:
     )
     assert "Create a brand name before submitting." in js or "Enter a brand name" in js
     assert "Mission id and task id are required." in js or "Enter a mission id" in js
+
+
+def test_ui_bug_03_greeting_deferred_until_after_auth() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    # start() must not probe /api/v1/greeting before a token exists; boot()
+    # is the only place that loads greeting after unlock/login.
+    start_match = re.search(
+        r"async function start\(\) \{(?P<body>.*?)\n  \}",
+        js,
+        re.S,
+    )
+    assert start_match, "start() not found"
+    start_body = start_match.group("body")
+    assert 'api("/api/v1/greeting")' not in start_body
+    assert "auth_enabled" in start_body
+    assert "showLock" in start_body
+    assert re.search(r"if\s*\(\s*!token\s*\)", start_body)
+    boot_match = re.search(r"async function boot\(\) \{(?P<body>.*?)\n  \}", js, re.S)
+    assert boot_match and 'api("/api/v1/greeting")' in boot_match.group("body")

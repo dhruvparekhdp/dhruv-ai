@@ -1748,16 +1748,31 @@
         localStorage.removeItem(PASSCODE_KEY);
       }
     }
-    // Probe auth: the loopback dev exception lets anyone through, in which
-    // case the lock screen would be pointless friction.
+    // Never probe /api/v1/greeting before auth — that paints a 401 on every
+    // cold load. Use public /health.auth_enabled for the loopback exception
+    // (no passcode configured) so the lock screen stays out of the way.
+    if (!token) {
+      try {
+        const healthRes = await fetch("/health");
+        if (!healthRes.ok) throw new Error(`Health check failed (${healthRes.status})`);
+        const health = await healthRes.json();
+        if (health.auth_enabled) {
+          showLock();
+          return;
+        }
+      } catch (err) {
+        el.app.classList.remove("hidden");
+        el.subtitle.textContent = `Couldn't connect: ${err.message}`;
+        return;
+      }
+    }
     try {
-      await api("/api/v1/greeting");
       el.app.classList.remove("hidden");
       await boot();
     } catch (err) {
       if (err.unauthorized) {
         clearToken();
-        showLock();
+        showLock("Session expired — enter your passcode.");
       } else if (err.locked) {
         showLock(err.message);
       } else {
