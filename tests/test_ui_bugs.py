@@ -42,6 +42,20 @@ def test_ui_bug_02_url_inputs_dark_and_empty_create_validation() -> None:
     assert "Mission id and task id are required." in js or "Enter a mission id" in js
 
 
+def test_ui_bug_07_provider_view_copy_clear_gated_on_key() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    assert "item.configured" in js
+    assert 'provider-form-status").style.color = ""' in js or "provider-form-status').style.color = ''" in js
+    assert "providerEndpoint.value" in js and "providerModel.value" in js
+    assert "providerProtocol.value" in js
+    assert "provider-custom-name" in js
+    # View/Copy/Clear should only be appended when a key exists.
+    assert re.search(
+        r"item\.configured[\s\S]{0,400}?(View|makeButton\(\"View)",
+        js,
+    )
+
+
 def test_ui_bug_06_sidebar_pills_sync_and_module_count() -> None:
     html = INDEX.read_text(encoding="utf-8")
     css = STYLES.read_text(encoding="utf-8")

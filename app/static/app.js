@@ -1236,11 +1236,50 @@
         toggleLabel.append(toggle, toggleText);
         const actions = document.createElement("div"); actions.className = "provider-key-actions";
         const makeButton = (label, handler, danger = false) => { const b = document.createElement("button"); b.type = "button"; b.className = danger ? "ghost danger" : "ghost"; b.textContent = label; b.addEventListener("click", handler); return b; };
-        actions.append(
-          makeButton("View", async () => { try { const key = await revealProvider(item.provider); providerPreset.value = item.provider; syncProviderPreset(false); providerProtocol.value = item.protocol || providerProtocol.value; providerEndpoint.value = item.endpoint || ""; providerModel.value = item.model || ""; if (item.provider === "custom" || ![...providerPreset.options].some((o) => !o.dataset.dynamic && o.value === item.provider)) { $("provider-custom-name").value = item.name || ""; } providerKeyInput.value = key; providerKeyInput.type = "text"; providerShowPlain.checked = true; $("provider-form-status").style.color = ""; $("provider-form-status").textContent = "Key revealed in the editor. Hide it when finished."; } catch (err) { window.alert(err.message); } }),
-          makeButton("Copy", async () => { try { const key = await revealProvider(item.provider); await navigator.clipboard.writeText(key); $("provider-form-status").textContent = `${item.name} key copied to clipboard.`; } catch (_) { $("provider-form-status").textContent = "Clipboard access failed. Use View, then copy the key."; } }),
-          makeButton("Clear", async () => { if (!window.confirm(`Clear the ${item.name} key?`)) return; try { await api(`/api/v1/settings/providers/${encodeURIComponent(item.provider)}`, { method: "DELETE" }); await loadProviderKeys(); } catch (err) { window.alert(err.message); } }, true),
-        );
+        const setProviderStatus = (message, color = "") => {
+          $("provider-form-status").style.color = color;
+          $("provider-form-status").textContent = message;
+        };
+        // View / Copy / Clear only make sense when a key is actually stored.
+        if (item.configured) {
+          actions.append(
+            makeButton("View", async () => {
+              try {
+                const key = await revealProvider(item.provider);
+                providerPreset.value = item.provider;
+                syncProviderPreset(false);
+                providerProtocol.value = item.protocol || providerProtocol.value;
+                providerEndpoint.value = item.endpoint || "";
+                providerModel.value = item.model || "";
+                if (item.provider === "custom" || ![...providerPreset.options].some((o) => !o.dataset.dynamic && o.value === item.provider)) {
+                  $("provider-custom-name").value = item.name || "";
+                }
+                providerKeyInput.value = key;
+                providerKeyInput.type = "text";
+                providerShowPlain.checked = true;
+                updateProviderFieldVisibility();
+                setProviderStatus("Key revealed in the editor. Hide it when finished.");
+              } catch (err) { window.alert(err.message); }
+            }),
+            makeButton("Copy", async () => {
+              try {
+                const key = await revealProvider(item.provider);
+                await navigator.clipboard.writeText(key);
+                setProviderStatus(`${item.name} key copied to clipboard.`);
+              } catch (_) {
+                setProviderStatus("Clipboard access failed. Use View, then copy the key.");
+              }
+            }),
+            makeButton("Clear", async () => {
+              if (!window.confirm(`Clear the ${item.name} key?`)) return;
+              try {
+                await api(`/api/v1/settings/providers/${encodeURIComponent(item.provider)}`, { method: "DELETE" });
+                setProviderStatus(`${item.name} key cleared.`);
+                await loadProviderKeys();
+              } catch (err) { window.alert(err.message); }
+            }, true),
+          );
+        }
         card.append(info, toggleLabel, actions); list.appendChild(card);
       });
     } catch (err) { list.replaceChildren(emptyState(`Could not load provider keys: ${err.message}`)); }
@@ -1250,7 +1289,11 @@
     const preset = providerPreset.value;
     const name = preset === "custom" ? $("provider-custom-name").value.trim() : providerPreset.selectedOptions[0].textContent;
     const provider = preset === "custom" ? providerSlug(name) : preset;
-    if (!provider || !providerKeyInput.value.trim()) { $("provider-form-status").textContent = "Enter an API key before testing."; return; }
+    if (!provider || !providerKeyInput.value.trim()) {
+      $("provider-form-status").style.color = "";
+      $("provider-form-status").textContent = "Enter an API key before testing.";
+      return;
+    }
     const button = $("provider-test"); button.disabled = true; button.textContent = "Testing…";
     try {
       const result = await api("/api/v1/settings/providers/test", { method: "POST", body: {
@@ -1259,7 +1302,10 @@
       }});
       $("provider-form-status").textContent = result.message;
       $("provider-form-status").style.color = result.ok ? "var(--good)" : "var(--warn)";
-    } catch (err) { $("provider-form-status").textContent = err.message; }
+    } catch (err) {
+      $("provider-form-status").style.color = "";
+      $("provider-form-status").textContent = err.message;
+    }
     finally { button.disabled = false; button.textContent = "Test key"; }
   });
 
@@ -1268,16 +1314,25 @@
     const preset = providerPreset.value;
     const name = preset === "custom" ? $("provider-custom-name").value.trim() : providerPreset.selectedOptions[0].textContent;
     const provider = preset === "custom" ? providerSlug(name) : preset;
-    if (!provider || !providerKeyInput.value.trim()) { $("provider-form-status").textContent = "Choose a provider and enter its API key."; return; }
+    if (!provider || !providerKeyInput.value.trim()) {
+      $("provider-form-status").style.color = "";
+      $("provider-form-status").textContent = "Choose a provider and enter its API key.";
+      return;
+    }
     const button = event.submitter || $("provider-key-form").querySelector("button[type=submit]"); button.disabled = true; button.textContent = "Saving…";
     try {
       await api("/api/v1/settings/providers", { method: "PUT", body: {
         provider, name, api_key: providerKeyInput.value, endpoint: $("provider-endpoint").value.trim(),
         model: $("provider-model").value.trim(), protocol: providerProtocol.value,
       }});
-      providerKeyInput.value = ""; $("provider-form-status").textContent = `${name} saved.`;
+      providerKeyInput.value = "";
+      $("provider-form-status").style.color = "";
+      $("provider-form-status").textContent = `${name} saved.`;
       await loadProviderKeys();
-    } catch (err) { $("provider-form-status").textContent = err.message; }
+    } catch (err) {
+      $("provider-form-status").style.color = "";
+      $("provider-form-status").textContent = err.message;
+    }
     finally { button.disabled = false; button.textContent = "Save provider"; }
   });
 
