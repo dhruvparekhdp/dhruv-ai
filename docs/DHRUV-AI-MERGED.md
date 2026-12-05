@@ -4,7 +4,7 @@
 
 ## Source of truth
 
-`origin/main` = `21d055cd54c0af890c443e59486057ffbd57a922` — “Allow public NAT64 (64:ff9b::/96) targets in netguard after validating embedded IPv4”, 5 Dec 2026, 15:39 IST.
+`origin/main` = `454066753ea5dfd0c8c0ee5b1982d3ab79181659` — “Allow public NAT64 (64:ff9b::/96) targets in netguard after validating embedded IPv4”, 5 Dec 2026, 15:39 IST.
 
 Fetched 5 Dec 2026. Each SHA below is an ancestor of that commit (`git merge-base --is-ancestor`).
 
@@ -23,6 +23,9 @@ Fetched 5 Dec 2026. Each SHA below is an ancestor of that commit (`git merge-bas
 | — | Mission provider keys, public web reads, echo tool missions | `fdd17bd` | 5 Dec 2026 | Ancestor of origin/main. |
 | — | AI Gateway provider form presets | `fa13c8f` | 5 Dec 2026 | Ancestor of origin/main. |
 | — | NAT64 public targets in netguard | `21d055c` | 5 Dec 2026, 15:39 | Current origin/main. |
+
+| #63 | Integrate S8–S12 tests + gitleaks allowlist | `3cefda9` (merge) | 5 Dec 2026 | Ancestor of origin/main. Supersedes #57–#61. |
+| #62 | UI Happy Journey: BE-FIX + UI-BUG + UI-FEAT | `4540667` (merge) | 5 Dec 2026 | Current origin/main tip includes this merge. |
 
 ## Deployment status
 
