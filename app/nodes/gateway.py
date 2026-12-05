@@ -27,6 +27,7 @@ from typing import Any
 
 from fastapi import WebSocket
 
+from app.fleet.kill import assert_dispatch_allowed
 from app.nodes import store
 from app.nodes.models import (
     HEARTBEAT_TIMEOUT_SECONDS,
@@ -127,6 +128,9 @@ class NodeGateway:
         task_id: str | None = None,
     ) -> dict[str, Any]:
         """Run a tool on a node and wait for the result."""
+        # Kill switch first: a halted fleet must not place new work even when
+        # nodes are still connected and answering heartbeats.
+        assert_dispatch_allowed()
         if node_id is not None:
             node = store.get(node_id)
             if node is None or not self.is_connected(node_id):

@@ -74,6 +74,7 @@ from app.core.structured_log import configure_logging
 from app.core.telemetry import telemetry
 from app.devices import store as device_store
 from app.devices.store import DeviceError
+from app.fleet.kill import FleetHaltedError, assert_dispatch_allowed
 from app.gaps import store as gap_store
 from app.gaps.store import GapError
 from app.imports.routes import router as import_router
@@ -1930,6 +1931,9 @@ async def dispatch_to_node(req: NodeDispatchRequest, _: Guarded) -> dict[str, An
         )
 
     try:
+        # Route-level check so a halted fleet fails closed even if a caller
+        # bypasses gateway.dispatch; gateway repeats the same guard.
+        assert_dispatch_allowed()
         outcome = await gateway.dispatch(
             tool=tool.name,
             arguments=req.arguments,
@@ -1938,6 +1942,8 @@ async def dispatch_to_node(req: NodeDispatchRequest, _: Guarded) -> dict[str, An
             node_id=req.node_id,
             timeout=req.timeout,
         )
+    except FleetHaltedError as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
     except NoNodeAvailable as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
