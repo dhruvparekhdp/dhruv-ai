@@ -183,3 +183,19 @@ def test_permission_matrix_lists_every_tool() -> None:
     text = Path("docs/architecture/permission-matrix.md").read_text(encoding="utf-8")
     for name in registry.names():
         assert f"`{name}`" in text
+
+
+def test_netguard_validates_nat64_embedded_ipv4() -> None:
+    from app.core.netguard import NetGuardError, Resolver, pin_base_url
+
+    def _fixed(ip: str) -> Resolver:
+        def _resolve(_host: str, _port: int) -> list[str]:
+            return [ip]
+
+        return _resolve
+
+    pinned = pin_base_url("https://dhruvparekh.in", resolver=_fixed("64:ff9b::344a:66d"))
+    assert pinned.sni_hostname == "dhruvparekh.in"
+    for private_nat64 in ("64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe", "64:ff9b::0a00:0001"):
+        with pytest.raises(NetGuardError):
+            pin_base_url("https://dhruvparekh.in", resolver=_fixed(private_nat64))

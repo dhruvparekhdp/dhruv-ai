@@ -22,6 +22,7 @@ Resolver = Callable[[str, int], list[str]]
 
 _CGNAT = ipaddress.ip_network("100.64.0.0/10")
 _ULA = ipaddress.ip_network("fc00::/7")
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
 _METADATA = {"metadata.google.internal", "metadata.google.com"}
 _REDIRECTS = {301, 302, 303, 307, 308}
 _MAX_HOPS = 5
@@ -62,6 +63,11 @@ def _blocked_ip(value: str) -> str:
         addr = ipaddress.ip_address(value)
     except ValueError:
         return "not an IP address"
+    if addr.version == 6 and addr in _NAT64:
+        # Tailscale/DNS64 synthesizes 64:ff9b::/96 around an IPv4 address.
+        # Validate the embedded IPv4 target so private/loopback/CGNAT stay blocked.
+        embedded_v4 = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+        return _blocked_ip(str(embedded_v4))
     if addr.is_loopback or addr.is_private or addr.is_link_local or addr.is_multicast:
         return f"{value} is not a public address"
     if addr.is_unspecified or addr.is_reserved:
