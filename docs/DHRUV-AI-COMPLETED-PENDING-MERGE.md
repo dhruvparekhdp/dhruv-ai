@@ -48,6 +48,7 @@ These files were dirty or untracked and were not edited, staged, or committed by
 | S1 — Health/version SHA, backup/restore drill, and security/ops regression suite | `app/main.py`, `scripts/backup_restore_drill.py`, `tests/test_s1_security_ops.py` | SQLite focused suite (`test_s1_security_ops.py`, `test_auth.py`, `test_http_surface.py`): 44 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s1-auth-ops` | Integrated into `integrate/s1-s7`. Not deployed. |
 | S2 persistent chats and groups | `app/core/telemetry.py`, `app/main.py`, `tests/test_s2_persistent_chats.py` | SQLite `pytest -q tests/test_s2_persistent_chats.py`: 4 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s2-persistent-chats` | Integrated into `integrate/s1-s7`. Not deployed. |
 | S3 all pages and primary controls | `tests/test_s3_pages_controls.py` | SQLite `pytest -q tests/test_s3_pages_controls.py`: 66 passed. Ruff and mypy baselines match. Playwright browser run pending. | `sprint/s3-pages-controls` | Opened. Not merged. Not deployed. Not owner-tested. |
+| S4 import memory hardening | `app/imports/claude_export.py`, `app/imports/datasets.py`, `tests/test_s4_import_memory.py` | SQLite `pytest -q tests/test_s4_import_memory.py`: 11 passed. Ruff and mypy baselines match. Postgres 16 runs in CI (`test-postgres`). | `sprint/s4-import-memory` | Opened. Not merged. Not deployed. Not owner-tested. |
 
 ## Separate Codex snapshot
 

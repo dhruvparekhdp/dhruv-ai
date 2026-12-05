@@ -67,7 +67,7 @@ def load_preview(payload: bytes) -> dict[str, Any]:
         raise ArchiveError("conversations.json is too large")
     try:
         document = json.loads(raw)
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise ArchiveError("conversations.json is not valid JSON") from exc
     if not isinstance(document, list):
         raise ArchiveError("conversations.json must be a list")

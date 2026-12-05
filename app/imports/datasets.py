@@ -8,6 +8,7 @@ retained. Dataset chunks stay in the dedicated memory database.
 from __future__ import annotations
 
 import csv
+import hashlib
 import html
 import io
 import json
@@ -109,6 +110,7 @@ def process_batch(batch_id: str, files: list[tuple[str, bytes]]) -> None:
     """Parse source files and persist progress as each file completes."""
     _update(batch_id, status="processing", error="")
     records = chunks = skipped = quarantined = processed = 0
+    seen_hashes: set[str] = set()
     try:
         for file_name, payload in files:
             safe_name = _clean_name(file_name)
@@ -131,6 +133,12 @@ def process_batch(batch_id: str, files: list[tuple[str, bytes]]) -> None:
                             _credential_preview(normalized, credential_kind),
                         ))
                         continue
+                    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+                    if digest in seen_hashes:
+                        skipped += 1
+                        file_issues.append((source_name, "duplicate_content"))
+                        continue
+                    seen_hashes.add(digest)
                     if len(normalized) > MAX_DOCUMENT_CHARS:
                         normalized = normalized[:MAX_DOCUMENT_CHARS]
                         skipped += 1
