@@ -142,6 +142,128 @@
     String(s).replace(/[&<>"']/g, (c) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+  function safeHref(url) {
+    const value = String(url || "").trim();
+    if (/^https?:\/\//i.test(value) || value.startsWith("mailto:")) return value;
+    return "";
+  }
+
+  function renderInlineMarkdown(escaped) {
+    // Input must already be HTML-escaped. Tokens use placeholders so later
+    // passes cannot re-interpret user text as markup.
+    let text = escaped;
+    text = text.replace(/`([^`]+)`/g, (_, code) => `<code class="md-inline">${code}</code>`);
+    text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    text = text.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+    text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => {
+      const safe = safeHref(href);
+      if (!safe) return label;
+      return `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    });
+    text = text.replace(/\[(\d+)\]/g, '<a class="md-cite" href="#source-$1" rel="noopener noreferrer">[$1]</a>');
+    return text;
+  }
+
+  function renderMarkdown(raw) {
+    const source = String(raw ?? "");
+    const codeBlocks = [];
+    const withPlaceholders = source.replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, body) => {
+      const index = codeBlocks.length;
+      codeBlocks.push({ lang: lang || "", body: body.replace(/\n$/, "") });
+      return `\u0000CODE${index}\u0000`;
+    });
+    const lines = withPlaceholders.split("\n");
+    const html = [];
+    let listType = null;
+
+    const closeList = () => {
+      if (listType) {
+        html.push(listType === "ol" ? "</ol>" : "</ul>");
+        listType = null;
+      }
+    };
+
+    lines.forEach((line) => {
+      const codeMatch = line.match(/^\u0000CODE(\d+)\u0000$/);
+      if (codeMatch) {
+        closeList();
+        const block = codeBlocks[Number(codeMatch[1])];
+        const lang = escapeHtml(block.lang);
+        const code = escapeHtml(block.body);
+        html.push(
+          `<div class="md-code">` +
+            `<div class="md-code-head"><span>${lang || "code"}</span>` +
+            `<button type="button" class="ghost md-copy" data-code-index="${codeMatch[1]}">Copy</button></div>` +
+            `<pre><code>${code}</code></pre></div>`,
+        );
+        return;
+      }
+
+      const heading = line.match(/^(#{1,3})\s+(.+)$/);
+      if (heading) {
+        closeList();
+        const level = heading[1].length;
+        html.push(`<h${level} class="md-h">${renderInlineMarkdown(escapeHtml(heading[2]))}</h${level}>`);
+        return;
+      }
+
+      const ul = line.match(/^[-*]\s+(.+)$/);
+      if (ul) {
+        if (listType !== "ul") {
+          closeList();
+          html.push("<ul class=\"md-list\">");
+          listType = "ul";
+        }
+        html.push(`<li>${renderInlineMarkdown(escapeHtml(ul[1]))}</li>`);
+        return;
+      }
+
+      const ol = line.match(/^\d+\.\s+(.+)$/);
+      if (ol) {
+        if (listType !== "ol") {
+          closeList();
+          html.push("<ol class=\"md-list\">");
+          listType = "ol";
+        }
+        html.push(`<li>${renderInlineMarkdown(escapeHtml(ol[1]))}</li>`);
+        return;
+      }
+
+      if (!line.trim()) {
+        closeList();
+        html.push("<br>");
+        return;
+      }
+
+      closeList();
+      html.push(`<p class="md-p">${renderInlineMarkdown(escapeHtml(line))}</p>`);
+    });
+    closeList();
+    return html.join("");
+  }
+
+  function bindMarkdownCopies(root, raw) {
+    const blocks = [];
+    String(raw ?? "").replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, _lang, body) => {
+      blocks.push(body.replace(/\n$/, ""));
+      return "";
+    });
+    root.querySelectorAll(".md-copy").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const index = Number(btn.dataset.codeIndex || "-1");
+        const text = blocks[index] || "";
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = "Copied";
+          setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+        } catch (_) {
+          btn.textContent = "Copy failed";
+          setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+        }
+      });
+    });
+  }
+
   function authHeaders() {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
@@ -312,7 +434,19 @@
   function addMessage(text, role) {
     const node = document.createElement("div");
     node.className = `msg ${role}`;
-    node.textContent = text;
+    // Only assistant replies render Markdown. User text and errors stay plain
+    // so a prompt cannot inject markup into the transcript chrome.
+    if (role === "jarvis" || role.startsWith("jarvis ")) {
+      if (role.includes("pending")) {
+        node.textContent = text;
+      } else {
+        node.classList.add("md");
+        node.innerHTML = renderMarkdown(text);
+        bindMarkdownCopies(node, text);
+      }
+    } else {
+      node.textContent = text;
+    }
     el.messages.appendChild(node);
     el.messages.scrollTop = el.messages.scrollHeight;
     return node;

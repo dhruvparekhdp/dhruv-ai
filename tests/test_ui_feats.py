@@ -65,3 +65,62 @@ def test_ui_feat_03_brain_memory_review_ui() -> None:
     assert "/api/v1/briefing" in js
     assert "memoryClear" in js or "memory-clear" in js
     assert "setMemoryScope" in js
+
+
+def test_ui_feat_04_safe_markdown_contract() -> None:
+    js = APP_JS.read_text(encoding="utf-8")
+    css = STYLES.read_text(encoding="utf-8")
+    assert "function renderMarkdown" in js
+    assert "function safeHref" in js
+    assert "escapeHtml" in js
+    assert 'rel="noopener noreferrer"' in js
+    assert "md-copy" in js
+    assert "bindMarkdownCopies" in js
+    # Jarvis replies use innerHTML only after renderMarkdown; user stays textContent.
+    assert 'node.classList.add("md")' in js
+    assert "renderMarkdown(text)" in js
+    assert re.search(r'role === "jarvis"[\s\S]{0,200}?innerHTML = renderMarkdown', js)
+    assert ".md-code" in css
+
+
+def test_ui_feat_04_markdown_escapes_xss_fixture() -> None:
+    """Execute the shipped renderer in Node to prove XSS fixtures stay inert."""
+    import json
+    import shutil
+    import subprocess
+
+    if not shutil.which("node"):
+        return
+    js = APP_JS.read_text(encoding="utf-8")
+    start = js.index("const escapeHtml = ")
+    end = js.index("function bindMarkdownCopies")
+    helpers = js[start:end]
+    # Truncate before bindMarkdownCopies; renderMarkdown ends just above it.
+    script = f"""
+{helpers}
+const fixtures = [
+  '<img onerror=alert(1) src=x>',
+  '[click](javascript:alert(1))',
+  '**bold** and `code`',
+  '# Heading\\n- item\\n\\n```js\\nconst x = 1;\\n```',
+];
+const out = fixtures.map((f) => renderMarkdown(f));
+process.stdout.write(JSON.stringify(out));
+"""
+    result = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    rendered = json.loads(result.stdout)
+    assert "&lt;img" in rendered[0]
+    assert "onerror" in rendered[0]
+    assert "<img" not in rendered[0]
+    assert "javascript:" not in rendered[1]
+    assert "<strong>bold</strong>" in rendered[2]
+    assert '<code class="md-inline">code</code>' in rendered[2]
+    assert "<h1" in rendered[3]
+    assert "<ul" in rendered[3]
+    assert "md-copy" in rendered[3]
+    assert "const x = 1;" in rendered[3]
