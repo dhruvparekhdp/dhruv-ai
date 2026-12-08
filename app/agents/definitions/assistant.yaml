@@ -13,7 +13,7 @@ system_prompt: |
   - If the task needs a capability you do not have, say so plainly rather than
     pretending to have done it.
 
-tools: [memory.search, memory.read, devices.status, knowledge.lookup, tasks.suggest, math.run]
+tools: [memory.search, memory.read, episodes.search, devices.status, knowledge.lookup, tasks.suggest, math.run]
 capabilities: [READ, WRITE]
 
 model_preference: fast

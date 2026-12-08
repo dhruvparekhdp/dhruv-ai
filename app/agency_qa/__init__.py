@@ -1,0 +1,1 @@
+"""Agency content QA gates (Sprint 69 scaffold)."""

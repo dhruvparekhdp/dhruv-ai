@@ -94,6 +94,7 @@ def search(
     owner_mission: bool = False,
     owner_inspect: bool = False,
     limit: int = 8,
+    category: str = "",
 ) -> dict[str, Any]:
     """Hybrid search over memory.
 
@@ -115,6 +116,16 @@ def search(
         owner_mission=owner_mission,
         owner_inspect=owner_inspect,
     )
+    if not docs:
+        return {"results": [], "methods": [], "semantic": False}
+
+    docs = [
+        d for d in docs
+        if (d.get("status") or "active") == "active"
+        and (d.get("status") or "") != "deleted"
+    ]
+    if category:
+        docs = [d for d in docs if (d.get("category") or "semantic") == category]
     if not docs:
         return {"results": [], "methods": [], "semantic": False}
 

@@ -250,6 +250,7 @@ def test_calendar_refuses_another_brand_and_a_reversed_range(db):
 def test_down_folds_new_channel_kinds(db):
     personal = db.create_brand("Personal", "personal", slug="personal")
     page = content.create_channel(personal.id, "Page", "facebook")
+    assert migrate.migrate_down(steps=1) == ["0006"]
     assert migrate.migrate_down(steps=1) == ["0005"]
     with agency_conn() as conn:
         row = fetch_one(conn, "SELECT kind FROM agy_channels WHERE id = ?", (page.id,))

@@ -168,6 +168,8 @@ async def create_client(body: ClientCreate) -> dict[str, Any]:
             status=body.status,
             client_brand_id=body.client_brand_id,
             website=body.website,
+            industry=body.industry,
+            timezone=body.timezone,
             notes=body.notes,
         )
     )

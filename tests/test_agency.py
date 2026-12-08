@@ -63,7 +63,7 @@ def _fails(sql: str, params: tuple = ()) -> None:
 
 
 def test_migrate_up_down_and_up_again(env):
-    assert migrate.migrate_up() == ["0001", "0002", "0003", "0004", "0005"]
+    assert migrate.migrate_up() == ["0001", "0002", "0003", "0004", "0005", "0006"]
     tables = set(list_agency_tables())
     assert tables == set(BRAND_SCOPED_TABLES) | set(CATALOG_TABLES) | {
         "agy_brands",
@@ -72,18 +72,21 @@ def test_migrate_up_down_and_up_again(env):
     assert "source_item_id" in table_columns("agy_content_items")
     assert migrate.migrate_up() == []
 
-    assert migrate.migrate_down() == ["0005", "0004", "0003", "0002", "0001"]
+    assert migrate.migrate_down() == ["0006", "0005", "0004", "0003", "0002", "0001"]
     assert list_agency_tables() == []
     assert migrate.applied_versions() == []
     # A second down is a no-op, not an error.
     assert migrate.migrate_down() == []
 
-    assert migrate.migrate_up() == ["0001", "0002", "0003", "0004", "0005"]
+    assert migrate.migrate_up() == ["0001", "0002", "0003", "0004", "0005", "0006"]
     assert "agy_brands" in list_agency_tables()
 
 
 def test_migrate_down_one_step(env):
     migrate.migrate_up()
+    assert migrate.migrate_down(steps=1) == ["0006"]
+    assert "industry" not in table_columns("agy_clients")
+    assert "agy_channel_templates" in list_agency_tables()
     assert migrate.migrate_down(steps=1) == ["0005"]
     assert "agy_brands" in list_agency_tables()
     assert "agy_channel_templates" not in list_agency_tables()

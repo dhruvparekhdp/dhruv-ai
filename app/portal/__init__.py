@@ -1,0 +1,1 @@
+"""Client portal auth (Sprint 65 scaffold)."""

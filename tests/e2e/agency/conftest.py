@@ -1,0 +1,1 @@
+"""Agency golden harness fixtures — expanded in Sprint 70."""

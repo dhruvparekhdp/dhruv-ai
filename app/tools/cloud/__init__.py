@@ -6,29 +6,39 @@ happen before `agent_registry.load()`.
 """
 
 from app.tools.cloud import (
+    agency,
     devices,
+    episodes,
     escalation,
     http_check,
     knowledge,
+    mail,
     math_run,
     memory,
     ocr,
     project,
+    social,
     tasks,
     trading,
+    vault,
     web,
 )
 
 __all__ = [
+    "agency",
     "devices",
+    "episodes",
     "escalation",
     "http_check",
     "knowledge",
+    "mail",
     "math_run",
     "memory",
     "ocr",
     "project",
+    "social",
     "tasks",
     "trading",
+    "vault",
     "web",
 ]

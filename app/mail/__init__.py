@@ -1,1 +1,1 @@
-"""Mail stays closed until an account is configured."""
+"""Mail adapters — fixture mode for CI; live IMAP/SMTP in later sprints."""

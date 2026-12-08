@@ -58,10 +58,15 @@ _TABLES = (
     "brief_deliveries",
     "briefing_deliveries",
     "knowledge_chunks",
+    "media_assets",
     "procedures",
     "project_workspaces",
     "project_workspace_grants",
     "project_workspace_events",
+    "standing_grants",
+    "agency_autonomy_halt",
+    "social_accounts",
+    "vault_documents",
 )
 
 

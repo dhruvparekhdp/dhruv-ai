@@ -1,54 +1,47 @@
-# Wave 01 execution — Sprints 50 · 51 · 56
+# Wave execution — Sprints 50 → 70 (scaffold + partial)
 
-**Started:** 8 Dec 2026 · **Branch:** `dev/marathon` (wave work continues here; split PRs later)  
-**Owner:** importing ChatGPT/Claude history in parallel (see § Owner import)
+**Branch:** `sprint/wave-01-brain-import-ops` · **PR:** https://github.com/dhruvparekhdp/dhruv-ai/pull/65  
+**Updated:** 8 Dec 2026
 
-## Parallel tracks
+This is **not** “every ticket done to production depth.” It is code + fixture tests through Sprint 70 so review/merge can proceed while live OAuth, Postgres host, and golden e2e are finished later.
 
-| Sprint | Focus this wave | First tickets |
+## Status by sprint
+
+| Sprint | Depth | What’s in the branch |
 |---|---|---|
-| **50** Brain core | One assembler, verify, sources, memory v2, deep, math, episodes | BRN-A1…A10 |
-| **51** Vault + history | Import path ready for owner exports; vault scaffold | SBV history + STY examples |
-| **56** Ops gate | Backup/restore scripts; CI Postgres job; pool when PG present | OPS-G1 owner-blocked until brew PG; G3 scripts first |
+| **50** Brain | **Strong partial** | Assembler D-061, verify_draft, math.run, deep settings, router A4, memory v2, episodes.search, style hint |
+| **51** Vault/history | **Strong partial** | vault_documents + vault.search, ChatGPT/Claude import CLI + owner runbook |
+| **52** Mail | **Scaffold** | Fixture mailbox + mail.* tools |
+| **53** Social | **Scaffold** | Fixture adapters + social_accounts + feed/mentions/publish tools |
+| **54** Agency ops | **Scaffold** | agency.overview/clients + marketing.yaml (no send/publish) |
+| **55** Autonomy | **Scaffold** | standing_grants + halt + execute_with_grant stub |
+| **56** Ops gate | **Partial** | backup/restore + CI Postgres job; local PG still [OWNER] |
+| **57** Retrieval | Doc only | (measure later) |
+| **58** Media | **Scaffold** | media store sha256 dedupe |
+| **59** Lifecycle | **Scaffold** | expire/revoke/retract stub |
+| **60** Deliverability | **Scaffold** | suppression + scorecard stub |
+| **61** Trust | **Scaffold** | brand scope assert + fuzz |
+| **62** UI/schema | **Minimal** | client industry/timezone migration 0006 |
+| **63** CRM | **Scaffold** | lead_score |
+| **64** Ads | **Scaffold** | fixture ads adapter |
+| **65** Portal | **Scaffold** | portal HMAC tokens |
+| **66** Brain↔agency | **Scaffold** | agency_context_pack |
+| **67** Browser portals | **Scaffold** | playbook YAML loader |
+| **68** Community | **Scaffold** | classify + strike ladder |
+| **69** QA | **Scaffold** | content QA gate |
+| **70** E2E harness | **Skeleton** | day-in-life fixture test |
 
-## Status board
+## Tests
 
-| Ticket | Status |
-|---|---|
-| D-061 / D-062 / D-063 recorded | **done** |
-| BRN-A1 one assembler | **done** — orchestrator helpers removed; fence inside `brain/context.py` |
-| BRN-A4 stale router refusals | **done** — `is_supported` allows all intents as hints |
-| BRN-A2…A3, A5–A10 | **next** (verify, sources, memory v2, deep, math, episodes, datasets, eval) |
-| 51 import owner runbook + chatgpt path | **done** — [`OWNER-HISTORY-IMPORT.md`](OWNER-HISTORY-IMPORT.md), `chatgpt_history`, `import_chat_history.py` |
-| 51 vault store / graph | **not started** (after import reviews flowing) |
-| OPS-G3 backup/restore scripts | **done** — `scripts/backup.sh`, `restore.sh`, `test_backup_restore.sh` |
-| OPS-G1 Postgres 16 CI job | **scaffolded** — `test-postgres` in CI; local run **blocked [OWNER]** (`psql` missing) |
-| OPS-G1 local suite green | **blocked [OWNER]** — see `reports/SPRINT-56-PARTIAL.md` |
+Wave modules: **60 passed** (fixture/unit/e2e skeleton). Full `make check` still recommended before merge.
 
-## Tests green this wave (subset)
+## Owner next
 
-`pytest` on assembler / router / fence / chatgpt import / backup restore — **30 passed** (plus backup shell drill).
-
-## Owner import (you)
-
-1. Export **ChatGPT** (Settings → Data controls → Export) and **Claude** (Settings → Export).
-2. Copy zips to the host only (never commit): `~/jarvis-imports/` — steps in [`OWNER-HISTORY-IMPORT.md`](OWNER-HISTORY-IMPORT.md).
-3. Survey: `python scripts/import_chat_history.py --provider chatgpt|claude --archive PATH --dry-run`; **review every candidate** before accept.
-4. Meanwhile: install Postgres 16 for Sprint 56:
-   ```bash
-   brew install postgresql@16
-   brew services start postgresql@16
-   createuser -s jarvis || true
-   createdb -O jarvis jarvis_test
-   ```
-
-## Next wave slice (still 50/51/56 until Done)
-
-1. BRN-A2 verify + BRN-A3 sources  
-2. BRN-A5 memory v2 columns  
-3. Vault scaffold (51) once first dry-run import succeeds  
-4. Owner: Postgres install → local `JARVIS_TEST_DATABASE_URL=… pytest -q`
+1. Review/merge PR #65 when satisfied.
+2. Import histories: [`OWNER-HISTORY-IMPORT.md`](OWNER-HISTORY-IMPORT.md).
+3. `brew install postgresql@16` → run Postgres suite.
+4. Follow-up PRs: live mail/social OAuth, full autonomy loop, golden 70-E1..E5, UI.
 
 ## Rule
 
-Three sprints in flight; merge still one PR-reviewable slice at a time when ready. No nested `dhruv-ai/` edits. No Co-Authored-By.
+No nested `dhruv-ai/` edits. No Co-Authored-By. Live platforms stay fixture/unavailable until credentials.

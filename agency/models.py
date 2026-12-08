@@ -320,6 +320,8 @@ class Client(Model):
     status: ClientStatus = ClientStatus.ACTIVE
     client_brand_id: str | None = None
     website: str = ""
+    industry: str = ""
+    timezone: str = ""
     notes: str = ""
     created_at: datetime | None = None
     updated_at: datetime | None = None

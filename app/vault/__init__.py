@@ -1,0 +1,1 @@
+"""Second-brain vault index (Markdown-derived documents)."""

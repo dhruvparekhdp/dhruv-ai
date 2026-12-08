@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import math
+import re
 import uuid
 from typing import Any
 
@@ -11,6 +13,9 @@ from app.core.db import execute, fetch_all, fetch_one, get_conn
 from app.core.telemetry import telemetry
 
 _MAX_SUMMARY = 2_000
+_TOKEN = re.compile(r"[a-z0-9]+")
+_BM25_K1 = 1.5
+_BM25_B = 0.75
 
 
 def init_db() -> None:
@@ -82,6 +87,60 @@ def consolidate_recent(limit: int = 20) -> dict[str, Any]:
         else:
             written += 1
     return {"written": written, "reused": reused}
+
+
+def search_episodes(query: str, limit: int = 8) -> list[dict[str, Any]]:
+    """Keyword search over episode summaries (BM25-style, in-process)."""
+    query = (query or "").strip()
+    if not query or limit < 1:
+        return []
+
+    with get_conn() as conn:
+        rows = fetch_all(
+            conn,
+            """
+            SELECT * FROM episodes
+            WHERE status = 'active' AND source_kind != ''
+            ORDER BY ended_at DESC, episode_id DESC LIMIT 500
+            """,
+            (),
+        )
+    docs = [_clean(row) for row in rows]
+    terms = _TOKEN.findall(query.lower())
+    if not terms or not docs:
+        return []
+
+    tokenised = {d["episode_id"]: _TOKEN.findall(str(d.get("summary") or "").lower()) for d in docs}
+    lengths = {eid: len(toks) for eid, toks in tokenised.items()}
+    avg_len = sum(lengths.values()) / len(lengths) if lengths else 0.0
+    total_docs = len(docs)
+    doc_freq: dict[str, int] = {}
+    for term in set(terms):
+        doc_freq[term] = sum(1 for toks in tokenised.values() if term in toks)
+
+    scores: dict[str, float] = {}
+    for episode_id, tokens in tokenised.items():
+        score = 0.0
+        length = lengths[episode_id] or 1
+        for term in terms:
+            freq = tokens.count(term)
+            if freq == 0:
+                continue
+            n_q = doc_freq[term]
+            idf = math.log(1 + (total_docs - n_q + 0.5) / (n_q + 0.5))
+            denom = freq + _BM25_K1 * (1 - _BM25_B + _BM25_B * length / (avg_len or 1))
+            score += idf * (freq * (_BM25_K1 + 1)) / denom
+        if score > 0:
+            scores[episode_id] = score
+
+    ordered = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)[:limit]
+    by_id = {d["episode_id"]: d for d in docs}
+    out: list[dict[str, Any]] = []
+    for episode_id, score in ordered:
+        item = dict(by_id[episode_id])
+        item["score"] = round(score, 6)
+        out.append(item)
+    return out
 
 
 def list_episodes(limit: int = 50) -> list[dict[str, Any]]:

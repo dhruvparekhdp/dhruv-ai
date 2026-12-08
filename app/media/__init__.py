@@ -1,0 +1,1 @@
+"""Media asset store (Sprint 58 scaffold)."""

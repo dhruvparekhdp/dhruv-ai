@@ -1,0 +1,1 @@
+"""Ads adapters (Sprint 64 scaffold)."""

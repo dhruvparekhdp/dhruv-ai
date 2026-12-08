@@ -16,6 +16,7 @@ Secrets are refused. A redacted placeholder would still be a stored fact.
 
 from __future__ import annotations
 
+import os
 import re
 import uuid
 from datetime import UTC, datetime
@@ -41,14 +42,33 @@ VALID_SENSITIVITY = ("normal", "private")
 
 #: Guards against one runaway agent filling the database.
 MAX_VALUE_CHARS = 4_000
-MAX_ENTRIES_PER_SCOPE = 500
+
+
+def _max_entries_per_scope() -> int:
+    raw = os.getenv("JARVIS_MAX_MEMORIES_PER_SCOPE", "").strip()
+    if not raw:
+        return 5000
+    try:
+        return max(1, int(raw, 10))
+    except ValueError:
+        return 5000
+
+
+MAX_ENTRIES_PER_SCOPE = _max_entries_per_scope()
+
+#: Default write() supersedes a conflicting key. ``supersede=None`` keeps both
+#: rows and marks the previous fact ``disputed``.
+_SUPERSEDE_AUTO = object()
 
 _SOURCE_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
 
 #: Current rows only. History shares the same key, so the unique index cannot
 #: cover superseded rows. Expired rows stay out of retrieval until the purge
 #: job deletes them.
-_CURRENT = "(superseded_by IS NULL AND (expires_at IS NULL OR expires_at > ?))"
+_ACTIVE_STATUS = "(status IS NULL OR status = 'active')"
+#: Rows that still claim a key (including expired until purged). Retrieval adds expiry.
+_KEY_HOLDER = f"(superseded_by IS NULL AND {_ACTIVE_STATUS})"
+_CURRENT = f"({_KEY_HOLDER} AND (expires_at IS NULL OR expires_at > ?))"
 
 
 class MemoryError_(ValueError):
@@ -134,6 +154,9 @@ _ADDED_COLUMNS = {
     "accessed_at": "{ts}",
     "access_count": "INTEGER DEFAULT 0",
     "superseded_by": "TEXT",
+    "category": "TEXT DEFAULT 'semantic'",
+    "importance": "REAL DEFAULT 0.5",
+    "status": "TEXT DEFAULT 'active'",
 }
 
 
@@ -186,11 +209,13 @@ def init_db() -> None:
         # The original index forbade two rows with one key, which made a
         # correction unable to keep the previous version.
         execute(conn, "DROP INDEX IF EXISTS idx_memory_unique")
+        execute(conn, "DROP INDEX IF EXISTS idx_memory_current")
         execute(
             conn,
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_memory_current"
             " ON memory_entries(scope, scope_key, mem_key)"
-            " WHERE superseded_by IS NULL",
+            " WHERE superseded_by IS NULL"
+            " AND (status IS NULL OR status = 'active')",
         )
 
 
@@ -210,6 +235,9 @@ def write(
     confidence: float = 1.0,
     sensitivity: str = "normal",
     expires_at: str | None = None,
+    category: str = "semantic",
+    importance: float = 0.5,
+    supersede: str | None | object = _SUPERSEDE_AUTO,
 ) -> dict[str, Any]:
     """Insert a fact. If the key already has a current row, supersede it.
 
@@ -239,28 +267,45 @@ def write(
     with get_conn() as conn:
         existing = fetch_one(
             conn,
-            "SELECT entry_id FROM memory_entries"
-            " WHERE scope = ? AND scope_key = ? AND mem_key = ? AND superseded_by IS NULL",
+            f"SELECT entry_id, value FROM memory_entries"
+            f" WHERE scope = ? AND scope_key = ? AND mem_key = ? AND {_KEY_HOLDER}",
             (scope, scope_key, key),
         )
-        supersedes = existing["entry_id"] if existing else None
+        supersedes: str | None = None
         if existing is None:
             count = fetch_one(
                 conn,
-                "SELECT COUNT(*) AS n FROM memory_entries"
-                " WHERE scope = ? AND scope_key = ? AND superseded_by IS NULL",
-                (scope, scope_key),
+                f"SELECT COUNT(*) AS n FROM memory_entries"
+                f" WHERE scope = ? AND scope_key = ? AND {_CURRENT}",
+                (scope, scope_key, stamp),
             )
             if int(count["n"]) >= MAX_ENTRIES_PER_SCOPE:
                 raise MemoryError_(f"scope '{scope}' is full ({MAX_ENTRIES_PER_SCOPE} entries)")
         else:
-            # Drop the previous row out of the unique index before the new
-            # row claims the same key. Both statements share this transaction.
-            execute(
-                conn,
-                "UPDATE memory_entries SET superseded_by = ?, updated_at = ? WHERE entry_id = ?",
-                (entry_id, stamp, supersedes),
-            )
+            prior_id = existing["entry_id"]
+            same_value = existing["value"].strip() == value.strip()
+            if supersede is _SUPERSEDE_AUTO or isinstance(supersede, str):
+                target = prior_id if supersede is _SUPERSEDE_AUTO else str(supersede)
+                if target != prior_id:
+                    raise MemoryError_("supersedes does not match the current entry for this key")
+                supersedes = prior_id
+                execute(
+                    conn,
+                    "UPDATE memory_entries SET superseded_by = ?, status = 'superseded',"
+                    " updated_at = ? WHERE entry_id = ?",
+                    (entry_id, stamp, supersedes),
+                )
+            elif supersede is None and not same_value:
+                execute(
+                    conn,
+                    "UPDATE memory_entries SET status = 'disputed', updated_at = ?"
+                    " WHERE entry_id = ?",
+                    (stamp, prior_id),
+                )
+            elif supersede is None and same_value:
+                return get(prior_id) or {}
+            else:
+                raise MemoryError_("invalid supersede mode")
 
         execute(
             conn,
@@ -268,14 +313,14 @@ def write(
             INSERT INTO memory_entries (
                 entry_id, scope, scope_key, mem_key, value, created_at, updated_at,
                 source, source_ref, confidence, sensitivity, expires_at, supersedes,
-                embedding, access_count
+                embedding, access_count, category, importance, status
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'active')
             """,
             (
                 entry_id, scope, scope_key, key, value, stamp, stamp,
                 source, source_ref, confidence, sensitivity, expires_at, supersedes,
-                blob,
+                blob, category, importance,
             ),
         )
 
@@ -285,12 +330,13 @@ def write(
 def forget(scope: str, key: str, *, scope_key: str = "") -> bool:
     """Hard-delete the current fact and every version it replaced."""
     validate_scope(scope)
+    stamp = _now()
     with get_conn() as conn:
         existing = fetch_one(
             conn,
-            "SELECT entry_id FROM memory_entries"
-            " WHERE scope = ? AND scope_key = ? AND mem_key = ? AND superseded_by IS NULL",
-            (scope, scope_key, key),
+            f"SELECT entry_id FROM memory_entries"
+            f" WHERE scope = ? AND scope_key = ? AND mem_key = ? AND {_CURRENT}",
+            (scope, scope_key, key, stamp),
         )
         if not existing:
             return False
@@ -394,7 +440,7 @@ def purge_expired(now: str | None = None) -> int:
 _FIELDS = (
     "entry_id, scope, scope_key, mem_key, value, source, source_ref, confidence,"
     " sensitivity, created_at, updated_at, expires_at, supersedes, superseded_by,"
-    " accessed_at, access_count"
+    " accessed_at, access_count, category, importance, status"
 )
 
 
@@ -410,6 +456,10 @@ def _clean(row: dict[str, Any]) -> dict[str, Any]:
     row["confidence"] = 1.0 if confidence is None else float(confidence)
     row["supersedes"] = row.get("supersedes") or None
     row["superseded_by"] = row.get("superseded_by") or None
+    row["category"] = row.get("category") or "semantic"
+    importance = row.get("importance")
+    row["importance"] = 0.5 if importance is None else float(importance)
+    row["status"] = row.get("status") or "active"
     return row
 
 
@@ -530,7 +580,7 @@ def candidates(
 
 def stats() -> dict[str, Any]:
     stamp = _now()
-    current = "superseded_by IS NULL AND (expires_at IS NULL OR expires_at > ?)"
+    current = f"superseded_by IS NULL AND {_ACTIVE_STATUS} AND (expires_at IS NULL OR expires_at > ?)"
     with get_conn() as conn:
         total = fetch_one(
             conn, f"SELECT COUNT(*) AS n FROM memory_entries WHERE {current}", (stamp,)

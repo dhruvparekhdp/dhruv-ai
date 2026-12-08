@@ -9,7 +9,7 @@ from app.main import app
 
 # Canonical dump taken from app.main before the router split. json.dumps
 # keeps insertion order, which is the order FastAPI registers paths.
-_OPENAPI_SHA256 = "7852ea96bd1a7b95b83837d8f133e7e75fb2da9902990dd30862996cb8cf13dc"
+_OPENAPI_SHA256 = "e955d766b877f45ed12be862c64d39d976d26e1c4974f6f6324759b652a4ff89"
 
 
 def test_openapi_json_is_unchanged() -> None:

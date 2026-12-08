@@ -39,3 +39,9 @@
 1. Import chats per `OWNER-HISTORY-IMPORT.md`
 2. Install Postgres 16 for dual-dialect CI locally
 3. Continue Wave 01 remainder on follow-up PRs
+
+
+## Follow-up commit (50→70 scaffolds)
+
+Fixture-tested scaffolds for mail/social/agency/autonomy (52–55), media through e2e skeleton (58–70),
+memory v2, episodes.search, vault.search. See WAVE-01-EXECUTION.md status table.

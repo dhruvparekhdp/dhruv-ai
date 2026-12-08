@@ -118,6 +118,8 @@ class ClientCreate(APIModel):
     status: ClientStatus = ClientStatus.ACTIVE
     client_brand_id: str | None = _optional_id_field()
     website: str = Field(default="", max_length=URL_MAX)
+    industry: str = Field(default="", max_length=WORD_MAX)
+    timezone: str = Field(default="", max_length=WORD_MAX)
     notes: str = Field(default="", max_length=NOTES_MAX)
 
 
@@ -127,6 +129,8 @@ class ClientUpdate(APIModel):
     status: ClientStatus | None = None
     client_brand_id: str | None = _optional_id_field()
     website: str | None = Field(default=None, max_length=URL_MAX)
+    industry: str | None = Field(default=None, max_length=WORD_MAX)
+    timezone: str | None = Field(default=None, max_length=WORD_MAX)
     notes: str | None = Field(default=None, max_length=NOTES_MAX)
 
     @field_validator("brand_id", "name", "website", "notes")
@@ -142,6 +146,8 @@ class ClientRead(APIModel):
     status: ClientStatus
     client_brand_id: str | None
     website: str
+    industry: str
+    timezone: str
     notes: str
     created_at: datetime
     updated_at: datetime

@@ -29,6 +29,7 @@ from agency.models import (
     SLUG_MAX,
     SLUG_PATTERN,
     URL_MAX,
+    WORD_MAX,
     AgencyConflict,
     AgencyError,
     Brand,
@@ -198,6 +199,8 @@ def _row_client(row: dict[str, Any]) -> Client:
         status=ClientStatus(row["status"]),
         client_brand_id=row.get("client_brand_id"),
         website=row.get("website") or "",
+        industry=row.get("industry") or "",
+        timezone=row.get("timezone") or "",
         notes=row.get("notes") or "",
         created_at=_parse_ts(row.get("created_at")),
         updated_at=_parse_ts(row.get("updated_at")),
@@ -425,6 +428,8 @@ def create_client(
     status: str | ClientStatus = ClientStatus.ACTIVE,
     client_brand_id: str | None = None,
     website: str = "",
+    industry: str = "",
+    timezone: str = "",
     notes: str = "",
     client_id: str | None = None,
 ) -> Client:
@@ -445,6 +450,8 @@ def create_client(
                     "name": _require_text(name, "name", NAME_MAX),
                     "status": _coerce_enum(status, ClientStatus, "status").value,
                     "website": _optional_text(website, "website", URL_MAX),
+                    "industry": _optional_text(industry, "industry", WORD_MAX),
+                    "timezone": _optional_text(timezone, "timezone", WORD_MAX),
                     "notes": _optional_text(notes, "notes", NOTES_MAX),
                     "created_at": now,
                     "updated_at": now,
@@ -490,7 +497,16 @@ def list_clients(
 
 
 def update_client(brand_id: str, client_id: str, /, **fields: Any) -> Client | None:
-    unknown = set(fields) - {"brand_id", "name", "status", "client_brand_id", "website", "notes"}
+    unknown = set(fields) - {
+        "brand_id",
+        "name",
+        "status",
+        "client_brand_id",
+        "website",
+        "industry",
+        "timezone",
+        "notes",
+    }
     if unknown:
         raise AgencyError(f"Unknown field(s): {', '.join(sorted(unknown))}.")
     try:
@@ -506,6 +522,8 @@ def update_client(brand_id: str, client_id: str, /, **fields: Any) -> Client | N
             status = ClientStatus(current["status"])
             linked = current.get("client_brand_id")
             website = current.get("website") or ""
+            industry = current.get("industry") or ""
+            timezone = current.get("timezone") or ""
             notes = current.get("notes") or ""
             if "name" in fields:
                 name = _require_text(fields["name"], "name", NAME_MAX)
@@ -513,6 +531,10 @@ def update_client(brand_id: str, client_id: str, /, **fields: Any) -> Client | N
                 status = _coerce_enum(fields["status"], ClientStatus, "status")
             if "website" in fields:
                 website = _optional_text(fields["website"], "website", URL_MAX)
+            if "industry" in fields:
+                industry = _optional_text(fields["industry"], "industry", WORD_MAX)
+            if "timezone" in fields:
+                timezone = _optional_text(fields["timezone"], "timezone", WORD_MAX)
             if "notes" in fields:
                 notes = _optional_text(fields["notes"], "notes", NOTES_MAX)
             if "brand_id" in fields:
@@ -535,6 +557,8 @@ def update_client(brand_id: str, client_id: str, /, **fields: Any) -> Client | N
                     "name": name,
                     "status": status.value,
                     "website": website,
+                    "industry": industry,
+                    "timezone": timezone,
                     "notes": notes,
                     "updated_at": now,
                 },

@@ -1,0 +1,1 @@
+"""Client trust and isolation (Sprint 61 scaffold)."""

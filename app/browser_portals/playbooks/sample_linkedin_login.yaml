@@ -1,0 +1,12 @@
+id: sample_linkedin_login
+title: Sample LinkedIn login (fixture)
+risk: routine
+description: >
+  Scaffold playbook — real MFA handoff and sandbox profiles are Sprint 67 production work.
+steps:
+  - action: goto
+    url: https://www.linkedin.com/login
+  - action: wait
+    seconds: 2
+  - action: screenshot
+    label: login_form
