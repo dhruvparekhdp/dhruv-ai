@@ -82,6 +82,10 @@ class Settings:
     groq_model: str
     gemini_model: str
 
+    # D-063: separate deep model for brain.escalate (provider:model, e.g. gemini:gemini-3-pro).
+    deep_model: str
+    deep_daily_calls: int
+
     # Optional Tavily key for web.search. Absent, the tool reports itself as
     # unconfigured rather than inventing results.
     search_api_key: str
@@ -165,6 +169,8 @@ def get_settings() -> Settings:
         gemini_api_key=_env("GEMINI_API_KEY"),
         groq_model=_env("GROQ_MODEL", "openai/gpt-oss-120b"),
         gemini_model=_env("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+        deep_model=_env("JARVIS_DEEP_MODEL"),
+        deep_daily_calls=_env_int("JARVIS_DEEP_DAILY_CALLS", 20, minimum=0),
         search_api_key=_env("SEARCH_API_KEY"),
         ollama_base_url=_env("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
         ollama_model=_env("OLLAMA_MODEL", "qwen2.5:7b-instruct"),

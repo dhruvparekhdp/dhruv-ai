@@ -92,9 +92,9 @@ def test_ready_reports_database_scheduler_and_integrations(client) -> None:
 
 
 def test_ready_is_not_ready_when_the_database_ping_fails(client, monkeypatch) -> None:
-    import app.main as main_module
+    import app.api.system as system_module
 
-    monkeypatch.setattr(main_module, "ping_database", lambda: False)
+    monkeypatch.setattr(system_module, "ping_database", lambda: False)
     response = client.get("/ready", headers={"X-Jarvis-Passcode": TEST_PASSCODE})
     assert response.status_code == 503
     body = response.json()

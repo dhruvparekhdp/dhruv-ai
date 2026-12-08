@@ -30,9 +30,9 @@ Every registered tool is listed here. `tests/security/test_hardening.py` fails w
 | `trading.crypto.read` | cloud | Read. Missing adapter is unavailable. |
 | `trading.nse.outcomes` | cloud | Read. Missing adapter is unavailable. |
 | `trading.nse.read` | cloud | Read. Missing adapter is unavailable. |
-| `web.fetch` | cloud | External. Pinned by the network guard. |
+| `web.fetch` | cloud | Public read. Private addresses are refused. No approval card. |
 | `workspace.intake` | cloud | Copies a granted repository into the task directory. |
 | `workspace.run_check` | cloud | Runs one allowlisted check in a sandbox, or refuses. |
 | `workspace.run_checks` | cloud | Runs the allowlisted checks in a sandbox, or refuses. |
 | `workspace.write_patch` | cloud | Writes a patch inside the task directory. |
-| `web.search` | cloud | External. Unconfigured search is an error, not a fabricated list. |
+| `web.search` | cloud | Public read. Unconfigured search is an error, not a fabricated list. |

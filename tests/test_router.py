@@ -54,8 +54,9 @@ def test_coding_wins_over_trading_when_both_match() -> None:
     assert classify_intent("refactor the code that sells positions") == CODING_AGENT
 
 
-def test_only_chat_is_supported_in_phase_one() -> None:
+def test_all_classified_intents_are_supported_hints() -> None:
+    """BRN-A4: router no longer marks trading/coding/OS as unsupported."""
     assert is_supported(PERSONAL_CHAT)
-    assert not is_supported(OS_AUTOMATION)
-    assert not is_supported(CODING_AGENT)
-    assert not is_supported(QUANT_TRADING)
+    assert is_supported(OS_AUTOMATION)
+    assert is_supported(CODING_AGENT)
+    assert is_supported(QUANT_TRADING)

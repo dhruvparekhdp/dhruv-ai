@@ -95,15 +95,15 @@ async def test_unregistered_tool_is_denied(agents) -> None:
 
 
 def test_external_and_dangerous_need_approval_internal_write_does_not(agents) -> None:
-    fetch = registry.get("web.fetch")
+    probe = registry.get("http.check")
     forget = registry.get("memory.forget")
     write = registry.get("memory.write")
-    assert fetch is not None and fetch.policy is PolicyLevel.EXTERNAL
+    assert probe is not None and probe.policy is PolicyLevel.EXTERNAL
     assert forget is not None and forget.policy is PolicyLevel.DANGEROUS
     assert write is not None and write.policy is PolicyLevel.INTERNAL_WRITE
 
     external = check_permission(
-        fetch, granted_capabilities={Capability.READ}, allowed_tools=["web.fetch"]
+        probe, granted_capabilities={Capability.READ}, allowed_tools=["http.check"]
     )
     dangerous = check_permission(
         forget, granted_capabilities={Capability.WRITE}, allowed_tools=["memory.forget"]
@@ -149,12 +149,12 @@ async def test_runner_reaches_tools_only_through_the_executor(agents, monkeypatc
 
 
 async def test_external_tool_is_blocked_without_approval(agents) -> None:
-    spy = _Spy("web.fetch")
+    spy = _Spy("http.check")
     try:
         result = await _call(
-            "web.fetch",
+            "http.check",
             {"url": "https://example.com"},
-            allowed=["web.fetch"],
+            allowed=["http.check"],
             granted=_grants(Capability.READ),
             agent_id="research",
         )
@@ -227,14 +227,14 @@ async def test_an_approval_is_single_use(agents) -> None:
 async def test_an_expired_approval_is_rejected(agents) -> None:
     from app.missions import store
 
-    spy = _Spy("web.fetch")
+    spy = _Spy("http.check")
     arguments = {"url": "https://example.com/one"}
     past = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
     try:
-        approval_id = _approve(store, "web.fetch", arguments, expires_at=past)
+        approval_id = _approve(store, "http.check", arguments, expires_at=past)
         result = await _call(
-            "web.fetch", arguments,
-            allowed=["web.fetch"], granted=_grants(Capability.READ),
+            "http.check", arguments,
+            allowed=["http.check"], granted=_grants(Capability.READ),
             approval_id=approval_id, agent_id="research",
         )
         record = store.get_approval(approval_id)

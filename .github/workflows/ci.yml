@@ -33,10 +33,44 @@ jobs:
       - run: make lint
       - run: make typecheck
 
-  test:
-    name: test
+  # SQLite is the default local backend; keep this job on every PR.
+  test-sqlite:
+    name: test (sqlite)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: make test
+
+  # Sprint 56 / S3-01: same suite against Postgres 16. First runs may need
+  # dual-dialect fixes in storage code — do not weaken tests to green this.
+  test-postgres:
+    name: test (postgres 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: jarvis
+          POSTGRES_PASSWORD: jarvis
+          POSTGRES_DB: jarvis_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U jarvis -d jarvis_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      JARVIS_TEST_DATABASE_URL: postgresql://jarvis:jarvis@localhost:5432/jarvis_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

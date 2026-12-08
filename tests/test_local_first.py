@@ -120,8 +120,8 @@ def test_fetch_refuses_private_targets_and_labels_the_page() -> None:
     fetch_tool = registry.get("web.fetch")
     assert search_tool is not None
     assert fetch_tool is not None
-    assert search_tool.policy.requires_approval is True
-    assert fetch_tool.policy.requires_approval is True
+    assert search_tool.policy.requires_approval is False
+    assert fetch_tool.policy.requires_approval is False
 
 
 

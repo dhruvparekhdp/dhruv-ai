@@ -2,11 +2,16 @@
 
 **Status:** Source of truth from 1 Dec 2026. Replaces the build order in `PLAN.md`, `RESTART-PLAN.md`, `ROADMAP.md`, the 28 Nov status report and Sprints 01–07 (see "What happened to the older plans").  
 **Skills and their status:** [`docs/brain/SKILLS-CATALOG.md`](brain/SKILLS-CATALOG.md)  
-**Rule:** a sprint document is the executable detail; this file decides order. When a sprint ships, update the catalog's "Today" column and this file's milestone table in the same change.
+**Own-AI owner guide (beginner → full):** [`docs/OWN-AI-OWNER-GUIDE.md`](OWN-AI-OWNER-GUIDE.md)  
+**Assistant chat / brain detail:** [`docs/brain/ASSISTANT-CHAT-PLAN.md`](brain/ASSISTANT-CHAT-PLAN.md)  
+**Agency automation + tests:** [`docs/sprints/AGENCY-AUTOMATION-SPRINT-PLAN.md`](sprints/AGENCY-AUTOMATION-SPRINT-PLAN.md)  
+**Rule:** a sprint document is the executable detail; this file decides order. When a sprint ships, update the catalog's "Today" column and this file's milestone table in the same change. All lasting product decisions and plans stay in these MD files — not only in chat history.
 
 ## Goal
 
 Dhruv-AI answers and acts at frontier level **in Dhruv's domains**: code, agency building, content creation, e-commerce, trading, news and geopolitics. It also covers history, geography, civics, maths and science solidly, and handles English, Hindi, Gujarati, Marathi, Hinglish and Japanese at a mid level. It knows Dhruv's devices, work and history. It does real work on his machines under approval. It reaches out first.
+
+**Product identity:** Dhruv-AI is the **only** assistant surface (PWA, Telegram, iOS, …). No third-party AI chat box or iframe (D-098). Cloud models are swappable **engines**, not the product.
 
 **Definition of "frontier-level"**, computed by the Sprint 11 scorecard, not claimed:
 

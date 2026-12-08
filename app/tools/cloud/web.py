@@ -28,7 +28,7 @@ from app.tools.registry import Capability, Risk, ToolError, tool
     },
     capability=Capability.READ,
     risk=Risk.SAFE,
-    policy=PolicyLevel.EXTERNAL,
+    policy=PolicyLevel.READ,
 )
 async def web_fetch_tool(url: str, **_: Any) -> str:
     try:
@@ -52,7 +52,7 @@ async def web_fetch_tool(url: str, **_: Any) -> str:
     },
     capability=Capability.READ,
     risk=Risk.SAFE,
-    policy=PolicyLevel.EXTERNAL,
+    policy=PolicyLevel.READ,
 )
 async def web_search_tool(query: str, **_: Any) -> str:
     try:

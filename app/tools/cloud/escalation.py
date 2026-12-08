@@ -12,14 +12,54 @@ there is nobody downstream to act on the request.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
+from app.core.config import get_settings
+from app.core.db import fetch_one, get_conn
+from app.core import usage as usage_ledger
 from app.gaps import store as gap_store
 from app.gaps.store import GapError
 from app.tools.policy import PolicyLevel
 from app.tools.registry import Capability, Risk, ToolError, tool
 
-CHAT_ONLY_TOOLS = ("brain.escalate", "missions.propose", "skills.request")
+CHAT_ONLY_TOOLS = (
+    "brain.escalate",
+    "missions.propose",
+    "skills.request",
+    "web.fetch",
+    "web.search",
+)
+
+_DEEP_AGENT_ID = "deep-escalate"
+
+
+def deep_escalation_block_reason() -> str | None:
+    """Why brain.escalate must refuse, or None when a deep re-run is allowed."""
+    settings = get_settings()
+    if not settings.deep_model.strip():
+        return (
+            "Deep reasoning is not configured (set JARVIS_DEEP_MODEL to provider:model). "
+            "Escalation was refused."
+        )
+    cap = settings.deep_daily_calls
+    if cap <= 0:
+        return "Deep escalation is disabled (JARVIS_DEEP_DAILY_CALLS is 0)."
+    usage_ledger.init_db()
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
+    with get_conn() as conn:
+        row = fetch_one(
+            conn,
+            """
+            SELECT COUNT(*) AS n FROM llm_calls
+            WHERE agent_id = ? AND substr(created_at, 1, 10) = ?
+            """,
+            (_DEEP_AGENT_ID, today),
+        )
+    count = int(row["n"]) if row else 0
+    if count >= cap:
+        return f"Deep escalation daily limit reached ({cap} calls)."
+    return None
 
 
 @tool(
@@ -27,8 +67,8 @@ CHAT_ONLY_TOOLS = ("brain.escalate", "missions.propose", "skills.request")
     description=(
         "Hand this question to a stronger reasoning model. Use only when the answer needs "
         "careful multi-step reasoning, analysis or planning you are not confident about. "
-        "Not for questions that need fresh information from the internet -- use "
-        "missions.propose for those."
+        "Not for questions that need a public page. Use web.search or web.fetch, "
+        "which run in this chat."
     ),
     parameters={
         "type": "object",
@@ -40,6 +80,9 @@ CHAT_ONLY_TOOLS = ("brain.escalate", "missions.propose", "skills.request")
     policy=PolicyLevel.READ,
 )
 async def brain_escalate_tool(**_: Any) -> str:
+    blocked = deep_escalation_block_reason()
+    if blocked:
+        raise ToolError(blocked)
     return "Escalation accepted. Reply with one short line; a stronger model answers next."
 
 

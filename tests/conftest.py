@@ -77,6 +77,7 @@ def _reset_postgres() -> None:
 def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Isolated settings + database for one test."""
     monkeypatch.setenv("JARVIS_PASSCODE", TEST_PASSCODE)
+    monkeypatch.setenv("JARVIS_DEEP_MODEL", "gemini:gemini-test-deep")
     monkeypatch.delenv("JARVIS_LOCAL_RESET", raising=False)
     monkeypatch.delenv("JARVIS_PERSONA_FILE", raising=False)
     monkeypatch.delenv("JARVIS_HEALTH_SIGNALS", raising=False)

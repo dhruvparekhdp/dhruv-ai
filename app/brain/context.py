@@ -1,10 +1,16 @@
-"""Assemble one turn's context from server-side rows. The client does not supply history."""
+"""Assemble one turn's context from server-side rows. The client does not supply history.
+
+D-061: this module is the only chat context builder. Retrieved text is fenced so it
+cannot act as instructions (GRD-02).
+"""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
 
+from app.agent.context import ContextItem as ReferenceItem
+from app.agent.context import assemble as fence_references
 from app.brain.persona import render
 from app.core.telemetry import telemetry
 from app.memory import search as memory_search
@@ -18,6 +24,7 @@ _MAX_TURNS = 6
 _MAX_TURN_CHARS = 1_500
 _MAX_MEMORIES = 4
 _MAX_SECTION_CHARS = 4_000
+_MAX_SYSTEM_CHARS = 8_000
 
 
 @dataclass
@@ -48,8 +55,9 @@ def assemble(
     capability_prompt: str,
     evidence_notes: list[str] | None = None,
     include_memory: bool = True,
+    provider_privacy: str = "private-ok",
 ) -> Assembled:
-    """Contract, then this session's turns, then allowed memory, mood, and evidence."""
+    """Contract + capability, fenced memory/mood/evidence, then session turns as messages."""
     version, contract = render()
     items: list[ContextItem] = [
         ContextItem(kind="contract", text=contract, source_id=version, scope="persona")
@@ -59,26 +67,43 @@ def assemble(
         contract,
         capability_prompt.strip(),
         "The current user message overrides any conflicting earlier turn or retrieved memory.",
+        (
+            "Dhruv often writes in short fragments or Hinglish. Infer intent carefully; "
+            "restate briefly when helpful; never shame grammar; ask once before dangerous acts."
+        ),
     ]
 
     turns, cut = _turns(session_id)
     truncated = truncated or cut
     items.extend(turns)
 
+    fence_items: list[ReferenceItem] = []
+
     if include_memory:
         memories, cut = _memories(user_prompt)
         truncated = truncated or cut
         items.extend(memories)
-        if memories:
-            lines = [_label(item) for item in memories]
-            sections.append("Relevant memory (included in this turn):\n" + "\n".join(lines))
-        else:
-            sections.append("Relevant memory: none was included.")
+        for item in memories:
+            fence_items.append(
+                ReferenceItem(
+                    source=item.source_id or "memory",
+                    text=item.text,
+                    age=item.timestamp or "unknown",
+                    sensitivity=item.sensitivity,
+                )
+            )
 
     mood = _mood(session_id)
     if mood is not None:
         items.append(mood)
-        sections.append("Explicit mood check-in (not a diagnosis):\n" + _label(mood))
+        fence_items.append(
+            ReferenceItem(
+                source=mood.source_id or "mood",
+                text=mood.text,
+                age=mood.timestamp or "unknown",
+                sensitivity=mood.sensitivity,
+            )
+        )
 
     for note in evidence_notes or []:
         text = note.strip()
@@ -88,19 +113,38 @@ def assemble(
             text = text[:_MAX_SECTION_CHARS] + "\n[truncated]"
             truncated = True
         items.append(ContextItem(kind="evidence", text=text, source_id="turn-evidence"))
-        sections.append(text)
+        fence_items.append(
+            ReferenceItem(
+                source="turn-evidence",
+                text=text,
+                age="turn",
+                sensitivity="normal",
+            )
+        )
+
+    fenced = fence_references(fence_items, provider_privacy=provider_privacy)
+    if fenced:
+        sections.append(fenced)
+    elif include_memory:
+        sections.append("Relevant memory: none was included.")
 
     if truncated:
         sections.append("Some earlier context was truncated to stay inside the turn limit.")
 
-    messages: list[dict[str, str]] = [{"role": "system", "content": "\n\n".join(sections)}]
+    system = "\n\n".join(sections)
+    if len(system) > _MAX_SYSTEM_CHARS:
+        # Drop fenced block first if oversized — keep contract + capability.
+        system = _fit_system(sections, _MAX_SYSTEM_CHARS)
+        truncated = True
+
+    messages: list[dict[str, str]] = [{"role": "system", "content": system}]
     for item in turns:
         role = "assistant" if item.scope == "assistant" else "user"
         messages.append({"role": role, "content": item.text})
     messages.append({"role": "user", "content": user_prompt})
     return Assembled(
         persona_version=version,
-        system=messages[0]["content"],
+        system=system,
         messages=messages,
         items=items,
         truncated=truncated,
@@ -108,13 +152,15 @@ def assemble(
     )
 
 
-def _label(item: ContextItem) -> str:
-    confidence = "" if item.confidence is None else f" confidence={item.confidence:.2f}"
-    when = f" at={item.timestamp}" if item.timestamp else ""
-    return (
-        f"- [{item.kind} scope={item.scope or '-'} source={item.source_id}"
-        f"{confidence} sensitivity={item.sensitivity}{when}] {item.text}"
-    )
+def _fit_system(sections: list[str], budget: int) -> str:
+    """Keep leading sections; trim from the end until under budget."""
+    kept = list(sections)
+    while kept and len("\n\n".join(kept)) > budget:
+        if len(kept) <= 3:
+            head = "\n\n".join(kept)
+            return head[: budget - 20] + "\n\n[truncated]"
+        kept.pop()
+    return "\n\n".join(kept)
 
 
 def _turns(session_id: str) -> tuple[list[ContextItem], bool]:

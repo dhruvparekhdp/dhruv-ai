@@ -1,7 +1,8 @@
 # Must-have skills
 
 **Status:** 1 Dec 2026. Each "Today" cell was checked against code or a live test on this date (see Sprint 08, Part B).  
-**Plan:** [`docs/MASTER-PLAN.md`](../MASTER-PLAN.md) orders this work into milestones.
+**Plan:** [`docs/MASTER-PLAN.md`](../MASTER-PLAN.md) orders this work into milestones.  
+**Own AI guide:** [`docs/OWN-AI-OWNER-GUIDE.md`](../OWN-AI-OWNER-GUIDE.md) · **Chat/brain plan:** [`ASSISTANT-CHAT-PLAN.md`](ASSISTANT-CHAT-PLAN.md)
 
 The aim is frontier-level skill and accuracy **in Dhruv's domains**. A skill counts as frontier-level only when its accuracy measure (last column) meets the bar in the Sprint 11 scorecard. "The code exists" is not the bar.
 

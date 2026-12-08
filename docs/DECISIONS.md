@@ -887,3 +887,36 @@ open a mission just to park the same read.
 `http.check`, trading reads, and OCR stay EXTERNAL. A mission that was offered
 tools and only reached the echo engine is a failed task, not a completed one.
 A Groq or Gemini key saved in the UI is the key the next mission uses.
+
+---
+
+## D-098 · Dhruv-AI is the only assistant surface · **product**
+
+No third-party AI chat box, iframe, or white-label assistant UI (ChatGPT, Claude,
+Gemini web widgets, Intercom AI, etc.) is embedded in the PWA or clients.
+
+Humans talk only to **Dhruv-AI** (web, Telegram, iOS, later watch/Android). External
+**inference APIs** (Groq, Gemini, Ollama) remain allowed as swappable engines behind
+`app/agent/engines.py` — they are electricity, not the product.
+
+Owner guide: `docs/OWN-AI-OWNER-GUIDE.md`. Chat plan: `docs/brain/ASSISTANT-CHAT-PLAN.md`.
+
+---
+
+## D-061 · One context assembler for chat · **brain**
+
+`app/brain/context.assemble` is the only builder of a chat turn's system prompt and
+message list. Orchestrator helpers that separately injected conversation and memory
+into `effective_prompt` are removed. Reference fencing is done inside the assembler
+(via `app/agent/context` fences), not as a second post-pass that duplicates content.
+
+## D-062 · Deterministic maths locally, sandbox later · **brain**
+
+Until the sandbox node runs `python.run`, arithmetic uses a local `math.run` tool
+(no network, CPU/RSS/temp caps). Same tool moves to the sandbox unchanged in Sprint 23.
+
+## D-063 · Deep escalation is a configured model · **brain**
+
+`JARVIS_DEEP_MODEL` (provider:model) and `JARVIS_DEEP_DAILY_CALLS` (default 20) gate
+`brain.escalate`. Unconfigured or exhausted → honest refuse, never a silent re-run on
+the fast model.

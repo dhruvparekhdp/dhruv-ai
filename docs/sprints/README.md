@@ -1,8 +1,58 @@
 # Sprint index: what Cursor runs, in order
 
-**Updated:** 1 Dec 2026 · **Plan:** [`../MASTER-PLAN.md`](../MASTER-PLAN.md) · **Rules for every sprint:** [`CURSOR-SPRINT-RULES.md`](CURSOR-SPRINT-RULES.md)
+**Updated:** 8 Dec 2026 · **Plan:** [`../MASTER-PLAN.md`](../MASTER-PLAN.md) · **Rules for every sprint:** [`CURSOR-SPRINT-RULES.md`](CURSOR-SPRINT-RULES.md)
+
+**Own AI (brain + chat — not a third-party chat box):**  
+[`../OWN-AI-OWNER-GUIDE.md`](../OWN-AI-OWNER-GUIDE.md) · [`../brain/ASSISTANT-CHAT-PLAN.md`](../brain/ASSISTANT-CHAT-PLAN.md)
+
+**Wave 01 in flight (50 · 51 · 56):** [`WAVE-01-EXECUTION.md`](WAVE-01-EXECUTION.md) · history import: [`OWNER-HISTORY-IMPORT.md`](OWNER-HISTORY-IMPORT.md)
+
+**Agency automation (ordered build + unit→e2e matrices + miss-audit):**  
+[`AGENCY-AUTOMATION-SPRINT-PLAN.md`](AGENCY-AUTOMATION-SPRINT-PLAN.md) · [`SOCIAL-OPS-CATALOG.md`](SOCIAL-OPS-CATALOG.md)
 
 Give Cursor one sprint at a time: the kickoff prompt at the bottom of each document. Start the next one only after the previous PR is merged. The "Needs from Dhruv" column lists what Cursor will stop and ask for.
+
+## Completed vs next (snapshot 8 Dec 2026)
+
+Statuses mean: **merged** = landed on the integration branch / mainline PRs; **done-local** = marathon/local tickets green, owner live steps still open; **proposed** = sprint doc ready, not executed as a full sprint PR.
+
+### Landed (merged / agency data complete)
+
+| Area | What shipped | Evidence |
+|---|---|---|
+| Agency **data layer** | All 28 entities: stores, routers, isolation, gaps empty | PR [#40](https://github.com/dhruvparekhdp/dhruv-ai/pull/40), Sprint 32 AGS closeout |
+| Agency **e2e / isolation** | Studio workflow + cross-brand tests | PR [#57](https://github.com/dhruvparekhdp/dhruv-ai/pull/57) → integrate [#63](https://github.com/dhruvparekhdp/dhruv-ai/pull/63) |
+| Marathon S0–S7 + integrate S8–S12 | Auth/ops, chats, pages, import, brain search, evals, missions, agency/OCR/projects/release slices | PRs #49–#56, #62–#64 (and closed stack #57–#61 folded via #63) |
+| Security hardening | Outbound pin, review closures | PR [#37](https://github.com/dhruvparekhdp/dhruv-ai/pull/37) |
+| Brain continuity stack | Scope isolation, OCR evidence, briefing, local-first | PRs #30–#34, [#42](https://github.com/dhruvparekhdp/dhruv-ai/pull/42) |
+| Trading research wave | Paper review, market watch, research jobs, coverage | PR [#41](https://github.com/dhruvparekhdp/dhruv-ai/pull/41) |
+| UI happy-journey | Backend security + PWA wiring fixes | PR [#62](https://github.com/dhruvparekhdp/dhruv-ai/pull/62) |
+| Deploy / EC2 path | Guarded auto-deploy, SSH dev deploy, ready probe | PRs #35, #45, #47 |
+
+### Explicitly **not** done (Agency Studio reality check)
+
+| Missing | Notes |
+|---|---|
+| Social OAuth / publish / reply | Enums only — no `app/social/` |
+| Agency tools + `marketing` agent | Sprint 15 / 54 still open |
+| Rich Agency UI | PWA shows brand / client / draft forms only |
+| Ads, analytics pull, client portal, billing | New sprints **62–65** |
+| Standing autonomy (major-only ask) | Sprint 55 revised |
+| Brain↔agency unified loop | Sprint 66 |
+| Agency sandbox browser portals | Sprint 67 (needs Sprint 09) |
+| Community / moderation / DMs / strikes | Sprint 68 + [`SOCIAL-OPS-CATALOG.md`](SOCIAL-OPS-CATALOG.md) |
+
+Gap write-up: [`AGENCY-STUDIO-GAP-ANALYSIS.md`](AGENCY-STUDIO-GAP-ANALYSIS.md).
+
+### Next planned (run in this order for the agency+brain goals)
+
+1. **50-series:** 50 → 51 → 52 → 53 → 54 → **66** (brain↔agency) → **55** (autonomous routine / major-only ask).
+2. **Blind-spot wave:** 56 (∥ 50), 57 (after 51), 58–59 (after 53), 60 (after 52), 61 (after 54, before 55 enablement).
+3. **Agency under one roof:** 62 UI/schema → 63 CRM/sales → 64 ads/analytics → 65 portal/messaging/billing.
+4. **Sandbox browser for portals:** Sprint 09 → **67** (persistent brand browser profiles + playbooks; APIs still preferred).
+5. **Full social inbox/moderation:** Sprint **68** after 53 — see [`SOCIAL-OPS-CATALOG.md`](SOCIAL-OPS-CATALOG.md).
+6. **Harden:** Sprint **69** (QA/remaining ops) → **70** (golden e2e harness) — see [`AGENCY-AUTOMATION-SPRINT-PLAN.md`](AGENCY-AUTOMATION-SPRINT-PLAN.md).
+7. Remainder of 08–44 (trading, fleet, voice, privacy) + marathon owner live steps in parallel.
 
 ## Now: the development marathon
 
@@ -12,6 +62,53 @@ Give Cursor one sprint at a time: the kickoff prompt at the bottom of each docum
 3. builds every ticket that can be fully developed and tested locally, in Jarvis and in the crypto, NSE and DocAI repositories, across 10 parallel workstreams.
 
 Live steps are left as `done-local` items for integration with Dhruv afterwards.
+
+## Next: the 50-series (owner goals: brain, mail, social, agency operations)
+
+Written 6 Dec 2026 against the owner's two goals — frontier-level personal intelligence, and an agency studio Dhruv-AI can operate (email access through social control). Run in this order; each depends on the last:
+
+| # | Sprint | Delivers | Why it is first |
+|---|---|---|---|
+| 1 | [50 Brain core completion](CURSOR-SPRINT-50-BRAIN-CORE-COMPLETION.md) | One context assembler, real verify step, sources, `math.run`, honest deep escalation, memory v2 (categories, disputes), episode recall, imported-history recall | Every later sprint drafts and answers through the brain; fixing it first stops rework |
+| 2 | [51 Second brain: vault, graph, history import](CURSOR-SPRINT-51-SECOND-BRAIN-VAULT-AND-HISTORY-IMPORT.md) | `Dhruv-Vault/` Markdown vault, hybrid FTS+vector search, knowledge graph, 2 GB ChatGPT/Claude import with review, style examples | Gives the brain Dhruv's own knowledge to ground on |
+| 3 | [52 Mail and calendar, executable](CURSOR-SPRINT-52-MAIL-AND-CALENDAR.md) | IMAP search/read, approval-bound send, CalDAV, brief integration — all fixture-tested, owner only does the live smoke | Email is the agency's spine and Sprint 19 was never executable |
+| 4 | [53 Social connectors](CURSOR-SPRINT-53-SOCIAL-CONNECTORS.md) | Connected-account model, adapter contract with fixture platforms, mentions/comments read, publish-on-approval, reply drafts | Social is metadata today; this makes it real behind approvals |
+| 5 | [54 Agency operations](CURSOR-SPRINT-54-AGENCY-OPERATIONS.md) | Agency read tools, brand voice, `marketing` agent, `content.draft`/`content.plan`, client mail ops, agency brief | Turns the completed data layer into an operating agency |
+| 6 | [55 Agency autonomy](CURSOR-SPRINT-55-AGENCY-AUTONOMY.md) | **Autonomous routine / major-only ask**; standing grants; hourly loop; halt; misfire tripwire | After 54+66; owner enablement once per brand — no daily input for routine |
+| 6a | [66 Brain↔agency loop](CURSOR-SPRINT-66-BRAIN-AGENCY-UNIFIED-LOOP.md) | Same assembler, memory, vault, verify, episodes for every agency act; write-back; unified brief | Agency must not become a second brain |
+
+### The blind-spot wave (56–61): operating the goals under real-world constraints
+
+[`BLIND-SPOTS-AND-GATES.md`](BLIND-SPOTS-AND-GATES.md) lists what no earlier plan covered. Run order: **56 in parallel with 50** (unblocks daily use); 57 after 51; 58 and 59 after 53; 60 after 52; 61 after 54 and before widening Sprint 55's grants.
+
+| # | Sprint | Delivers | Blind spot closed |
+|---|---|---|---|
+| 56 | [Operations gate](CURSOR-SPRINT-56-OPERATIONS-GATE.md) | Postgres CI, connection pool, restore drill, mission-resume test, monitoring, contention test, rollback deploy | The host was never proven durable (P0-3, O-2 open) |
+| 57 | [Retrieval quality](CURSOR-SPRINT-57-RETRIEVAL-QUALITY.md) | recall@k harness, memory hygiene + pollution drill, weekly knowledge digest, a written brain-readiness gate | "Brain is ready" was a feeling, not a number |
+| 58 | [Media & creative pipeline](CURSOR-SPRINT-58-MEDIA-PIPELINE.md) | Asset store, provider-backed generation with provenance, per-platform rendering, brand kit, retention/budget caps | Social needs images; zero media code existed |
+| 59 | [Connector lifecycle](CURSOR-SPRINT-59-CONNECTOR-LIFECYCLE.md) | Token refresh automation, account health rollup, retract/edit/hide + incident drill, platform-policy metadata, dry-run mode, app-review owner checklist | Accounts die silently; wrong posts had no delete path |
+| 60 | [Email deliverability](CURSOR-SPRINT-60-EMAIL-DELIVERABILITY.md) | Bounce/complaint suppression, scorecard with auto cap-halving, DMARC monitoring, warmup state machine, outreach guardrails | Deliverability was never planned; domain reputation is unrecoverable-ish |
+| 61 | [Client trust](CURSOR-SPRINT-61-CLIENT-TRUST.md) | Cross-brand leak fuzzing in CI, per-brand encryption keys, per-brand voice contracts, one-action client offboarding, approval attribution | Client isolation was row-level only; agency holds client credentials |
+
+### Agency under one roof (62–65): full automated agency surface
+
+Written 8 Dec 2026 after auditing Agency Studio against a 2026 agency OS (CRM, delivery, social, creative, ads, reporting, portal, profitability). See [`AGENCY-STUDIO-GAP-ANALYSIS.md`](AGENCY-STUDIO-GAP-ANALYSIS.md). Run after the matching 50-series deps:
+
+| # | Sprint | Delivers | Why |
+|---|---|---|---|
+| 62 | [Operator UI + schema depth](CURSOR-SPRINT-62-AGENCY-OPERATOR-UI-AND-SCHEMA.md) | Full Agency Studio nav; rich fields on clients/channels/content/campaigns/leads; calendar/approvals/access UI; Threads/WhatsApp/GMB/Pinterest enums | Data exists but UI/fields are stubs — this is the control room |
+| 63 | [CRM, sales, onboarding](CURSOR-SPRINT-63-CRM-SALES-AND-ONBOARDING.md) | Pipeline board, scoring, inbound forms, nurture drafts, proposal→project handoff, onboarding playbook, competitor watch | Sell and onboard without a second CRM |
+| 64 | [Ads, analytics, reporting](CURSOR-SPRINT-64-ADS-ANALYTICS-AND-REPORTING.md) | Meta/Google ads adapters (propose/apply), GA4 pull, metrics job, verified performance narratives, spend anomaly alerts | Paid + organic performance under one roof |
+| 65 | [Portal, messaging, billing](CURSOR-SPRINT-65-CLIENT-PORTAL-MESSAGING-AND-BILLING.md) | Client portal principal, WhatsApp/Telegram messaging, review inbox, retainers/time/invoices, profitability snapshot | Client-facing trust + money + messaging |
+| 66 | [Brain↔agency unified loop](CURSOR-SPRINT-66-BRAIN-AGENCY-UNIFIED-LOOP.md) | Context pack, verify on drafts, memory/vault write-back, episodes, planner/chat wiring | One mind across personal + agency |
+| 67 | [Agency browser portals](CURSOR-SPRINT-67-AGENCY-BROWSER-PORTALS.md) | Persistent per-brand Playwright profiles on sandbox; versioned portal playbooks; MFA handoff; API-first fallback | UI-only portals under autonomous agency |
+| 68 | [Community, moderation & inbox](CURSOR-SPRINT-68-COMMUNITY-MODERATION-AND-INBOX.md) | Comments + ad comments + DMs; hide/delete/report/block; commenter & brand strikes; stories/pin/first-comment; SLA/macros/crisis pause | The “small things” Sprint 53 deferred |
+| 69 | [Agency QA & remaining ops](CURSOR-SPRINT-69-AGENCY-QA-AND-REMAINING-OPS.md) | Publish QA/UTM/legal gate, change orders, recirculation, A/B, archive export, QBR, collections, access KPI | Miss-audit leftovers |
+| 70 | [Agency golden e2e harness](CURSOR-SPRINT-70-AGENCY-E2E-HARNESS.md) | Day/major/crisis/isolation/restart sims; catalog→test coverage map; CI gate | Proves fully automatic on fixtures |
+
+Master: [`AGENCY-AUTOMATION-SPRINT-PLAN.md`](AGENCY-AUTOMATION-SPRINT-PLAN.md) · Catalog: [`SOCIAL-OPS-CATALOG.md`](SOCIAL-OPS-CATALOG.md).
+
+The 26-row sprint list below still holds for everything not covered above.
 
 ## Two ways to run the same work
 

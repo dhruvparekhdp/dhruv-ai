@@ -40,13 +40,17 @@ def test_chat_reads_the_latest_iphone_checkin(client: Any) -> None:
     assert "0.82" in tool_reply["content"]
 
 
-def test_chat_cannot_reach_external_tools(client: Any) -> None:
+def test_chat_runs_public_web_search_and_refuses_other_external_tools(client: Any) -> None:
     _, engine = _chat(
-        client, [tool_result("web.search", {"query": "x"}), text_result("I can't search here.")]
+        client, [
+            tool_result("web.search", {"query": "weather"}),
+            text_result("Search is not configured."),
+        ]
     )
 
-    assert "web.search" not in _offered(engine.calls[0])
-    assert engine.calls[1]["messages"][-1]["content"].startswith("[denied")
+    assert "web.search" in _offered(engine.calls[0])
+    assert "http.check" not in _offered(engine.calls[0])
+    assert not engine.calls[1]["messages"][-1]["content"].startswith("[denied")
 
 
 def test_escalation_reruns_once_on_the_deep_chain(client: Any) -> None:

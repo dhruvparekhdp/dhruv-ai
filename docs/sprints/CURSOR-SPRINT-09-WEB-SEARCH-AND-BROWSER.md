@@ -129,6 +129,7 @@ When chat proposes a research mission, the reply links the mission. When the mis
 - Desktop control beyond the browser (AT-SPI, screenshots of the whole screen). That is Horizon B.
 - Running the browser on the master host.
 - Purchases, payments or account changes through `browser.act`.
+- **Logged-in / persistent agency portal sessions** — Sprint **67** (extends this worker with per-brand profiles and playbooks). This sprint stays anonymous + disposable contexts.
 
 ## Acceptance for the sprint
 

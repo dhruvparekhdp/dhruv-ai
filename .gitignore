@@ -33,5 +33,15 @@ nodes/**/node.json
 data/
 tmp/
 output/
+.migration-backups/
 *.zip
+!tests/fixtures/**/*.zip
 drills/.state.json
+
+# Personal AI export archives (never commit)
+jarvis-imports/
+**/jarvis-imports/
+chatgpt-export/
+claude-export/
+*-data-export/
+conversations-export/

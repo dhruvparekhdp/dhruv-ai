@@ -104,7 +104,6 @@ def test_lookup_runs_in_chat_without_approval(agents: Any) -> None:
     )
     assert verdict.allowed
     assert not verdict.needs_approval
-    # The open web stays behind approval.
     web = tools.get("web.fetch")
     assert web is not None
-    assert web.policy.requires_approval
+    assert web.policy.requires_approval is False

@@ -19,7 +19,7 @@ import json
 import logging
 import random
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from app.agent import llm_budget
@@ -441,11 +441,33 @@ class EchoEngine:
 # --------------------------------------------------------------------------
 
 
+def _key_or_stored(explicit: str, provider: str) -> str:
+    """Use the settings key, or the key saved in the UI when settings has none.
+
+    The first router is built before the database exists. A missing table is
+    an empty key, not a crash.
+    """
+    if explicit:
+        return explicit
+    try:
+        from app.core.provider_secrets import current_key
+
+        return current_key(provider)
+    except Exception:  # noqa: BLE001 -- the provider table is not there yet at boot
+        return ""
+
+
 class EngineRouter:
     """Chooses an engine per intent and falls back on failure."""
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
+        groq_key = _key_or_stored(self.settings.groq_api_key, "groq")
+        gemini_key = _key_or_stored(self.settings.gemini_api_key, "gemini")
+        if groq_key != self.settings.groq_api_key or gemini_key != self.settings.gemini_api_key:
+            self.settings = replace(
+                self.settings, groq_api_key=groq_key, gemini_api_key=gemini_key
+            )
         self.groq = GroqEngine(self.settings) if self.settings.groq_enabled else None
         self.gemini = GeminiEngine(self.settings) if self.settings.gemini_enabled else None
         self.ollama = OllamaEngine(self.settings) if self.settings.ollama_enabled else None

@@ -1,6 +1,7 @@
 # Domain brain roadmap
 
 **Status:** Proposed, 1 Dec 2026. Ordering now lives in [`docs/MASTER-PLAN.md`](../MASTER-PLAN.md); this file explains the approach.  
+**Owner guide:** [`../OWN-AI-OWNER-GUIDE.md`](../OWN-AI-OWNER-GUIDE.md) (why this is *your* AI, not a rented chat box) · **Chat plan:** [`ASSISTANT-CHAT-PLAN.md`](ASSISTANT-CHAT-PLAN.md)  
 **Owner goal:** Dhruv-AI should answer at frontier level in Dhruv's own areas — code, agency building, content creation, e-commerce, trading, news and geopolitics — with solid general coverage of history, geography, civics, maths, science and mid-level fluency in the major languages. It does not need all of the world's knowledge.
 
 ## The approach in one paragraph

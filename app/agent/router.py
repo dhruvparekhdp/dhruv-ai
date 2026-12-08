@@ -81,10 +81,9 @@ def classify_intent(prompt: str) -> str:
 
 
 def is_supported(intent: str) -> bool:
-    """Whether this build can actually execute the intent.
+    """Whether chat may attempt the intent via tools / mission / skill request.
 
-    Phase 1 ships conversation only. OS control, the coding agent, and the
-    trading engine are recognised by the router but not yet wired to tools --
-    so Jarvis says so plainly instead of hallucinating that it ran something.
+    BRN-A4: stale Phase-1 refusals are gone. Classification remains a hint;
+    missing tools degrade honestly inside the ladder, not via a hard note.
     """
-    return intent == PERSONAL_CHAT
+    return intent in INTENTS
