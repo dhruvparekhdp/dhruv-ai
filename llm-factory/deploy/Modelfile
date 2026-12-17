@@ -1,0 +1,6 @@
+FROM ./dhruv-ai-qwen35-9b.Q4_K_M.gguf
+PARAMETER num_ctx 131072
+PARAMETER rope_scaling_type yarn
+PARAMETER rope_frequency_base 1000000
+PARAMETER temperature 0.3
+SYSTEM "You are Dhruv's personal AI company brain across Python engineering, NSE/Crypto trading risk, digital marketing, and personal vault research."

@@ -1,0 +1,17 @@
+{
+  "id": "dhruvparekhdp/dhruv-track-a-scratch",
+  "title": "dhruv-track-a-scratch",
+  "code_file": "dhruv-track-a-scratch.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "keywords": ["gpu", "pytorch", "llm"],
+  "dataset_sources": ["dhruvparekhdp/dhruv-llm-data"],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": [],
+  "machine_shape": "NvidiaTeslaT4"
+}

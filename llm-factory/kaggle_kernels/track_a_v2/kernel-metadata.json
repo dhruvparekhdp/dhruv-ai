@@ -1,0 +1,16 @@
+{
+  "id": "dhruvparekhdp/dhruv-track-a-v2",
+  "title": "dhruv-track-a-v2",
+  "code_file": "dhruv-track-a-v2.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": ["dhruvparekhdp/dhruv-track-a-v2-bundle", "dhruvparekhdp/dhruv-track-a-scripts"],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": [],
+  "machine_shape": "NvidiaTeslaT4"
+}

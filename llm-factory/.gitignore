@@ -1,0 +1,18 @@
+# Never commit personal AI exports, generated corpora, or model weights
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/hf_dataset/
+data/kaggle_dataset/
+data/kaggle_v2_bundle/
+data/kaggle_v2_scripts/
+data/voice_models/
+*.jsonl
+*.txt
+*.pt
+*.gguf
+*.safetensors
+*.bin
+outputs/
+__pycache__/
