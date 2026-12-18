@@ -452,6 +452,13 @@ async def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/memory-review", include_in_schema=False)
+async def memory_review() -> FileResponse:
+    # The owner's review desk for queued memory proposals. It writes only through
+    # the passcode-gated /api/v1/memory/candidates routes the PWA already uses.
+    return FileResponse(STATIC_DIR / "memory-review.html", media_type="text/html")
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon() -> FileResponse:
     return FileResponse(STATIC_DIR / "icons" / "icon-192.png", media_type="image/png")

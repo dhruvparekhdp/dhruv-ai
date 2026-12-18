@@ -1,6 +1,6 @@
 # Sprint index: what Cursor runs, in order
 
-**Updated:** 8 Dec 2026 · **Plan:** [`../MASTER-PLAN.md`](../MASTER-PLAN.md) · **Rules for every sprint:** [`CURSOR-SPRINT-RULES.md`](CURSOR-SPRINT-RULES.md)
+**Updated:** 9 Dec 2026 · **Status snapshot:** [`../PROJECT-STATUS-2026-12-09.md`](../PROJECT-STATUS-2026-12-09.md) · **Plan:** [`../MASTER-PLAN.md`](../MASTER-PLAN.md) · **Rules for every sprint:** [`CURSOR-SPRINT-RULES.md`](CURSOR-SPRINT-RULES.md)
 
 **Own AI (brain + chat — not a third-party chat box):**  
 [`../OWN-AI-OWNER-GUIDE.md`](../OWN-AI-OWNER-GUIDE.md) · [`../brain/ASSISTANT-CHAT-PLAN.md`](../brain/ASSISTANT-CHAT-PLAN.md)

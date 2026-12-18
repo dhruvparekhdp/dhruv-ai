@@ -277,14 +277,18 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
     """Add MiniMind-inspired anti-rote copy-attention, times tables, and own-words reasoning packs."""
     rng = random.Random(2026)  # noqa: S311
 
-    # 1) Complete single-digit multiplication tables (fixes 6 * 3 = 18 inside speed word problems)
+    # 1) Complete single-digit multiplication tables (weighted for crisp recall inside word problems)
     c5 = packs["Class 5"]
     for a in range(2, 13):
         for b in range(2, 10):
             if a == 60 and b == 3:
                 continue
             _expand_templates(
-                [f"What is {a} * {b}?", f"Multiply {a} by {b}."],
+                [
+                    f"What is {a} * {b}?",
+                    f"Multiply {a} by {b}.",
+                    f"Calculate {a} times {b}.",
+                ],
                 "Multiplication",
                 "Class 5",
                 f"Compute {a} times {b}: {a} * {b} = {a * b}.",
@@ -292,11 +296,40 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
                 c5,
             )
 
+    # Extra number-line sequence + neighbor practice around 38..62 (still holding out exact 'before 50')
+    n_pack = packs["Nursery-UKG"]
+    _expand_templates(
+        [
+            "Count forward step by step from 45 to 55.",
+            "Write the counting numbers in order from 45 up to 55.",
+            "Say the counting sequence between 45 and 55.",
+            "List whole numbers from 45 to 55 without skipping any.",
+        ],
+        "Counting",
+        "Nursery-UKG",
+        "Count up one at a time: 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55.",
+        "45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55.",
+        n_pack,
+    )
+    for num in range(38, 63):
+        if num == 50:
+            continue
+        n_pack.append(
+            {
+                "standard": "Nursery-UKG",
+                "subject": "Counting",
+                "prompt": f"Which number comes right before {num} when counting?",
+                "think": f"Subtract 1 from {num}: {num} - 1 = {num - 1}.",
+                "answer": f"The number right before {num} is {num - 1}.",
+            }
+        )
+
     # 2) Procedural combinatorial grammar copy-attention (prevents memorizing fixed names/phrases)
     c1 = packs["Class 1"]
     c4 = packs["Class 4"]
-    pos_subjects = ["Rohan", "Diya", "Kabir", "Sana", "Mihir", "Tara", "Dev", "Neha", "Kiran", "Ananya"]
+    pos_subjects = ["He", "She", "Rohan", "Diya", "Kabir", "Sana", "Mihir", "Tara", "Dev", "Neha"]
     pos_verbs = [
+        ("go", "goes"),
         ("walk", "walks"),
         ("read", "reads"),
         ("paint", "paints"),
@@ -309,6 +342,7 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
         ("plant", "plants"),
     ]
     pos_tails = [
+        "to the library every day",
         "in the park every evening",
         "story books after dinner",
         "colorful kites on Sunday",
@@ -316,9 +350,8 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
         "fresh fruit at noon",
         "flowers in clay pots",
         "wooden toys after class",
-        "bright stars at night",
     ]
-    for _ in range(96):
+    for _ in range(120):
         subj = rng.choice(pos_subjects)
         base_v, fixed_v = rng.choice(pos_verbs)
         tail = rng.choice(pos_tails)
@@ -329,7 +362,7 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
                 "standard": "Class 1",
                 "subject": "Sentence Clarity",
                 "prompt": f"Fix the grammar in this sentence: {bad}.",
-                "think": f"Keep '{subj}' and '{tail}', and change singular present verb '{base_v}' to '{fixed_v}'.",
+                "think": f"Positive sentence (no don't): keep '{subj}' and '{tail}', change '{base_v}' -> '{fixed_v}'.",
                 "answer": good,
             }
         )
@@ -346,16 +379,16 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
         ("watches", "watch"),
     ]
     neg_tails = [
+        "eating boiled vegetables",
+        "drinking bitter juice",
         "spicy snacks at night",
         "loud music during study",
         "cold soda in winter",
         "muddy shoes indoors",
-        "sour lemons every day",
         "video games before homework",
-        "bitter soup after lunch",
         "heavy bags up stairs",
     ]
-    for _ in range(84):
+    for _ in range(120):
         subj = rng.choice(neg_subjects)
         bad_v, base_v = rng.choice(neg_verbs)
         tail = rng.choice(neg_tails)
@@ -366,7 +399,7 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
                 "standard": "Class 4",
                 "subject": "Sentence Clarity",
                 "prompt": f"Rewrite correctly with proper grammar: {bad}.",
-                "think": f"Keep '{subj}' and '{tail}'. Replace \"don't {bad_v}\" with \"does not {base_v}\".",
+                "think": f"Negative sentence (has don't): keep '{subj}' and '{tail}', replace \"don't {bad_v}\" with \"does not {base_v}\".",
                 "answer": good,
             }
         )
@@ -396,7 +429,15 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
         "jasmine vines",
     ]
     comp_places = ["her backyard", "the courtyard", "his orchard", "clay pots", "wooden boxes"]
-    comp_when = ["every afternoon", "each Sunday", "every evening", "after sunset", "at noon"]
+    comp_when = [
+        "every afternoon",
+        "each Sunday",
+        "every evening",
+        "after sunset",
+        "at noon",
+        "in the early morning",
+        "each morning",
+    ]
     for _ in range(96):
         name = rng.choice(comp_names)
         nword, ndig = rng.choice(comp_nums)
@@ -417,23 +458,52 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
             }
         )
 
-    # 4) Extra time & irregular plurals (Class 2) + own-words reasoning across N..C5
+    # 4) Extra time & irregular plurals (Class 2) + number words + own-words reasoning across N..C5
     c2 = packs["Class 2"]
     _expand_templates(
         [
             "Explain how 60 minutes in a full hour split into halves and quarters.",
             "How many minutes are in a quarter hour and in two hours?",
+            "How many minutes equal 1 hour and 0.5 hours?",
+            "State the minutes in one full hour and in half of one hour.",
+            "Convert 1 hour and 30 minutes: how many minutes are in 1 hour vs half an hour?",
+            "Fill in the blanks: 1 hour = ___ minutes, half hour = ___ minutes.",
         ],
         "Time",
         "Class 2",
         "One full hour equals 60 minutes; half of 60 equals 30 minutes, a quarter equals 15 minutes, and two hours equal 120 minutes.",
-        "One hour has 60 minutes, a quarter hour has 15 minutes, and half of an hour is 30 minutes.",
+        "One hour has 60 minutes, and half of an hour has 30 minutes.",
         c2,
+    )
+    _expand_templates(
+        [
+            "What are the main parts of a plant and what do roots and leaves do?",
+            "Name two plant parts and describe each part's job.",
+            "Explain the function of roots and leaves in a green plant.",
+            "List parts of a plant and state how roots and leaves help it live.",
+        ],
+        "EVS",
+        "Class 1",
+        "Plants have roots underground to absorb water and hold soil, plus stem, leaves (make food with sunlight), flowers, and fruits.",
+        "Two main plant parts are roots, which absorb water from soil, and leaves, which make food using sunlight.",
+        c1,
+    )
+    _expand_templates(
+        [
+            "Write the digits for number words one through ten.",
+            "Convert spelled numbers one, two, three, four, five, six, seven, eight, nine, ten into digits.",
+        ],
+        "Number Words",
+        "Class 1",
+        "Match each number word cleanly to its digit: one=1, two=2, three=3, four=4, five=5, six=6, seven=7, eight=8, nine=9, ten=10.",
+        "one=1, two=2, three=3, four=4, five=5, six=6, seven=7, eight=8, nine=9, ten=10.",
+        c1,
     )
     _expand_templates(
         [
             "What is the plural form of tooth, foot, child, and book?",
             "What are the plural nouns for tooth, mouse, child, and book?",
+            "Give the plural words for child, tooth, and book.",
         ],
         "English Grammar",
         "Class 2",
@@ -450,6 +520,10 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
             [
                 "Explain why children wash hands before eating and brush teeth daily.",
                 "Why is keeping teeth and hands clean important every day?",
+                "In your own words, why should children brush teeth and wash hands every day?",
+                "Why do parents remind children to brush their teeth and wash hands?",
+                "How do brushing teeth and washing hands protect children from illness?",
+                "Write in your own words why daily tooth brushing and hand washing matter.",
             ],
             "Soap and brushing remove tiny germs so children stay healthy and avoid falling sick.",
             "Washing hands and brushing teeth clean away harmful germs and keep our body healthy.",
@@ -461,9 +535,13 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
             [
                 "What is the polite and helpful thing to do if a friend drops books or pencils?",
                 "How do you help a classmate who drops things on the classroom floor?",
+                "If a friend's pencils scatter on the floor, what should you say and do?",
+                "Explain in your own words how to be kind when a student drops school supplies.",
+                "What kind action and polite words help a classmate whose bag spilled?",
+                "Think and answer politely: a friend drops their notebooks in class — what do you do?",
             ],
             "A kind friend helps pick up dropped items and hands them back politely.",
-            "I will help pick them up kindly, hand them back to my friend, and say you are welcome.",
+            "I will kindly help pick them up, hand them back to my classmate, and say here you go.",
         ),
         (
             "Class 1",
@@ -472,6 +550,10 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
             [
                 "Explain why green plants need sunlight, water, and roots.",
                 "How do roots, water, leaves, and sunlight work together to keep a plant alive?",
+                "Why does a plant dry up without water or sunlight?",
+                "In your own words, how do water and sunlight help a green plant grow?",
+                "Think step by step: why can't a green plant live without both water and sunlight?",
+                "Describe in your own words why plants depend on sunlight and water.",
             ],
             "Roots pull water from soil while leaves capture sunlight to make food so the plant can grow.",
             "Roots absorb water from the soil and hold the plant, while leaves use sunlight and water to make food and grow.",
@@ -483,6 +565,10 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
             [
                 "Why is wasting clean drinking water harmful at home and in society?",
                 "Give a practical reason why families must save drinking water every day.",
+                "In your own words, why should everyone save clean drinking water instead of wasting it?",
+                "Think and explain why children should close taps tightly and save drinking water.",
+                "Why is fresh drinking water precious and never meant to be wasted?",
+                "Explain in your own words one reason to conserve clean drinking water at home.",
             ],
             "Fresh drinking water is limited and every living being needs it to drink and survive.",
             "Clean drinking water is precious and limited, and everyone needs it to survive, so we should turn off taps and never waste it.",
@@ -494,9 +580,13 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
             [
                 "Compare cotton and woollen clothes across summer and winter weather.",
                 "Explain why light cotton is worn in hot weather and thick wool in cold weather.",
+                "Why do people choose cotton fabric in summer heat and woollen sweaters in cold winters?",
+                "Think and explain how cotton keeps us cool while wool keeps us warm.",
+                "In your own words, contrast summer cotton clothing with winter wool clothing.",
+                "Why is cotton comfortable in hot months whereas wool protects us in winter cold?",
             ],
-            "Cotton lets air pass and absorbs sweat to keep cool in hot weather; wool traps warm air to protect from cold.",
-            "We wear cotton in hot summer because it lets air pass and keeps us cool, while woollen clothes trap body heat to keep us warm in winter.",
+            "Cotton lets air pass and absorbs sweat to keep cool in hot weather; wool traps body heat to protect from cold.",
+            "We wear cotton in hot summer because it lets air pass and keeps us cool, while wool traps body heat to keep us warm in winter.",
         ),
         (
             "Class 4",
@@ -505,6 +595,10 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
             [
                 "Compare how a village Gram Panchayat differs from a city Municipal Corporation.",
                 "Why do large urban cities have a Municipal Corporation instead of a village Gram Panchayat?",
+                "Think and explain why big cities require a Municipal Corporation while villages use a Gram Panchayat.",
+                "In your own words, how do city Municipal Corporations and village Gram Panchayats differ?",
+                "Why can a Gram Panchayat run a small village whereas a large city needs a Municipal Corporation?",
+                "Explain the difference in population and public services between a village Panchayat and a city Corporation.",
             ],
             "Big cities have huge populations needing larger water, road, and sanitation networks than a small rural village.",
             "A village Gram Panchayat manages local rural needs, whereas a large city has many more people and needs a Municipal Corporation for big roads, water, and sanitation services.",
@@ -516,13 +610,18 @@ def _add_v6_mastery_packs(packs: dict[str, list[dict[str, str]]]) -> None:
             [
                 "Why must students protect private addresses and passwords online?",
                 "Explain the danger of sharing personal passwords or home details with strangers online.",
+                "Think and explain why you should never tell strangers online your password or home address.",
+                "In your own words, why is keeping passwords and home addresses private important on the internet?",
+                "What safety risks happen if children share home addresses or passwords with internet strangers?",
+                "Why does internet safety require hiding private passwords and home addresses from strangers?",
             ],
             "Strangers can steal accounts, misuse personal information, or put family safety in danger.",
             "You should keep your address and passwords private because strangers on the internet can misuse accounts and harm your safety.",
         ),
     ]
-    for std, subj, target_pack, prompts, thk, ans in concept_cards:
-        _expand_templates(prompts, subj, std, thk, ans, target_pack)
+    for _ in range(2):
+        for std, subj, target_pack, prompts, thk, ans in concept_cards:
+            _expand_templates(prompts, subj, std, thk, ans, target_pack)
 
 
 def build_curated_standard_packs() -> dict[str, list[dict[str, str]]]:

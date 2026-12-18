@@ -44,8 +44,7 @@ RAW_DIR = FACTORY_DIR / "data" / "raw"
 PROCESSED_DIR = FACTORY_DIR / "data" / "processed"
 
 PRIVATE_RE = re.compile(
-    r"(?i)\b(diagnos\w*|medication|therapy|depressed|suicidal|salary|bank account|"
-    r"my partner|dating|aadhaar|pan number|passport|ifsc|cvv|credit card|"
+    r"(?i)\b(bank account|aadhaar|pan number|passport|ifsc|cvv|credit card|"
     r"gmail receipt|upi id)\b"
 )
 
@@ -204,6 +203,17 @@ def classify_domain(row: dict[str, Any]) -> str:
         if pattern.search(sample):
             return domain
     return "general_reasoning"
+
+
+def _attach_think(think_parts: list[str], reply: str, max_think_chars: int = 2500) -> str:
+    """Prepend extracted <think>...</think> reasoning cleanly to an assistant reply."""
+    thought = "\n".join(t.strip() for t in think_parts if t and t.strip()).strip()
+    reply_clean = reply.strip()
+    if thought and "<think>" not in reply_clean:
+        if len(thought) > max_think_chars:
+            thought = thought[:max_think_chars].rstrip() + "..."
+        return f"<think>{thought}</think>\n{reply_clean}"
+    return reply_clean
 
 
 def _clean_turns(raw_turns: list[tuple[str, str]], skipped: Counter[str]) -> list[dict[str, str]]:
@@ -498,6 +508,7 @@ def parse_antigravity_transcripts(brain_dir: Path | None) -> tuple[list[dict[str
             continue
 
         raw_turns: list[tuple[str, str]] = []
+        pending_thinks: list[str] = []
         for line in target.read_text(encoding="utf-8", errors="ignore").splitlines():
             if not line.strip():
                 continue
@@ -507,14 +518,20 @@ def parse_antigravity_transcripts(brain_dir: Path | None) -> tuple[list[dict[str
                 continue
             etype = entry.get("type")
             if etype == "USER_INPUT":
+                pending_thinks.clear()
                 raw_content = str(entry.get("content") or "")
                 match = _USER_REQ_RE.search(raw_content)
                 user_text = (match.group(1) if match else raw_content).strip()
                 raw_turns.append(("human", user_text))
-            elif etype == "PLANNER_RESPONSE" and entry.get("content"):
-                reply = str(entry.get("content") or "").strip()
-                if len(reply) >= 20:
-                    raw_turns.append(("gpt", reply))
+            elif etype == "PLANNER_RESPONSE":
+                thk = str(entry.get("thinking") or entry.get("thought") or "").strip()
+                if thk:
+                    pending_thinks.append(thk)
+                if entry.get("content"):
+                    reply = str(entry.get("content") or "").strip()
+                    if len(reply) >= 20:
+                        raw_turns.append(("gpt", _attach_think(pending_thinks, reply)))
+                        pending_thinks.clear()
 
         turns = _clean_turns(raw_turns, skipped)
         if len(turns) >= 2:
@@ -542,6 +559,7 @@ def parse_claude_code_logs(claude_dir: Path | None) -> tuple[list[dict[str, Any]
 
     for path in sorted((claude_dir / "projects").rglob("*.jsonl")):
         raw_turns: list[tuple[str, str]] = []
+        pending_thinks: list[str] = []
         cwd_hint = ""
         for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
             if not line.strip():
@@ -558,6 +576,7 @@ def parse_claude_code_logs(claude_dir: Path | None) -> tuple[list[dict[str, Any]
                 continue
             content = msg.get("content")
             if etype == "user":
+                pending_thinks.clear()
                 if isinstance(content, str):
                     raw_turns.append(("human", content))
                 elif isinstance(content, list):
@@ -565,13 +584,21 @@ def parse_claude_code_logs(claude_dir: Path | None) -> tuple[list[dict[str, Any]
                     if texts:
                         raw_turns.append(("human", "\n".join(texts)))
             elif etype == "assistant" and isinstance(content, list):
+                thinks = [
+                    str(b.get("thinking") or "").strip()
+                    for b in content
+                    if isinstance(b, dict) and b.get("type") == "thinking" and b.get("thinking")
+                ]
+                if thinks:
+                    pending_thinks.extend(thinks)
                 texts = [
                     str(b.get("text") or "")
                     for b in content
                     if isinstance(b, dict) and b.get("type") == "text" and b.get("text")
                 ]
                 if texts:
-                    raw_turns.append(("gpt", "\n".join(texts)))
+                    raw_turns.append(("gpt", _attach_think(pending_thinks, "\n".join(texts))))
+                    pending_thinks.clear()
 
         turns = _clean_turns(raw_turns, skipped)
         if len(turns) >= 2:
@@ -611,6 +638,7 @@ def parse_codex_logs(codex_dir: Path | None) -> tuple[list[dict[str, Any]], Coun
             pass
 
     by_thread: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    pending_codex_thinks: dict[str, list[str]] = defaultdict(list)
     con_th = sqlite3.connect(f"file:{th_db}?mode=ro", uri=True)
     rows = con_th.execute(
         """
@@ -618,7 +646,7 @@ def parse_codex_logs(codex_dir: Path | None) -> tuple[list[dict[str, Any]], Coun
         FROM thread_items ti
         LEFT JOIN thread_turns tt
           ON ti.thread_id = tt.thread_id AND ti.turn_id = tt.turn_id
-        WHERE ti.item_type IN ('userMessage', 'agentMessage')
+        WHERE ti.item_type IN ('userMessage', 'agentMessage', 'reasoning')
         ORDER BY ti.thread_id, COALESCE(tt.rollout_ordinal, 0), ti.rollout_ordinal
         """
     ).fetchall()
@@ -629,18 +657,27 @@ def parse_codex_logs(codex_dir: Path | None) -> tuple[list[dict[str, Any]], Coun
             item = json.loads(raw_json)
         except json.JSONDecodeError:
             continue
+        tid_s = str(tid)
         if itype == "userMessage":
+            pending_codex_thinks[tid_s].clear()
             parts = [
                 str(p.get("text") or "")
                 for p in (item.get("content") or [])
                 if isinstance(p, dict) and p.get("text")
             ]
             if parts:
-                by_thread[str(tid)].append(("human", "\n".join(parts)))
+                by_thread[tid_s].append(("human", "\n".join(parts)))
+        elif itype == "reasoning":
+            for field in ("summary", "content"):
+                for blk in (item.get(field) or []):
+                    rtxt = blk.get("text") if isinstance(blk, dict) else str(blk)
+                    if rtxt and str(rtxt).strip():
+                        pending_codex_thinks[tid_s].append(str(rtxt).strip())
         elif itype == "agentMessage":
             txt = str(item.get("text") or "").strip()
             if txt:
-                by_thread[str(tid)].append(("gpt", txt))
+                by_thread[tid_s].append(("gpt", _attach_think(pending_codex_thinks[tid_s], txt)))
+                pending_codex_thinks[tid_s].clear()
 
     for tid, raw_turns in by_thread.items():
         turns = _clean_turns(raw_turns, skipped)
@@ -716,8 +753,8 @@ def parse_cursor_logs(cursor_db: Path | None) -> tuple[list[dict[str, Any]], Cou
         if hdrs:
             composer_order[cid] = [str(h["bubbleId"]) for h in hdrs if isinstance(h, dict) and h.get("bubbleId")]
 
-    bubbles_by_cid: dict[str, dict[str, tuple[int, str, str]]] = defaultdict(dict)
-    bubbles_seq: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    bubbles_by_cid: dict[str, dict[str, tuple[str, str, str]]] = defaultdict(dict)
+    bubbles_seq: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
 
     for key, val in con.execute(
         "SELECT key, value FROM cursorDiskKV WHERE key LIKE 'bubbleId:%' ORDER BY rowid"
@@ -733,29 +770,45 @@ def parse_cursor_logs(cursor_db: Path | None) -> tuple[list[dict[str, Any]], Cou
         except json.JSONDecodeError:
             continue
         txt = str(bdata.get("text") or "").strip()
-        if not txt:
+        th_obj = bdata.get("thinking")
+        th_txt = str(th_obj.get("text") or "").strip() if isinstance(th_obj, dict) else ""
+        if not txt and not th_txt:
             continue
         btype = bdata.get("type")
         role = "human" if btype == 1 else "gpt" if btype == 2 else None
         if not role:
             continue
         if cid in composer_order:
-            bubbles_by_cid[cid][bid] = (int(btype), role, txt)
+            bubbles_by_cid[cid][bid] = (role, txt, th_txt)
         else:
-            bubbles_seq[cid].append((role, txt))
+            bubbles_seq[cid].append((role, txt, th_txt))
 
     con.close()
 
     all_cids = set(composer_order) | set(bubbles_seq)
     for cid in sorted(all_cids):
         if cid in composer_order:
-            raw_turns = [
-                (bubbles_by_cid[cid][bid][1], bubbles_by_cid[cid][bid][2])
+            ordered = [
+                bubbles_by_cid[cid][bid]
                 for bid in composer_order[cid]
                 if bid in bubbles_by_cid.get(cid, {})
             ]
         else:
-            raw_turns = bubbles_seq[cid]
+            ordered = bubbles_seq[cid]
+
+        raw_turns: list[tuple[str, str]] = []
+        pending_thinks: list[str] = []
+        for role, txt, th_txt in ordered:
+            if role == "human":
+                pending_thinks.clear()
+                if txt:
+                    raw_turns.append(("human", txt))
+            else:
+                if th_txt:
+                    pending_thinks.append(th_txt)
+                if txt:
+                    raw_turns.append(("gpt", _attach_think(pending_thinks, txt)))
+                    pending_thinks.clear()
 
         turns = _clean_turns(raw_turns, skipped)
         if len(turns) < 2:

@@ -7,9 +7,8 @@ import json
 
 from app.main import app
 
-# Canonical dump taken from app.main before the router split. json.dumps
-# keeps insertion order, which is the order FastAPI registers paths.
-_OPENAPI_SHA256 = "e955d766b877f45ed12be862c64d39d976d26e1c4974f6f6324759b652a4ff89"
+# Updated after adding Gemini-style session history routes (/api/v1/sessions, /api/v1/session/{id}/turns).
+_OPENAPI_SHA256 = "7c269bc79f9a3e674f5e08a59f9978dde3c13897cd734c740eb04def40923274"
 
 
 def test_openapi_json_is_unchanged() -> None:

@@ -8,7 +8,7 @@ import time
 import gradio as gr
 import spaces  # Must be imported before torch / transformers
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 MODEL_ID = os.environ.get("MODEL_ID", "Qwen/Qwen3-8B")
 HF_TOKEN = os.environ.get("HF_TOKEN") or None
@@ -26,8 +26,19 @@ bnb_config = BitsAndBytesConfig(
     bnb_4bit_compute_dtype=torch.bfloat16,
 )
 
+cfg = AutoConfig.from_pretrained(MODEL_ID, token=HF_TOKEN)
+archs = " ".join(getattr(cfg, "architectures", None) or [])
+model_cls = AutoModelForCausalLM
+if getattr(cfg, "model_type", "") == "qwen3_5" or "ConditionalGeneration" in archs:
+    try:
+        from transformers import AutoModelForImageTextToText
+
+        model_cls = AutoModelForImageTextToText
+    except ImportError:
+        pass
+
 tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, token=HF_TOKEN)
-model = AutoModelForCausalLM.from_pretrained(
+model = model_cls.from_pretrained(
     MODEL_ID,
     quantization_config=bnb_config,
     device_map="cuda",

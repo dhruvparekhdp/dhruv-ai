@@ -34,38 +34,49 @@ def main() -> None:
 
     gpu_count = torch.cuda.device_count()
     total_vram_gb = sum(torch.cuda.get_device_properties(i).total_memory for i in range(gpu_count)) / (1024**3)
-    # 32B-bnb-4bit (~19.2 GB) fits across 2x T4 (~29.4 GB total); fall back to 14B-bnb-4bit (~9.5 GB) on 1x T4
-    teacher_model = "unsloth/Qwen3-32B-bnb-4bit" if total_vram_gb >= 24.0 else "unsloth/Qwen3-14B-bnb-4bit"
+    # 14B-bnb-4bit (~9.5 GB) runs 3-4x faster on T4 without 2-GPU PCIe bottleneck so 300 traces finish well inside 12h
+    teacher_model = "unsloth/Qwen3-14B-bnb-4bit"
     print(f"Detected {gpu_count} GPU(s), {total_vram_gb:.1f} GB VRAM -> using {teacher_model}")
 
     gen_script = find_input_file("02_kaggle_curriculum_gen.py")
-    sharegpt = find_input_file("all_3_types_combined.jsonl")
+    try:
+        sharegpt = find_input_file("dhruv_production_clean.jsonl")
+    except FileNotFoundError:
+        sharegpt = find_input_file("all_3_types_combined.jsonl")
     repo_ctx = find_input_file("repo_context.json")
+
+    cmd = [
+        sys.executable,
+        str(gen_script),
+        "--teacher-model",
+        teacher_model,
+        "--sharegpt",
+        str(sharegpt),
+        "--repo-context",
+        str(repo_ctx),
+        "--out",
+        str(Path("/kaggle/working/teacher_traces.jsonl")),
+        "--num-tasks",
+        "120",
+        "--max-personal",
+        "180",
+        "--batch-size",
+        "6",
+        "--max-new-tokens",
+        "512",
+    ]
+    try:
+        seed_traces = find_input_file("teacher_traces_v3_partial.jsonl")
+        cmd.extend(["--seed-traces", str(seed_traces)])
+        print(f"Resuming from partial traces: {seed_traces}")
+    except FileNotFoundError:
+        pass
 
     out_path = Path("/kaggle/working/teacher_traces.jsonl")
     run_env = os.environ.copy()
     run_env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     print(f"Running {gen_script} on {sharegpt} + {repo_ctx}...")
-    subprocess.run(  # noqa: S603
-        [
-            sys.executable,
-            str(gen_script),
-            "--teacher-model",
-            teacher_model,
-            "--sharegpt",
-            str(sharegpt),
-            "--repo-context",
-            str(repo_ctx),
-            "--out",
-            str(out_path),
-            "--num-tasks",
-            "400",
-            "--max-personal",
-            "500",
-        ],
-        check=True,
-        env=run_env,
-    )
+    subprocess.run(cmd, check=True, env=run_env)  # noqa: S603
     print(f"Done! Output size: {out_path.stat().st_size / 1e6:.2f} MB")
 
 

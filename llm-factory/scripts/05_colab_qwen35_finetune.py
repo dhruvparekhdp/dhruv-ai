@@ -58,11 +58,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    from huggingface_hub import hf_hub_download
-    from trl import SFTConfig, SFTTrainer
+    import inspect
+
     from unsloth import FastLanguageModel, is_bfloat16_supported
 
     from datasets import concatenate_datasets, load_dataset
+    from huggingface_hub import hf_hub_download
+    from trl import SFTConfig, SFTTrainer
 
     if args.hf_dataset and args.dataset is None:
         try:
@@ -141,32 +143,56 @@ def main(argv: list[str] | None = None) -> int:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     resume_ckpt = any(args.output_dir.glob("checkpoint-*"))
 
+    sft_cfg_params = inspect.signature(SFTConfig.__init__).parameters
+    sft_trainer_params = inspect.signature(SFTTrainer.__init__).parameters
+
+    cfg_kwargs: dict[str, Any] = {
+        "per_device_train_batch_size": args.batch_size,
+        "gradient_accumulation_steps": args.grad_accum,
+        "warmup_steps": 10,
+        "num_train_epochs": args.epochs,
+        "learning_rate": args.lr,
+        "fp16": not is_bfloat16_supported(),
+        "bf16": is_bfloat16_supported(),
+        "logging_steps": 10,
+        "save_steps": 50,
+        "save_total_limit": 3,
+        "optim": "adamw_8bit",
+        "weight_decay": 0.01,
+        "lr_scheduler_type": "cosine",
+        "seed": 3407,
+        "output_dir": str(args.output_dir),
+        "report_to": "none",
+    }
+    trainer_kwargs: dict[str, Any] = {
+        "model": model,
+        "train_dataset": train_ds,
+    }
+    if "processing_class" in sft_trainer_params:
+        trainer_kwargs["processing_class"] = chat_tok
+    elif "tokenizer" in sft_trainer_params:
+        trainer_kwargs["tokenizer"] = chat_tok
+
+    for key, val in (
+        ("dataset_text_field", "text"),
+        ("dataset_num_proc", 2),
+        ("packing", True),
+    ):
+        if key in sft_cfg_params:
+            cfg_kwargs[key] = val
+        elif key in sft_trainer_params:
+            trainer_kwargs[key] = val
+
+    if "max_length" in sft_cfg_params:
+        cfg_kwargs["max_length"] = args.max_seq_length
+    elif "max_seq_length" in sft_cfg_params:
+        cfg_kwargs["max_seq_length"] = args.max_seq_length
+    elif "max_seq_length" in sft_trainer_params:
+        trainer_kwargs["max_seq_length"] = args.max_seq_length
+
     trainer = SFTTrainer(
-        model=model,
-        tokenizer=chat_tok,
-        train_dataset=train_ds,
-        dataset_text_field="text",
-        max_seq_length=args.max_seq_length,
-        dataset_num_proc=2,
-        packing=True,
-        args=SFTConfig(
-            per_device_train_batch_size=args.batch_size,
-            gradient_accumulation_steps=args.grad_accum,
-            warmup_steps=10,
-            num_train_epochs=args.epochs,
-            learning_rate=args.lr,
-            fp16=not is_bfloat16_supported(),
-            bf16=is_bfloat16_supported(),
-            logging_steps=10,
-            save_steps=50,
-            save_total_limit=3,
-            optim="adamw_8bit",
-            weight_decay=0.01,
-            lr_scheduler_type="cosine",
-            seed=3407,
-            output_dir=str(args.output_dir),
-            report_to="none",
-        ),
+        **trainer_kwargs,
+        args=SFTConfig(**cfg_kwargs),
     )
 
     trainer.train(resume_from_checkpoint=resume_ckpt)

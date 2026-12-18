@@ -240,6 +240,48 @@ class TelemetryEngine:
             )
         return [str(row["session_id"]) for row in rows]
 
+    def list_sessions(self, limit: int = 30) -> list[dict[str, Any]]:
+        """Return recent chat sessions with their first prompt as title, newest first."""
+        bounded_limit = max(1, min(int(limit), 100))
+        with get_conn() as conn:
+            rows = fetch_all(
+                conn,
+                """
+                SELECT
+                    s.session_id,
+                    s.created_at,
+                    COALESCE(MAX(t.created_at), s.created_at) AS last_active,
+                    COUNT(t.trajectory_id) AS turn_count,
+                    (
+                        SELECT t2.user_prompt
+                        FROM agent_trajectories t2
+                        WHERE t2.session_id = s.session_id
+                        ORDER BY t2.created_at ASC, t2.trajectory_id ASC
+                        LIMIT 1
+                    ) AS first_prompt
+                FROM sessions s
+                LEFT JOIN agent_trajectories t ON t.session_id = s.session_id
+                GROUP BY s.session_id, s.created_at
+                ORDER BY last_active DESC
+                LIMIT ?
+                """,
+                (bounded_limit,),
+            )
+        sessions: list[dict[str, Any]] = []
+        for row in rows:
+            first_prompt = (row.get("first_prompt") or "").strip()
+            title = (first_prompt[:57] + "...") if len(first_prompt) > 60 else (first_prompt or "New chat")
+            sessions.append(
+                {
+                    "session_id": str(row["session_id"]),
+                    "created_at": str(row["created_at"]),
+                    "last_active": str(row["last_active"]),
+                    "turn_count": int(row["turn_count"] or 0),
+                    "title": title,
+                }
+            )
+        return sessions
+
     # -- trajectories ----------------------------------------------------
 
     def log_trajectory(

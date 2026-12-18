@@ -55,6 +55,9 @@ _PUBLIC_PATHS = frozenset({
     "/favicon.ico",
     "/manifest.json",
     "/sw.js",
+    # The review desk is a shell that asks for the passcode itself; every call
+    # it makes goes to the gated API below.
+    "/memory-review",
 })
 
 _LOGIN_PATH = "/api/v1/auth/login"

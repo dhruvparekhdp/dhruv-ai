@@ -137,6 +137,11 @@ class Settings:
     app_name: str
     debug: bool
 
+    # --- Track B (Dhruv fine-tuned HF Space) -----------------------------
+    track_b_space_id: str = ""
+    track_b_model: str = "dhruvdp/dhruv-ai-qwen35-9b"
+    hf_token: str = ""
+
     @property
     def groq_enabled(self) -> bool:
         return bool(self.groq_api_key)
@@ -144,6 +149,10 @@ class Settings:
     @property
     def gemini_enabled(self) -> bool:
         return bool(self.gemini_api_key)
+
+    @property
+    def track_b_enabled(self) -> bool:
+        return bool(self.track_b_space_id)
 
     @property
     def auth_enabled(self) -> bool:
@@ -175,6 +184,9 @@ def get_settings() -> Settings:
         ollama_base_url=_env("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
         ollama_model=_env("OLLAMA_MODEL", "qwen2.5:7b-instruct"),
         ollama_enabled=_env_bool("JARVIS_OLLAMA", False),
+        track_b_space_id=_env("DHRUV_TRACK_B_SPACE"),
+        track_b_model=_env("DHRUV_TRACK_B_MODEL", "dhruvdp/dhruv-ai-qwen35-9b"),
+        hf_token=_env("HF_TOKEN"),
         passcode=_env("JARVIS_PASSCODE"),
         dev_insecure=_env_bool("JARVIS_DEV_INSECURE", False),
         # Loopback unless the operator opts into a public bind. Empty is the

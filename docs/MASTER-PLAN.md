@@ -1,6 +1,6 @@
 # Dhruv-AI master plan
 
-**Status:** Source of truth from 1 Dec 2026. Replaces the build order in `PLAN.md`, `RESTART-PLAN.md`, `ROADMAP.md`, the 28 Nov status report and Sprints 01–07 (see "What happened to the older plans").  
+**Status:** Source of truth from 1 Dec 2026 (updated **9 Dec 2026** — see [`PROJECT-STATUS-2026-12-09.md`](PROJECT-STATUS-2026-12-09.md) for current `main` PRs #62–#64, PR #65 wave status, and next sprints). Replaces the build order in `PLAN.md`, `RESTART-PLAN.md`, `ROADMAP.md`, the 28 Nov status report and Sprints 01–07 (see "What happened to the older plans").  
 **Skills and their status:** [`docs/brain/SKILLS-CATALOG.md`](brain/SKILLS-CATALOG.md)  
 **Own-AI owner guide (beginner → full):** [`docs/OWN-AI-OWNER-GUIDE.md`](OWN-AI-OWNER-GUIDE.md)  
 **Assistant chat / brain detail:** [`docs/brain/ASSISTANT-CHAT-PLAN.md`](brain/ASSISTANT-CHAT-PLAN.md)  

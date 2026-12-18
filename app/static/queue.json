@@ -1,0 +1,1710 @@
+{
+ "generated": "2026-12-06",
+ "dataset": "tmp/claude-feed/master.json",
+ "labels": {
+  "Dhruv's full name is Dhruv Atul Parekh.": {
+   "fid": "F001",
+   "category": "identity",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:9d6d349d:019dfc99",
+   "note": ""
+  },
+  "Dhruv was born 15 November 1996.": {
+   "fid": "F002",
+   "category": "identity",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:9d6d349d:019dfc97",
+   "note": ""
+  },
+  "Dhruv is male.": {
+   "fid": "F003",
+   "category": "identity",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:9d6d349d:019dfc99",
+   "note": ""
+  },
+  "Dhruv works as a frontend developer.": {
+   "fid": "F004",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:b4027bd9:019e730c",
+   "note": ""
+  },
+  "Dhruv knows almost all programming languages.": {
+   "fid": "F005",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:102434ae:019e0193",
+   "note": ""
+  },
+  "Dhruv currently earns a 16.5 LPA package.": {
+   "fid": "F006",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "covered",
+   "source": "chat:99e48d70:01a17cda",
+   "note": ""
+  },
+  "Dhruv's job-search floor is 3 lakh/month INR or $2,500 post-tax globally.": {
+   "fid": "F007",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "partial",
+   "source": "chat:99e48d70:01a17cc9",
+   "note": ""
+  },
+  "Dhruv is open to freelance work, not only full-time.": {
+   "fid": "F008",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "partial",
+   "source": "chat:99e48d70:01a17cc9",
+   "note": ""
+  },
+  "Dhruv prefers a full-time fixed job for security, alongside side incomes.": {
+   "fid": "F009",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:99e48d70:01a17cd3",
+   "note": ""
+  },
+  "Dhruv targets 4-5 crore in 1-2 years from his crypto project.": {
+   "fid": "F010",
+   "category": "goal",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:99e48d70:01a17cd3",
+   "note": ""
+  },
+  "Dhruv says moonlighting is an issue at IT service firms, so he wants a product company on direct payroll.": {
+   "fid": "F011",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:99e48d70:01a17cda",
+   "note": ""
+  },
+  "Dhruv calls his current employer a 'lala type' company where he is a one-man army, having chosen his own laptop and fixed the wifi printer.": {
+   "fid": "F012",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:01a17cde",
+   "note": ""
+  },
+  "Dhruv architected  the NSEIndia.com revamp at NSEIT.": {
+   "fid": "F013",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:99e48d70:7aa040fe",
+   "note": ""
+  },
+  "Dhruv says he ran a 30+ person NSEIT team: 10+ backend Java, 10+ node/frontend, 5 testers, 2 BAs, 2 technical managers, 1 business manager.": {
+   "fid": "F014",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:036de8db",
+   "note": ""
+  },
+  "Dhruv shipped Sales, Credit and Insurance Underwriting modules end to end.": {
+   "fid": "F015",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:99e48d70:1a59a43a",
+   "note": ""
+  },
+  "Dhruv joined Aston for payroll/application work and was absorbed by Volofin (a sister company) after 2+ years.": {
+   "fid": "F016",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:9cd23433",
+   "note": ""
+  },
+  "Dhruv is bored with his job and wants extra income.": {
+   "fid": "F017",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:b4027bd9:019e730c",
+   "note": ""
+  },
+  "Dhruv has developer, tester and manager friends across domains from previous companies.": {
+   "fid": "F018",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:01a17cd3",
+   "note": ""
+  },
+  "Dhruv chose 'Sthira Works' as his firm name.": {
+   "fid": "F019",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:99e48d70:01a17d1e",
+   "note": ""
+  },
+  "Dhruv considered Sthira Labs, Krama and Neev Studio before choosing Sthira Works.": {
+   "fid": "F020",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:db97656c",
+   "note": ""
+  },
+  "Dhruv found that sthira.com was expired when he checked, so the domain was available.": {
+   "fid": "F021",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:fd61807e",
+   "note": ""
+  },
+  "Dhruv plans to register the agency in his mother's or wife's name while he runs it.": {
+   "fid": "F022",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "partial",
+   "source": "chat:99e48d70:77619439",
+   "note": ""
+  },
+  "Dhruv is first holder on a joint bank account with his mother.": {
+   "fid": "F023",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:99e48d70:5f3bd32d",
+   "note": ""
+  },
+  "Dhruv plans to draw only 5-10k as his own income from the agency and treats it as an expense, leaving room for 1.2L in tax.": {
+   "fid": "F024",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:99e48d70:5f3bd32d",
+   "note": ""
+  },
+  "Dhruv says income up to 12 lakh is tax-free, so his mother's account can show up to that.": {
+   "fid": "F025",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:99e48d70:ef7fb85a",
+   "note": ""
+  },
+  "Dhruv's mother has run a small business for 15 years, selling online through WhatsApp.": {
+   "fid": "F026",
+   "category": "family",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:99e48d70:01a17d00",
+   "note": ""
+  },
+  "The family business is called Saloni Collection.": {
+   "fid": "F027",
+   "category": "family",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:99e48d70:01a17d00",
+   "note": ""
+  },
+  "Dhruv plans a white-label e-commerce venture run by him and his mother.": {
+   "fid": "F028",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:99e48d70:01a17cff",
+   "note": ""
+  },
+  "Dhruv's agency scope covers digital marketing, content creation, emailers and small digital services.": {
+   "fid": "F029",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:01a17cf9",
+   "note": ""
+  },
+  "Dhruv is camera shy, which is why he wants faceless content.": {
+   "fid": "F030",
+   "category": "preference",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:01a17cf9",
+   "note": ""
+  },
+  "Dhruv's crypto project is live on test money, targeting 4-5 crore in 1-2 years.": {
+   "fid": "F031",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:99e48d70:01a17cd3",
+   "note": ""
+  },
+  "Dhruv is starting a trading application as side income.": {
+   "fid": "F032",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:99e48d70:01a17cc9",
+   "note": ""
+  },
+  "Dhruv is building Jarvis, a personal AI orchestrator with a planner and specialist agents.": {
+   "fid": "F033",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:5a54dc51:019fdbdc",
+   "note": ""
+  },
+  "Dhruv designed Anagram Commute, an offline React Native anagram game for train commuters.": {
+   "fid": "F034",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:65022343:019e7cc7",
+   "note": ""
+  },
+  "Dhruv chose Grey Zone as his geopolitics YouTube channel, targeting US and Europe.": {
+   "fid": "F035",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:ed8609fa:019f4baa",
+   "note": ""
+  },
+  "Dhruv targets US and Europe for the Grey Zone channel.": {
+   "fid": "F036",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:ed8609fa:019f4b9c",
+   "note": ""
+  },
+  "Dhruv is building a football data and prediction setup.": {
+   "fid": "F037",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:ff9627c7:019f6767",
+   "note": ""
+  },
+  "Dhruv tests Nifty closing predictions.": {
+   "fid": "F038",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:c94f83c1:019ff565",
+   "note": ""
+  },
+  "Dhruv runs recurring tennis betting predictions.": {
+   "fid": "F039",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:90b94def:019e0286",
+   "note": ""
+  },
+  "Dhruv made a 3D-printable Ramayan paper decoration for his desk.": {
+   "fid": "F040",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:336d59c1:fcf90510",
+   "note": ""
+  },
+  "Dhruv wants a 3D animated model of his flat.": {
+   "fid": "F041",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:cad44984:019ecf9d",
+   "note": ""
+  },
+  "Dhruv is renovating flat 3: merged bathroom/toilet, widened kitchen wall from 2.7 to 3.2, balcony under 1.5 sqft.": {
+   "fid": "F042",
+   "category": "home",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:533c7b97:019ed43c",
+   "note": ""
+  },
+  "Dhruv's flat is Flat 3 in Prakash Bhuvan.": {
+   "fid": "F043",
+   "category": "home",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:cad44984:019ecf9d",
+   "note": ""
+  },
+  "Dhruv plans a NAS from 2-3 hard disks, a docking station and a Z Flip 4.": {
+   "fid": "F044",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:e3d6aec7:019e0364",
+   "note": ""
+  },
+  "Dhruv wants to build his own AI brain from scratch, not use pre-trained weights.": {
+   "fid": "F045",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:ce6b5b3e:019eb009",
+   "note": ""
+  },
+  "Dhruv owns spare laptops: Lenovo i3 12GB, C340 8GB/1TB SSD, ThinkPad i5 16GB, plus 3-4 HDDs; he has 2 he can use for data work.": {
+   "fid": "F046",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:ce6b5b3e:019eb009",
+   "note": ""
+  },
+  "Dhruv is learning to build a transformer from scratch with nanoGPT.": {
+   "fid": "F047",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:ce6b5b3e:019eb0dd",
+   "note": ""
+  },
+  "Dhruv explored a trade-intelligence SaaS selling importer/exporter and company data.": {
+   "fid": "F048",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:b4027bd9:019e7314",
+   "note": ""
+  },
+  "Dhruv is disputing a retroactive Pluxee food-voucher deduction of ~30k, having paid 20k.": {
+   "fid": "F049",
+   "category": "finance",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:a7336618:01a060c1",
+   "note": ""
+  },
+  "Dhruv paid 20k of the 30k demanded and is fighting the rest.": {
+   "fid": "F050",
+   "category": "finance",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:a7336618:01a060c1",
+   "note": ""
+  },
+  "Dhruv does not have a credit card.": {
+   "fid": "F051",
+   "category": "finance",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:4f681a8b:019e160c",
+   "note": ""
+  },
+  "Dhruv is applying for the IDFC Hello credit card and finds its APR confusing.": {
+   "fid": "F052",
+   "category": "finance",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:fd1a903c:019e77ff",
+   "note": ""
+  },
+  "Dhruv wants a simple USDT-to-INR wallet; dislikes CoinDCX, Binance and Trust Wallet.": {
+   "fid": "F053",
+   "category": "finance",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:4652ef0f:019dfea1",
+   "note": ""
+  },
+  "Dhruv is interested in numerology, including mobile-number combinations.": {
+   "fid": "F054",
+   "category": "preference",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:9d6d349d:019dfc96",
+   "note": ""
+  },
+  "Dhruv wants to consolidate Claude, Google Pro and ChatGPT Go into one interface.": {
+   "fid": "F055",
+   "category": "preference",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:7083d876:019e0633",
+   "note": ""
+  },
+  "Dhruv uses Claude Code, Cursor and VS Code.": {
+   "fid": "F056",
+   "category": "tool",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:b4027bd9:019e7345",
+   "note": ""
+  },
+  "Dhruv wants short, non-diplomatic answers.": {
+   "fid": "F057",
+   "category": "preference",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:c94f83c1:019ff568",
+   "note": ""
+  },
+  "Dhruv dislikes AI-sounding copy; wants understated, eye-catching wording in his own voice.": {
+   "fid": "F058",
+   "category": "preference",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:7aa040fe",
+   "note": ""
+  },
+  "Dhruv learns better practically than theoretically.": {
+   "fid": "F059",
+   "category": "preference",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:102434ae:019e0193",
+   "note": ""
+  },
+  "Dhruv wants to switch his career into AI/ML.": {
+   "fid": "F060",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "covered",
+   "source": "chat:102434ae:019e0193",
+   "note": ""
+  },
+  "Dhruv is married (refers to his wife).": {
+   "fid": "F061",
+   "category": "family",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:99e48d70:77619439",
+   "note": ""
+  },
+  "Dhruv says he has too much free time at his current office and used it to upskill and build multiple projects.": {
+   "fid": "F062",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:01a17cda",
+   "note": ""
+  },
+  "Dhruv says he has built more side projects than his office colleagues.": {
+   "fid": "F063",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "medium",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:01a17cda",
+   "note": ""
+  },
+  "Dhruv wants to hide his agency from his office, but not from income tax.": {
+   "fid": "F064",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:5f3bd32d",
+   "note": ""
+  },
+  "A best friend at Dhruv's office advised him not to mention the agency publicly because colleagues are jealous and backbite.": {
+   "fid": "F065",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:77619439",
+   "note": ""
+  },
+  "Dhruv had never created an email on his own domain before setting up Sthira.": {
+   "fid": "F066",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:01a17ce3",
+   "note": ""
+  },
+  "Dhruv's ideal side business is a single-person company selling importer/exporter data or trading/betting predictions.": {
+   "fid": "F067",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:b4027bd9:019e7314",
+   "note": ""
+  },
+  "Dhruv can commit 15-20+ hours a week to a side income and has a small starting budget.": {
+   "fid": "F068",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:b4027bd9:019e7310",
+   "note": ""
+  },
+  "Dhruv has 2 spare laptops he can use for data work.": {
+   "fid": "F069",
+   "category": "tool",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:b4027bd9:019e7320",
+   "note": ""
+  },
+  "Dhruv wants a free, no-credit-card server to start storing and visualising data.": {
+   "fid": "F070",
+   "category": "project",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:b4027bd9:019e731c",
+   "note": ""
+  },
+  "Dhruv checked Instagram, Facebook and LinkedIn handles while naming Sthira.": {
+   "fid": "F071",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:25127beb",
+   "note": ""
+  },
+  "Dhruv's agency setup covers MCA registration, domain and global search.": {
+   "fid": "F072",
+   "category": "business",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:99e48d70:01a17d1e",
+   "note": ""
+  },
+  "Dhruv treats the 5-10k he draws from the agency as an expense, leaving room for 1.2L in tax.": {
+   "fid": "F073",
+   "category": "finance",
+   "origin": "claude",
+   "confidence": "medium",
+   "sensitivity": "private",
+   "status": "missing",
+   "source": "chat:99e48d70:a62d4abb",
+   "note": ""
+  },
+  "Dhruv works on the volofin-ui-v3 project at Volofin.": {
+   "fid": "F074",
+   "category": "career",
+   "origin": "claude",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "chat:5c63db17:019f884b",
+   "note": ""
+  },
+  "Dhruv is based in Mumbai, India.": {
+   "fid": "F075",
+   "category": "identity",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv has 8 years of experience building web platforms.": {
+   "fid": "F076",
+   "category": "career",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv's professional title is Senior Full-Stack Engineer.": {
+   "fid": "F077",
+   "category": "career",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv is currently a Senior Software Engineer at Volofin, building trade-finance software in Mumbai.": {
+   "fid": "F078",
+   "category": "career",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv architected the NSEIndia.com revamp and led the team that shipped it; his site says the team was 15 people.": {
+   "fid": "F079",
+   "category": "career",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": "Conflicts with his chat claim of a 30+ person team."
+  },
+  "Dhruv's NSEIndia.com revamp handled real-time trading data across 16 server locations with SEBI and RBI sign-off.": {
+   "fid": "F080",
+   "category": "career",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv works primarily in the MEAN stack (MongoDB, Express, Angular, Node), with Angular and TypeScript as his home turf.": {
+   "fid": "F081",
+   "category": "career",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv also builds in Python and works on AI agents.": {
+   "fid": "F082",
+   "category": "career",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv studied at Rohidas Patil Institute of Management Studies and Shankar Narayan College.": {
+   "fid": "F083",
+   "category": "education",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv likely holds a B.Sc and an M.M.S.; his site lists the institutions but not the degrees.": {
+   "fid": "F084",
+   "category": "education",
+   "origin": "website",
+   "confidence": "medium",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": "Inference from institution names; local LLM claimed B.Sc CS / M.M.S. Systems without evidence."
+  },
+  "Dhruv is open to senior full-stack roles in Mumbai or remote; fintech is home ground but not required.": {
+   "fid": "F085",
+   "category": "career",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv's Jarvis project is a Python/FastAPI/PostgreSQL AI assistant with 176 tests that splits goals into tasks, asks before destructive actions, and lets machines dial out.": {
+   "fid": "F086",
+   "category": "project",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv built Document Sorter, which classifies invoices/POs and extracts company, date, amount and number using fully offline OCR.": {
+   "fid": "F087",
+   "category": "project",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv built a crypto signal engine that watches Binance and CoinDCX, runs 5 checks, paper-trades its calls and retrains every 6 hours.": {
+   "fid": "F088",
+   "category": "project",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv built Saloni Collection as a full e-commerce platform (catalog, cart, checkout, orders, admin) with UPI/COD; it is feature-complete and awaiting inventory for soft launch.": {
+   "fid": "F089",
+   "category": "project",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv works across a broad stack including Angular, React, NestJS, PostgreSQL, MongoDB, Redis, AWS, Docker, LangChain/LangGraph, RAG and vector databases.": {
+   "fid": "F090",
+   "category": "career",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://dhruvparekh.in",
+   "note": ""
+  },
+  "Dhruv's GitHub is dhruvparekhdp, created in 2018, with 16 public repositories.": {
+   "fid": "F091",
+   "category": "identity",
+   "origin": "github",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://api.github.com/users/dhruvparekhdp",
+   "note": ""
+  },
+  "Dhruv's public repos include crypto-signal-engine, ocr, dhruv-ai, NSE-TRADE, bellavitta, psd2html and dhruvparekh.dev.": {
+   "fid": "F092",
+   "category": "project",
+   "origin": "github",
+   "confidence": "high",
+   "sensitivity": "normal",
+   "status": "missing",
+   "source": "web:https://api.github.com/users/dhruvparekhdp/repos?per_page=100&sort=updated",
+   "note": ""
+  },
+  "Dhruv's public contact is dhruvparekh.dp@gmail.com and +91 72084 50706; his site is dhruvparekh.in and LinkedIn is /in/dhruvparekhdp.": {
+   "fid": "F093",
+   "category": "identity",
+   "origin": "website",
+   "confidence": "high",
+   "sensitivity": "private",
+   "status": "external",
+   "source": "web:https://dhruvparekh.in",
+   "note": "Public contact data; held in the map, not imported into memory."
+  }
+ },
+ "claims": {
+  "1": {
+   "id": 1,
+   "section": "Work context",
+   "text": "Dhruv is a senior full-stack engineer.",
+   "category": "career",
+   "verdict": "durable"
+  },
+  "2": {
+   "id": 2,
+   "section": "Work context",
+   "text": "Dhruv has ~7 years of experience.",
+   "category": "career",
+   "verdict": "unverified"
+  },
+  "3": {
+   "id": 3,
+   "section": "Work context",
+   "text": "Dhruv works with Angular, Node.js, AWS, and MEAN stack.",
+   "category": "tool",
+   "verdict": "durable"
+  },
+  "4": {
+   "id": 4,
+   "section": "Work context",
+   "text": "Dhruv is currently employed at VoloFin.",
+   "category": "career",
+   "verdict": "durable"
+  },
+  "5": {
+   "id": 5,
+   "section": "Work context",
+   "text": "VoloFin is a small owner-run fintech company in Mumbai.",
+   "category": "business",
+   "verdict": "unverified"
+  },
+  "6": {
+   "id": 6,
+   "section": "Work context",
+   "text": "VoloFin is also referred to as Aston Processors.",
+   "category": "business",
+   "verdict": "unverified"
+  },
+  "7": {
+   "id": 7,
+   "section": "Work context",
+   "text": "Dhruv works on a trade-finance platform's Sales, Credit, and Insurance Underwriting modules.",
+   "category": "project",
+   "verdict": "durable"
+  },
+  "22": {
+   "id": 22,
+   "section": "Work context",
+   "text": "Dhruv started an active job search in late October 2026.",
+   "category": "goal",
+   "verdict": "durable"
+  },
+  "23": {
+   "id": 23,
+   "section": "Work context",
+   "text": "Dhruv has been working on a detailed multi-track plan covering India job applications.",
+   "category": "goal",
+   "verdict": "activity"
+  },
+  "24": {
+   "id": 24,
+   "section": "Work context",
+   "text": "Dhruv has been working on a detailed multi-track plan covering global remote contracting.",
+   "category": "goal",
+   "verdict": "activity"
+  },
+  "25": {
+   "id": 25,
+   "section": "Work context",
+   "text": "Dhruv has been working on a detailed multi-track plan covering freelancing.",
+   "category": "goal",
+   "verdict": "activity"
+  },
+  "26": {
+   "id": 26,
+   "section": "Personal context",
+   "text": "Dhruv holds a B.Sc. in Computer Science",
+   "category": "identity",
+   "verdict": "unverified"
+  },
+  "27": {
+   "id": 27,
+   "section": "Personal context",
+   "text": "Dhruv holds an M.M.S. in Systems Management",
+   "category": "identity",
+   "verdict": "unverified"
+  },
+  "28": {
+   "id": 28,
+   "section": "Personal context",
+   "text": "Dhruv is actively pursuing a career transition into AI/ML engineering",
+   "category": "career",
+   "verdict": "durable"
+  },
+  "29": {
+   "id": 29,
+   "section": "Personal context",
+   "text": "Dhruv is motivated by market demand and his technical background",
+   "category": "goal",
+   "verdict": "activity"
+  },
+  "30": {
+   "id": 30,
+   "section": "Personal context",
+   "text": "Dhruv has hands-on experience building a character-level transformer from scratch (nanoGPT-style) in PyTorch",
+   "category": "project",
+   "verdict": "unverified"
+  },
+  "31": {
+   "id": 31,
+   "section": "Personal context",
+   "text": "Dhruv has a wide range of side interests spanning crypto/trading bots",
+   "category": "preference",
+   "verdict": "durable"
+  },
+  "32": {
+   "id": 32,
+   "section": "Personal context",
+   "text": "Dhruv has side interests in sports betting analysis (tennis, football)",
+   "category": "preference",
+   "verdict": "durable"
+  },
+  "33": {
+   "id": 33,
+   "section": "Personal context",
+   "text": "Dhruv has a word-game mobile app (Anagram Commute) as a side interest",
+   "category": "project",
+   "verdict": "durable"
+  },
+  "34": {
+   "id": 34,
+   "section": "Personal context",
+   "text": "Dhruv has a board-game UI (Nine Men's Morris) as a side interest",
+   "category": "project",
+   "verdict": "unverified"
+  },
+  "35": {
+   "id": 35,
+   "section": "Personal context",
+   "text": "Dhruv has a home NAS build as a side interest",
+   "category": "project",
+   "verdict": "durable"
+  },
+  "36": {
+   "id": 36,
+   "section": "Personal context",
+   "text": "Dhruv has a faceless YouTube channel concept (\"Grey Zone\", geopolitics-focused) as a side interest",
+   "category": "project",
+   "verdict": "durable"
+  },
+  "37": {
+   "id": 37,
+   "section": "Personal context",
+   "text": "Dhruv is relaunching his family's 15-year-old business (Saloni Collection) online with his mother",
+   "category": "family",
+   "verdict": "durable"
+  },
+  "38": {
+   "id": 38,
+   "section": "Personal context",
+   "text": "Dhruv is building a services agency (\"Sthira Works\") combining staffing placements, digital marketing, and content",
+   "category": "project",
+   "verdict": "durable"
+  },
+  "39": {
+   "id": 39,
+   "section": "Personal context",
+   "text": "Dhruv's mother is the sole registered owner of Sthira Works",
+   "category": "family",
+   "verdict": "unverified"
+  },
+  "40": {
+   "id": 40,
+   "section": "Personal context",
+   "text": "Dhruv has expressed interest in numerology readings for personal guidance",
+   "category": "preference",
+   "verdict": "durable"
+  },
+  "41": {
+   "id": 41,
+   "section": "Top of mind",
+   "text": "Dhruv recently asked Claude to review all saved memory/conversation history to identify pending tasks across his many parallel projects.",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "42": {
+   "id": 42,
+   "section": "Top of mind",
+   "text": "Dhruv acknowledged that his task prioritization 'felt off' and that items get started but not finished.",
+   "category": "habit",
+   "verdict": "activity"
+  },
+  "43": {
+   "id": 43,
+   "section": "Top of mind",
+   "text": "Claude identified ~17 open threads including job search, VoloFin UI migration blocker, crypto bot, trading projects, content ventures, and games.",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "44": {
+   "id": 44,
+   "section": "Top of mind",
+   "text": "Claude suggested focusing first on job search and quick blockers while pausing hobby/expansion work.",
+   "category": "goal",
+   "verdict": "activity"
+  },
+  "45": {
+   "id": 45,
+   "section": "Top of mind",
+   "text": "Dhruv ran an intensive multi-day sprint using Cursor's cloud agents to advance his 'Jarvis' personal AI ecosystem.",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "46": {
+   "id": 46,
+   "section": "Top of mind",
+   "text": "Dhruv's 'Jarvis' personal AI ecosystem includes four repos: dhruv-ai orchestrator, crypto-signal-engine, NSE-TRADE, and ocr.",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "47": {
+   "id": 47,
+   "section": "Top of mind",
+   "text": "Dhruv dispatched ~45 tickets across security, trading, and agency-module work using Cursor's cloud agents.",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "60": {
+   "id": 60,
+   "section": "Brief history",
+   "text": "Dhruv launched an active job search in late October.",
+   "category": "goal",
+   "verdict": "activity"
+  },
+  "61": {
+   "id": 61,
+   "section": "Brief history",
+   "text": "Dhruv built out resume positioning.",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "62": {
+   "id": 62,
+   "section": "Brief history",
+   "text": "Dhruv built a detailed agency plan named 'Sthira Works' verified across domains/trademarks/socials.",
+   "category": "project",
+   "verdict": "durable"
+  },
+  "63": {
+   "id": 63,
+   "section": "Brief history",
+   "text": "Dhruv built a full LinkedIn profile overhaul via hands-on browser-controlled edits.",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "64": {
+   "id": 64,
+   "section": "Brief history",
+   "text": "Dhruv made clear preferences for understated, non-'AI-sounding' tone.",
+   "category": "preference",
+   "verdict": "durable"
+  },
+  "65": {
+   "id": 65,
+   "section": "Brief history",
+   "text": "Dhruv made precise factual corrections (team size, no CEO-meeting claims, 'group company' phrasing for VoloFin/Aston Processors).",
+   "category": "preference",
+   "verdict": "activity"
+  },
+  "66": {
+   "id": 66,
+   "section": "Brief history",
+   "text": "Dh3ruv explored a BuzzBallz-style RTD alcohol brand launch in India (investment and compliance questions).",
+   "category": "project",
+   "verdict": "unverified"
+  },
+  "67": {
+   "id": 67,
+   "section": "Brief history",
+   "text": "Dhruv did substantial work on his self-diagnosed pattern of stalling at the 'planning' stage across projects.",
+   "category": "habit",
+   "verdict": "activity"
+  },
+  "68": {
+   "id": 68,
+   "section": "Brief history",
+   "text": "Dhruv did substantial work on his self-diagnosed pattern of stalling at the 'planning' stage across projects (ML transition, YouTube channel, trade SaaS, personal AI assistant).",
+   "category": "habit",
+   "verdict": "activity"
+  },
+  "69": {
+   "id": 69,
+   "section": "Brief history",
+   "text": "Dhruv built out a detailed AI/ML learning roadmap (Kaggle/Hugging Face certifications, a 14-27 week plan).",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "70": {
+   "id": 70,
+   "section": "Brief history",
+   "text": "Dhruv received LinkedIn profile audit and rewrite suggestions tied to his pivot.",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "71": {
+   "id": 71,
+   "section": "Brief history",
+   "text": "Dhruv did hands-on PyTorch/transformer learning.",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "72": {
+   "id": 72,
+   "section": "Brief history",
+   "text": "Dhruv built a home interior 3D visualization tool.",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "73": {
+   "id": 73,
+   "section": "Brief history",
+   "text": "Dhruv built an animated floor-plan tool for his actual flat (Flat 3, Prakash Bhawan).",
+   "category": "project",
+   "verdict": "unverified"
+  },
+  "74": {
+   "id": 74,
+   "section": "Brief history",
+   "text": "Dhruv worked on Figma/HTML mockups for login-logout flows.",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "77": {
+   "id": 77,
+   "section": "Brief history",
+   "text": "Dhruv did an extended real-time sports prediction session (French Open tennis) testing Claude against his own gut-feel predictions.",
+   "category": "project",
+   "verdict": "durable"
+  },
+  "78": {
+   "id": 78,
+   "section": "Brief history",
+   "text": "Dhruv explored a trade-intelligence SaaS concept using UN Comtrade data with a full local dev environment (Docker, Postgres, Metabase).",
+   "category": "project",
+   "verdict": "unverified"
+  },
+  "83": {
+   "id": 83,
+   "section": "Brief history",
+   "text": "Dhruv did general financial/product research (FD-backed cashback credit cards, India export sector overview).",
+   "category": "project",
+   "verdict": "durable"
+  },
+  "84": {
+   "id": 84,
+   "section": "Brief history",
+   "text": "Dhruv did personal technical troubleshooting (hard drive recovery, Python coursework questions).",
+   "category": "project",
+   "verdict": "activity"
+  },
+  "85": {
+   "id": 85,
+   "section": "Brief history",
+   "text": "Dhruv requested a numerology reading early on, which has informally recurred as a personal-guidance reference point.",
+   "category": "preference",
+   "verdict": "durable"
+  }
+ },
+ "queue": [
+  {
+   "candidate_id": "memc_08b7c5251d0d450a",
+   "status": "proposed",
+   "value": "Dhruv is actively looking for a job with a minimum expectation of 3Lakh per month in INR or equivalent in USD.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.186469+00:00",
+   "label": "refine",
+   "label_note": "job-search floor is incomplete: add $2,500 post-tax and freelance openness",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_2d82cdd7e52f4a44",
+   "status": "proposed",
+   "value": "Dhruv prefers working in a product company with direct payroll over moonlighting for an IT service company.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192138+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_9be97061e5da48de",
+   "status": "proposed",
+   "value": "Dhruv prefers the name 'Sthira' for his firm.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192186+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_cbb3b17fceaa4397",
+   "status": "proposed",
+   "value": "Dhruv has experience working at NSEIT, where he architected the NSEIndia.com revamp.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192206+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_99ff4b0955dc4d06",
+   "status": "proposed",
+   "value": "Dhruv prefers to build his own AI from scratch without using pre-trained weights.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192221+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_4322a41a567740c7",
+   "status": "proposed",
+   "value": "Dhruv prefers practical learning over theoretical learning.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192238+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_308d6468ca524f2e",
+   "status": "proposed",
+   "value": "Dhruv intends to start a white-labeled e-commerce business with his mother and has a small-scale business already running through WhatsApp.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192252+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_c1bf864f06c24e19",
+   "status": "proposed",
+   "value": "Dhruv is currently working on a project related to building scalable platforms.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192266+00:00",
+   "label": "weak",
+   "label_note": "vague; derived from a CV line, not a durable fact",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_c6241975e3844bb9",
+   "status": "proposed",
+   "value": "Dhruv currently earns a 16.5 LPA package.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192280+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {
+    "fid": "F006",
+    "category": "career",
+    "origin": "claude",
+    "confidence": "high",
+    "sensitivity": "private",
+    "status": "covered",
+    "source": "chat:99e48d70:01a17cda",
+    "note": ""
+   }
+  },
+  {
+   "candidate_id": "memc_8055ebcc029c45c7",
+   "status": "proposed",
+   "value": "Dhruv shipped the Sales, Credit and Insurance Underwriting modules end to end.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192294+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_f0979cc7fff0467b",
+   "status": "proposed",
+   "value": "Dhruv's mother has run the family business at small scale for 15 years, selling online through WhatsApp.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192308+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_dac98eb5992c468f",
+   "status": "proposed",
+   "value": "The family business is named Saloni Collection.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192322+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_b31d4d35b0214ae9",
+   "status": "proposed",
+   "value": "Dhruv plans to register his agency in his mother's name while he runs it.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192336+00:00",
+   "label": "refine",
+   "label_note": "mother OR wife; add joint account and 5-10k draw",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_8e34e8bcbb4243e5",
+   "status": "proposed",
+   "value": "Dhruv is building Jarvis, a personal AI orchestrator with planner, memory, research and browser agents.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192351+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_7cb5cccd8f12456c",
+   "status": "proposed",
+   "value": "Dhruv's crypto trading project is live on test money, targeting 4-5 crore in 1-2 years.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192374+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_c14015fac6634c24",
+   "status": "proposed",
+   "value": "Dhruv is starting a trading application as a source of side income.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192389+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_b0167cb242e543c2",
+   "status": "proposed",
+   "value": "Dhruv designed Anagram Commute, an offline React Native anagram game for daily train commuters.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192403+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_60bf061ccd9e4db4",
+   "status": "proposed",
+   "value": "Dhruv chose Grey Zone as the name for his geopolitics YouTube channel.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192417+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_c433cb2cbee54e71",
+   "status": "proposed",
+   "value": "Dhruv plans to build a NAS from 2-3 hard disks, a docking station and a Z Flip 4.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192430+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_75332c129f134212",
+   "status": "proposed",
+   "value": "Dhruv is learning to build a transformer from scratch with nanoGPT.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192444+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {
+    "fid": "F047",
+    "category": "project",
+    "origin": "claude",
+    "confidence": "high",
+    "sensitivity": "normal",
+    "status": "covered",
+    "source": "chat:ce6b5b3e:019eb0dd",
+    "note": ""
+   }
+  },
+  {
+   "candidate_id": "memc_5ee210578e054ad1",
+   "status": "proposed",
+   "value": "Dhruv wants to switch his career into AI/ML.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192458+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {
+    "fid": "F060",
+    "category": "career",
+    "origin": "claude",
+    "confidence": "high",
+    "sensitivity": "normal",
+    "status": "covered",
+    "source": "chat:102434ae:019e0193",
+    "note": ""
+   }
+  },
+  {
+   "candidate_id": "memc_2a156e51cf7a42bd",
+   "status": "proposed",
+   "value": "Dhruv wants a full-time fixed job for security, alongside side incomes.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192485+00:00",
+   "label": "keep",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_661408a2fd644943",
+   "status": "rejected",
+   "value": "Dhruv wants a detailed learning plan with direct links to websites and courses.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192501+00:00",
+   "label": "rejected",
+   "label_note": "",
+   "labels": {}
+  },
+  {
+   "candidate_id": "memc_ae1585053b2e4756",
+   "status": "rejected",
+   "value": "Dhruv prefers detailed numerology number calculations.",
+   "candidate_type": "fact",
+   "sensitivity": "normal",
+   "confidence": 0.7,
+   "created_at": "2026-12-09T12:01:55.192515+00:00",
+   "label": "rejected",
+   "label_note": "",
+   "labels": {}
+  }
+ ],
+ "stats": {
+  "total": 24,
+  "proposed": 22
+ },
+ "conflicts": [
+  {
+   "title": "Team size on the NSEIndia revamp",
+   "options": [
+    {
+     "source": "dhruvparekh.in",
+     "text": "Led a 15-person team"
+    },
+    {
+     "source": "Claude chat",
+     "text": "Says 30+ people worked on it"
+    }
+   ]
+  },
+  {
+   "title": "Years of experience",
+   "options": [
+    {
+     "source": "dhruvparekh.in",
+     "text": "8 years"
+    },
+    {
+     "source": "Claude chat",
+     "text": "7 years in one thread"
+    }
+   ]
+  },
+  {
+   "title": "Current title",
+   "options": [
+    {
+     "source": "dhruvparekh.in",
+     "text": "Senior Full-Stack Engineer / Senior Software Engineer at Volofin"
+    },
+    {
+     "source": "Claude chat",
+     "text": "Describes himself as frontend-leaning"
+    }
+   ]
+  },
+  {
+   "title": "Saloni Collection launch",
+   "options": [
+    {
+     "source": "Claude chat",
+     "text": "Selling today over WhatsApp orders"
+    },
+    {
+     "source": "dhruvparekh.in",
+     "text": "New e-commerce platform, soft launch pending inventory"
+    }
+   ]
+  },
+  {
+   "title": "Jarvis build",
+   "options": [
+    {
+     "source": "Claude chat",
+     "text": "Built from three modules"
+    },
+    {
+     "source": "dhruvparekh.in",
+     "text": "Built from scratch"
+    }
+   ]
+  },
+  {
+   "title": "Home life",
+   "options": [
+    {
+     "source": "Claude chat",
+     "text": "Refers to a wife; the wording implies rather than states it"
+    },
+    {
+     "source": "dhruvparekh.in",
+     "text": "No mention"
+    }
+   ]
+  }
+ ]
+}

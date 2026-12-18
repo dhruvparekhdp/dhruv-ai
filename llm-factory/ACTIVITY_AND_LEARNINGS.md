@@ -52,3 +52,21 @@ Comprehensive record of everything built, tested, learned, and deployed across *
 
 - **EC2 Live Dashboard:** Deployed [dashboard.py](file:///Users/dhruv/personal/dhruv-ai/llm-factory/dashboard.py) on `52.62.37.4` under `systemd` (`dhruv-llm-dashboard.service`) behind `nginx` at `https://52.62.37.4/llm/`.
 - **Kaggle Auth Note:** `kaggle auth login` browser OAuth (`~/.kaggle/credentials.json`) expires every ~3 hours; save a permanent `KGAT_...` token in `~/.kaggle/access_token` for uninterrupted unattended polling.
+
+---
+
+### Track A v7 + Speech Viva + EC2 Chat Deployment (2026-12-18)
+- **Track A v7 Completed:** `600.0 / 720.0` (`83.3%`, Class 1 `100.0% PROMOTED`) on Kaggle; downloaded to `llm-factory/data/processed/kaggle_outputs/track_a_v2_v7/`.
+- **Local Voice Viva:** Installed `kokoro-v1.0.onnx` (`310M`) + `voices-v1.0.bin` (`27M`) + `faster-whisper-base.en`; scored `600.0 / 720.0` (`83.3%`, `100.0%` STT clarity on `11/12` clips).
+- **EC2 Live Dashboard + Chat:** Deployed `llm-factory/dashboard.py` on `52.62.37.4` (`/opt/dhruv-llm-dashboard/`, `systemd` `dhruv-llm-dashboard.service`, `nginx` `/llm/`), added `POST /api/chat` (`DhruvScratchLLM` v7 CPU) + browser Mic/Auto-Speak.
+- **Track A Failure Diagnosis:** Live testing (`120 + 15 -> 35`, `10+20+30-55+66 -> 11*5=55`, `Mahatma Gandhi -> cotton/wool`) confirmed `114`-epoch SFT on small templates overfit and `33.77M` scratch capacity without large-scale pretraining cannot generalize. Remediation plan saved in `llm-factory/STAGE4_AND_TRACK_A_PLAN.md` (`64M–124M` + `200M–500M` pretraining + `100K+` procedural math + 2–3 epoch SFT).
+
+---
+
+### Track B (`Qwen3.5-9B`) End-to-End Production Deployment & Stage 4 Exam (2026-12-18)
+- **Stage 1 (`<think>`-Enriched Personal + Raw Mindset Dataset):** Updated `01_parse_personal_exports.py` (`_attach_think` across Cursor, Claude Code, Antigravity, Codex) and `10_clean_datasets.py` to keep personal/mindset context while blocking only financial/ID credentials, live tokens, Assort chats, and CLI Guardian JSONs. Rebuilt `dhruv_production_clean.jsonl` (`1,889` rows, `11.14 MB`, `502` `<think>` threads / `998` `<think>` turns).
+- **Stage 2 (Teacher Traces):** Merged `Qwen3-14B` (`260` traces) + `Qwen3-32B` (`36` traces) into `teacher_traces.jsonl` (`296` unique `<think>` traces, `1,043.3 KB`).
+- **Stage 3 (Colab `Qwen3.5-9B` Fine-tune):** Fixed `trl` `SFTTrainer`/`SFTConfig` signature in `05_colab_qwen35_finetune.py`, trained `346/346` steps (`2,185` rows) on Colab T4, and uploaded merged 16-bit weights (`12` files) to private HF repo `dhruvdp/dhruv-ai-qwen35-9b`.
+- **HF Space (`dhruvdp/dhruv-ai`) Live:** Updated `llm-factory/hf-space/app.py` (`Qwen3_5ForConditionalGeneration` / `AutoModelForImageTextToText`), set `MODEL_ID=dhruvdp/dhruv-ai-qwen35-9b` on `zero-a10g`. Live test passed `6/6` prompts (`120+15=135`, `10+20+30-55+66=71`, Mahatma Gandhi, `a,b,c,d,e`, `A-Z`, NSE Risk:Reward).
+- **`dhruv-ai` App Integration:** Added `TrackBEngine` (`TRACK_B`, first in `EngineRouter._chain` when `DHRUV_TRACK_B_SPACE` is set, with automatic fallback to `Groq -> Gemini -> Ollama -> Echo`), Gemini-style session history (`GET /api/v1/sessions`, `GET /api/v1/session/{session_id}/turns`, `+ New Chat`, `Recent chats…`), and unit tests (`tests/test_track_b_and_sessions.py` + `tests/test_openapi_contract.py` passing `4 passed`).
+- **Stage 4 Board Exam (`dhruvparekhdp/dhruv-track-b-examiner` v2):** Graded `dhruvdp/dhruv-ai-qwen35-9b` with `unsloth/Qwen3-14B-bnb-4bit` (`06_kaggle_examiner.py`): `6.8 / 10` raw (`0` syntax errors across all 10; `8.0 / 10` / `80.0%` across the 6 questions where the examiner finished before `<think>` truncation; Q4 WhatsApp JSON `10/10`, Q10 arithmetic+Gandhi `10/10`). Note: disable `<think>` on the examiner and raise student `max_new_tokens` for a clean 10/10 re-grade.

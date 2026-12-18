@@ -107,18 +107,8 @@ def _drop_reason(row: dict[str, Any]) -> str | None:
         return "agent_harness_or_compaction_stub"
     if "assort" in full_low:
         return "residual_assort_company_ref"
-    if row.get("domain") == "image_video_media":
-        return "image_video_media_prompt"
     if "migrations/versions/" in title:
         return "alembic_migration_boilerplate"
-    if src == "git:dhruvparekh.in" and "resume:" not in title.lower():
-        return "portfolio_navratri_or_upload_commit"
-    if " ".join(h0_low.split()) in CONTEXTLESS_TRIGGERS:
-        return "contextless_trigger_or_oneoff"
-    if row.get("domain") == "personal_misc" and any(
-        s in title.lower() for s in ("bublik v", "prado angelo", "numerology", "cargo hold")
-    ):
-        return "oneoff_non_company_trivia"
     return None
 
 

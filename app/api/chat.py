@@ -48,11 +48,29 @@ async def start_session(req: SessionStartRequest, _: Guarded) -> dict[str, Any]:
     return {"status": "success", "session_id": session_id}
 
 
+@router.get("/api/v1/sessions", tags=["chat"])
+async def list_sessions(_: Guarded, limit: int = 30) -> dict[str, Any]:
+    """Return recent conversation sessions for Gemini-style chat history."""
+    return {"status": "success", "sessions": telemetry.list_sessions(limit=limit)}
+
+
 @router.get("/api/v1/session/{session_id}", tags=["chat"])
 async def get_session(session_id: str, _: Guarded) -> dict[str, Any]:
     """Cheap existence check so the client can reuse a stored session across
     reloads without spending an LLM call to find out whether it still exists."""
     return {"status": "success", "session_id": session_id, "exists": telemetry.session_exists(session_id)}
+
+
+@router.get("/api/v1/session/{session_id}/turns", tags=["chat"])
+async def get_session_turns(session_id: str, _: Guarded, limit: int = 100) -> dict[str, Any]:
+    """Return saved user/assistant turns for a conversation session."""
+    if not telemetry.session_exists(session_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown session_id.")
+    return {
+        "status": "success",
+        "session_id": session_id,
+        "turns": telemetry.list_turns(session_id, limit=limit),
+    }
 
 
 @router.post("/api/v1/command", tags=["chat"])

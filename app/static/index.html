@@ -102,7 +102,15 @@
 
   <!-- Conversation -->
   <section class="card conversation" data-page="assistant" aria-labelledby="chat-heading">
-    <h2 id="chat-heading">Conversation</h2>
+    <div class="chat-header-row">
+      <h2 id="chat-heading">Conversation</h2>
+      <div class="chat-history-controls">
+        <select id="chat-history-select" aria-label="Chat history" class="chat-history-select">
+          <option value="">Recent chats…</option>
+        </select>
+        <button id="new-chat-btn" type="button" class="secondary">+ New Chat</button>
+      </div>
+    </div>
     <div id="messages" class="messages" aria-live="polite"></div>
     <form id="chat-form" class="chat-form">
       <input id="chat-input" type="text" maxlength="8000" autocomplete="off"

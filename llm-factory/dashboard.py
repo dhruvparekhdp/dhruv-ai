@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import csv
 import io
+import importlib.util
 import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -158,11 +160,11 @@ def collect_status() -> dict[str, Any]:
     k_b = {
         **_kaggle_status(
             "dhruvparekhdp/dhruv-track-b-teacher",
-            est_minutes=480,
+            est_minutes=60,
             start_dt=run_times.get("dhruvparekhdp/dhruv-track-b-teacher"),
         ),
-        "label": "Track B: Qwen3-32B Teacher",
-        "eta": "~7-9 hrs",
+        "label": "Track B: Qwen3-14B Teacher (batched)",
+        "eta": "~45-60 min",
     }
     space = _hf_space_status("dhruvdp/dhruv-ai")
     model_ready = _hf_model_exists("dhruvdp/dhruv-ai-qwen35-9b")
@@ -271,11 +273,35 @@ HTML_PAGE = """<!doctype html>
 
   <div class="grid" id="cards"></div>
 
+  <div class="card" style="margin-bottom:18px;">
+    <h2><span>Chat with DhruvScratchLLM (Track A v7 — 33.77M Scratch)</span><span class="badge COMPLETE">LIVE ON EC2</span></h2>
+    <div class="meta" style="margin-bottom:10px;">
+      Test Nursery&ndash;Class 5 reasoning &amp; &lt;think&gt; traces directly on EC2 CPU:
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+        <button style="padding:5px 10px;font-size:12px;" onclick="quickAsk('What is 12 + 15?')">What is 12 + 15?</button>
+        <button style="padding:5px 10px;font-size:12px;" onclick="quickAsk(&quot;Fix the grammar in this sentence: 'she go to school every day'.&quot;)">Grammar Fix</button>
+        <button style="padding:5px 10px;font-size:12px;" onclick="quickAsk('Why does a green plant need both sunlight and water to stay alive? Think and explain in your own words.')">Plants &amp; Sunlight</button>
+        <button style="padding:5px 10px;font-size:12px;" onclick="quickAsk('Why should you never share your home address or passwords with strangers on the internet? Think and explain in your own words.')">Internet Safety</button>
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#cbd5e1;margin-left:auto;cursor:pointer;">
+          <input id="tts-toggle" type="checkbox" checked /> Auto-Speak Replies
+        </label>
+      </div>
+    </div>
+    <div id="chat-log" style="max-height:360px; overflow-y:auto; background:#0b0f17; border:1px solid #222c42; border-radius:10px; padding:12px; margin-bottom:10px; font-size:13px; line-height:1.5;">
+      <div style="color:#64748b;">Ask a question below to test DhruvScratchLLM v7 live...</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <input id="chat-in" type="text" placeholder="Ask or click Mic to speak (e.g. What is 12 + 15?)" style="flex:1; background:#0b0f17; color:#e6edf3; border:1px solid #2b3a55; border-radius:8px; padding:10px 12px; font-size:14px;" onkeydown="if(event.key==='Enter') sendChat()" />
+      <button id="mic-btn" type="button" onclick="toggleMic()" title="Speak prompt" style="background:#1e293b;border:1px solid #334155;">&#127908; Mic</button>
+      <button id="chat-btn" onclick="sendChat()">Send</button>
+    </div>
+  </div>
+
   <div class="card">
     <h2>Next Step: Colab Stage 3 Launcher</h2>
     <div class="meta">
       Wait for <code>dhruv-track-b-teacher</code> (<code>teacher_traces.jsonl</code>)
-      or train directly on <code>dhruvdp/dhruv-llm-data</code> (1,558 scrubbed rows) on
+      or train directly on <code>dhruvdp/dhruv-llm-data</code> (1,889 clean rows, 998 &lt;think&gt; turns) on
       <a href="https://colab.research.google.com" target="_blank">Google Colab T4</a>.
     </div>
   </div>
@@ -349,6 +375,84 @@ async function refresh() {
   `);
   document.getElementById('cards').innerHTML = cards.join('');
 }
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function speakText(text) {
+  if (!('speechSynthesis' in window) || !text) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 0.98;
+  u.lang = 'en-IN';
+  window.speechSynthesis.speak(u);
+}
+let _recog = null;
+function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const mb = document.getElementById('mic-btn');
+  if (!SR) { alert('Speech recognition not supported in this browser.'); return; }
+  if (_recog) { _recog.stop(); _recog = null; mb.innerHTML = '&#127908; Mic'; return; }
+  _recog = new SR();
+  _recog.lang = 'en-IN';
+  _recog.interimResults = false;
+  mb.textContent = 'Listening...';
+  _recog.onresult = (ev) => {
+    const t = ev.results[0][0].transcript;
+    document.getElementById('chat-in').value = t;
+    mb.innerHTML = '&#127908; Mic';
+    _recog = null;
+    sendChat();
+  };
+  _recog.onerror = () => { mb.innerHTML = '&#127908; Mic'; _recog = null; };
+  _recog.onend = () => { mb.innerHTML = '&#127908; Mic'; _recog = null; };
+  _recog.start();
+}
+function quickAsk(q) {
+  document.getElementById('chat-in').value = q;
+  sendChat();
+}
+async function sendChat() {
+  const inp = document.getElementById('chat-in');
+  const btn = document.getElementById('chat-btn');
+  const log = document.getElementById('chat-log');
+  const prompt = inp.value.trim();
+  if (!prompt) return;
+  if (log.children.length === 1 && log.textContent.includes('Ask a question below')) log.innerHTML = '';
+  log.innerHTML += `<div style="margin-bottom:8px;"><b style="color:#60a5fa;">You:</b> ${esc(prompt)}</div>`;
+  inp.value = '';
+  btn.disabled = true;
+  btn.textContent = 'Thinking...';
+  const msgId = 'm_' + Date.now();
+  log.innerHTML += `<div id="${msgId}" style="margin-bottom:12px; padding:8px 10px; background:#121826; border-radius:8px; border:1px solid #222c42;"><i>Generating on EC2 CPU...</i></div>`;
+  log.scrollTop = log.scrollHeight;
+  try {
+    const res = await fetch('api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({prompt, temperature: 0.15, max_new_tokens: 140})
+    });
+    const d = await res.json();
+    const el = document.getElementById(msgId);
+    if (!res.ok) {
+      el.innerHTML = `<span style="color:#fca5a5;">Error: ${esc(d.error || res.statusText)}</span>`;
+    } else {
+      const answerText = d.answer || d.raw || '';
+      const thinkHtml = d.think
+        ? `<details style="margin-bottom:6px; color:#94a3b8; font-size:12px;"><summary style="cursor:pointer; color:#a5b4fc;">&lt;think&gt; reasoning (${d.latency_ms} ms)</summary><div style="margin-top:4px; white-space:pre-wrap;">${esc(d.think)}</div></details>`
+        : `<div style="font-size:11px; color:#64748b; margin-bottom:4px;">${d.latency_ms} ms</div>`;
+      const spkId = 'spk_' + Date.now();
+      el.innerHTML = `${thinkHtml}<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;"><div><b style="color:#4ade80;">DhruvScratchLLM:</b> <span style="white-space:pre-wrap;">${esc(answerText)}</span></div><button id="${spkId}" style="padding:3px 8px;font-size:11px;background:#1e293b;border:1px solid #334155;" title="Speak reply">&#128266;</button></div>`;
+      document.getElementById(spkId).onclick = () => speakText(answerText);
+      if (document.getElementById('tts-toggle').checked) speakText(answerText);
+    }
+  } catch (err) {
+    document.getElementById(msgId).innerHTML = `<span style="color:#fca5a5;">Request failed: ${esc(err)}</span>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Send';
+    log.scrollTop = log.scrollHeight;
+  }
+}
 refresh();
 setInterval(refresh, 15000);
 </script>
@@ -356,16 +460,122 @@ setInterval(refresh, 15000);
 </html>
 """
 
+_CHAT_LOCK = threading.Lock()
+_CHAT_STATE: dict[str, Any] = {}
+
+
+def _resolve_track_a_paths() -> tuple[Path, Path, Path]:
+    here = Path(__file__).resolve().parent
+    script_candidates = [here / "04_scratch_transformer.py", here / "scripts" / "04_scratch_transformer.py"]
+    ckpt_candidates = [
+        here / "dhruv_scratch_v2_graduated.pt",
+        here / "data" / "processed" / "kaggle_outputs" / "track_a_v2_v7" / "track_a_v2" / "dhruv_scratch_v2_graduated.pt",
+    ]
+    tok_candidates = [
+        here / "dhruv_scratch_tokenizer.json",
+        here / "data" / "processed" / "kaggle_outputs" / "track_a" / "track_a" / "dhruv_scratch_tokenizer.json",
+    ]
+    script_p = next((p for p in script_candidates if p.exists()), script_candidates[0])
+    ckpt_p = next((p for p in ckpt_candidates if p.exists()), ckpt_candidates[0])
+    tok_p = next((p for p in tok_candidates if p.exists()), tok_candidates[0])
+    return script_p, ckpt_p, tok_p
+
+
+def _get_track_a_engine() -> dict[str, Any]:
+    if _CHAT_STATE.get("ready"):
+        return _CHAT_STATE
+    import torch
+    from tokenizers import Tokenizer
+
+    script_p, ckpt_p, tok_p = _resolve_track_a_paths()
+    if not (script_p.exists() and ckpt_p.exists() and tok_p.exists()):
+        raise FileNotFoundError(f"Track A artifacts missing ({script_p}, {ckpt_p}, {tok_p})")
+
+    spec = importlib.util.spec_from_file_location("scratch_transformer", script_p)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Cannot import {script_p}")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["scratch_transformer"] = mod
+    spec.loader.exec_module(mod)
+
+    state = torch.load(ckpt_p, map_location="cpu", weights_only=True)
+    emb = state["tok_emb.weight"]
+    vocab_size, dim = int(emb.shape[0]), int(emb.shape[1])
+    layer_ids = {int(k.split(".")[1]) for k in state if k.startswith("layers.")}
+    n_layers = (max(layer_ids) + 1) if layer_ids else 8
+    hidden_dim = int(state["layers.0.ffn.w1.weight"].shape[0])
+    n_heads = 12 if dim == 768 else (16 if dim == 1024 else 8)
+
+    model = mod.DhruvScratchLLM(
+        vocab_size=vocab_size,
+        dim=dim,
+        n_layers=n_layers,
+        n_heads=n_heads,
+        hidden_dim=hidden_dim,
+        max_seq_len=1024,
+    ).to("cpu")
+    model.load_state_dict(state, strict=True)
+    model.eval()
+    tok = Tokenizer.from_file(str(tok_p))
+    vocab_map = tok.get_vocab()
+    stop_ids = {
+        tid for s in ("<|end|>", "<|eos|>") if (tid := vocab_map.get(s)) is not None
+    }
+    _CHAT_STATE.update({"ready": True, "model": model, "tok": tok, "stop_ids": stop_ids})
+    return _CHAT_STATE
+
+
+def generate_track_a_reply(prompt: str, temperature: float = 0.15, max_new_tokens: int = 140) -> dict[str, Any]:
+    import torch
+
+    t0 = time.perf_counter()
+    with _CHAT_LOCK:
+        eng = _get_track_a_engine()
+        tok = eng["tok"]
+        model = eng["model"]
+        formatted = f"<|user|>{prompt.strip()}<|end|>\n<|assistant|>"
+        in_ids = tok.encode(formatted).ids
+        x = torch.tensor([in_ids], dtype=torch.long, device="cpu")
+        out = model.generate(
+            x,
+            max_new_tokens=max(16, min(int(max_new_tokens), 256)),
+            temperature=max(0.01, float(temperature)),
+            top_k=40,
+            top_p=0.9,
+            repetition_penalty=1.15,
+            stop_token_ids=eng["stop_ids"],
+        )
+        gen_ids = out[0, len(in_ids) :].tolist()
+        decoded = tok.decode(gen_ids, skip_special_tokens=False)
+        for end_tok in ("<|end|>", "<|eos|>"):
+            if end_tok in decoded:
+                decoded = decoded.split(end_tok, 1)[0]
+        raw = decoded.strip()
+        think_txt = ""
+        ans_txt = raw
+        if "<think>" in raw and "</think>" in raw:
+            think_txt = raw.split("<think>", 1)[1].split("</think>", 1)[0].strip()
+            ans_txt = raw.split("</think>", 1)[1].strip()
+        return {
+            "think": think_txt,
+            "answer": ans_txt,
+            "raw": raw,
+            "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+        }
+
 
 class Handler(BaseHTTPRequestHandler):
+    def _send_json(self, code: int, payload: dict[str, Any]) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self) -> None:
         if self.path.rstrip("/").endswith("/api/status"):
-            body = json.dumps(collect_status()).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            self._send_json(200, collect_status())
             return
         body = HTML_PAGE.encode("utf-8")
         self.send_response(200)
@@ -373,6 +583,26 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def do_POST(self) -> None:
+        if not self.path.rstrip("/").endswith("/api/chat"):
+            self._send_json(404, {"error": "Not found"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            req = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+            prompt = str(req.get("prompt") or "").strip()
+            if not prompt:
+                self._send_json(400, {"error": "prompt is required"})
+                return
+            result = generate_track_a_reply(
+                prompt=prompt,
+                temperature=float(req.get("temperature", 0.15)),
+                max_new_tokens=int(req.get("max_new_tokens", 140)),
+            )
+            self._send_json(200, result)
+        except Exception as exc:  # noqa: BLE001
+            self._send_json(500, {"error": str(exc)})
 
     def log_message(self, _format: str, *_args: object) -> None:
         return

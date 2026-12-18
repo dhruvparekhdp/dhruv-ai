@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis · Memory review</title>
+<link rel="stylesheet" href="/static/memory-review.css">
+</head>
+<body>
+<div class="wrap">
+<header class="mrh">
+  <div>
+    <h1>Memory review</h1>
+    <p class="sub">Everything the Claude dump and the online profile say about you, as <b>proposals</b>. Nothing is a fact until you accept it. Edits save as you type.</p>
+  </div>
+  <div class="meta" id="where">checking queue…</div>
+</header>
+
+<section id="login" class="mrcard" hidden>
+  <h2>Unlock</h2>
+  <p class="sub">This page writes to your memory queue, so it asks for the passcode once. It is exchanged for a session token and not kept.</p>
+  <form id="login-form" class="mrform">
+    <input id="login-pass" type="password" placeholder="Passcode" autocomplete="current-password">
+    <button class="btn btn-primary" type="submit">Unlock</button>
+  </form>
+  <p id="login-err" class="mrerr"></p>
+</section>
+
+<div id="app" hidden>
+<div class="bar">
+  <input id="q" type="search" placeholder="Filter by words, category, source…">
+  <select id="s-status"><option value="open">Open only</option><option value="">All statuses</option><option value="proposed">Proposed</option><option value="accepted">Accepted</option><option value="rejected">Rejected</option><option value="corrected">Corrected</option></select>
+  <select id="s-origin"><option value="">Any origin</option><option value="claude">Claude chat</option><option value="website">Website</option><option value="github">GitHub</option></select>
+  <select id="s-cat"><option value="">Any category</option></select>
+  <button id="refresh" class="btn" type="button">Refresh</button>
+</div>
+<div class="stats" id="stats"></div>
+<div class="chips" id="chips"></div>
+<div class="tabs" id="tabs">
+  <button type="button" data-tab="queue" class="on">Proposals</button>
+  <button type="button" data-tab="coverage">Coverage</button>
+  <button type="button" data-tab="claims">Claims</button>
+  <button type="button" data-tab="conflicts">Conflicts</button>
+</div>
+
+<section id="tab-queue">
+  <table><thead><tr><th class="c-val">Value — click to edit</th><th>Labels</th><th>Where it came from</th><th class="c-val">Keep?</th></tr></thead>
+  <tbody id="rows"></tbody></table>
+  <p class="meta" id="empty" hidden>Nothing matches this filter.</p>
+</section>
+<section id="tab-coverage" hidden>
+  <p class="sub">Facts found in the dump and the public profile, and where the queue stands on each.</p>
+  <table><thead><tr><th>Fact</th><th class="c-sm">Category</th><th class="c-sm">Origin</th><th class="c-sm">In queue</th></tr></thead><tbody id="facts"></tbody></table>
+</section>
+<section id="tab-claims" hidden>
+  <p class="sub">Statements in your own words. Durable ones are candidates for memory; activity ones age out.</p>
+  <table><thead><tr><th>Statement</th><th class="c-sm">Section</th><th class="c-sm">Verdict</th></tr></thead><tbody id="claims"></tbody></table>
+</section>
+<section id="tab-conflicts" hidden>
+  <p class="sub">Where the sources disagree. Fix the wording of the matching proposal in the Proposals tab.</p>
+  <div class="grid"></div>
+  <div class="grid" id="conflicts"></div>
+</section>
+</div>
+<div id="toast"></div>
+</div>
+<script src="/static/memory-review.js"></script>
+</body>
+</html>

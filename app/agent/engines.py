@@ -359,6 +359,97 @@ class OllamaEngine:
         )
 
 
+class TrackBEngine:
+    """Dhruv's fine-tuned Qwen3.5-9B brain hosted on Hugging Face Spaces."""
+
+    provider = "TRACK_B"
+
+    def __init__(self, settings: Settings) -> None:
+        self.space_id = settings.track_b_space_id
+        self.model = settings.track_b_model or "dhruvdp/dhruv-ai-qwen35-9b"
+        self._hf_token = settings.hf_token
+        self._client: Any | None = None
+
+    def _get_client(self) -> Any:
+        if self._client is None:
+            from gradio_client import Client
+
+            self._client = Client(self.space_id, token=self._hf_token or None)
+        return self._client
+
+    @staticmethod
+    def _split_think(raw_text: str) -> tuple[str, str]:
+        if "</think>" in raw_text:
+            think_part, answer_part = raw_text.split("</think>", 1)
+            think_part = think_part.replace("<think>", "").strip()
+            return answer_part.strip(), think_part
+        return raw_text.strip(), ""
+
+    def chat(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+        max_tokens: int = 1200,
+    ) -> EngineResult:
+        if tools:
+            raise EngineError("Track B does not support native tool calling")
+
+        system_parts: list[str] = []
+        convo_lines: list[str] = []
+        for msg in messages:
+            role = (msg.get("role") or "user").lower()
+            content = str(msg.get("content") or "").strip()
+            if not content:
+                continue
+            if role == "system":
+                system_parts.append(content)
+            elif role == "assistant":
+                convo_lines.append(f"Assistant: {content}")
+            else:
+                convo_lines.append(f"User: {content}")
+
+        system_prompt = "\n\n".join(system_parts) or (
+            "You are Dhruv AI, Dhruv Parekh's personal AI assistant."
+        )
+        if len(convo_lines) == 1 and convo_lines[0].startswith("User: "):
+            user_prompt = convo_lines[0][6:]
+        else:
+            user_prompt = "\n".join(convo_lines[-10:])
+
+        bounded_tokens = max(64, min(int(max_tokens), 1536))
+        try:
+            res = self._get_client().predict(
+                prompt=user_prompt,
+                system_prompt=system_prompt,
+                enable_thinking=True,
+                max_new_tokens=bounded_tokens,
+                temperature=0.3,
+                api_name="/generate",
+            )
+        except Exception as exc:
+            self._client = None
+            raise EngineError(f"Track B HF Space call failed: {exc}") from exc
+
+        raw_out = res[0] if isinstance(res, (list, tuple)) and res else str(res)
+        answer, thinking = self._split_think(str(raw_out or ""))
+        if not answer and thinking:
+            answer = thinking
+        return EngineResult(
+            text=answer,
+            provider=self.provider,
+            model=self.model,
+            reasoning=thinking,
+        )
+
+    def complete(self, system_prompt: str, user_prompt: str) -> EngineResult:
+        return self.chat(
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ]
+        )
+
+
 class EchoEngine:
     """Local no-key fallback.
 
@@ -468,6 +559,7 @@ class EngineRouter:
             self.settings = replace(
                 self.settings, groq_api_key=groq_key, gemini_api_key=gemini_key
             )
+        self.track_b = TrackBEngine(self.settings) if self.settings.track_b_enabled else None
         self.groq = GroqEngine(self.settings) if self.settings.groq_enabled else None
         self.gemini = GeminiEngine(self.settings) if self.settings.gemini_enabled else None
         self.ollama = OllamaEngine(self.settings) if self.settings.ollama_enabled else None
@@ -493,6 +585,8 @@ class EngineRouter:
 
     def available(self) -> list[str]:
         names = []
+        if self.track_b:
+            names.append("track_b")
         if self.groq:
             names.append("groq")
         if self.gemini:
@@ -506,12 +600,19 @@ class EngineRouter:
     @property
     def is_degraded(self) -> bool:
         """True when no cloud or local model engine is configured."""
-        return self.groq is None and self.gemini is None and self.ollama is None and not self.extra
+        return (
+            self.track_b is None
+            and self.groq is None
+            and self.gemini is None
+            and self.ollama is None
+            and not self.extra
+        )
 
     def describe(self) -> dict[str, Any]:
         return {
             "available": self.available(),
             "degraded": self.is_degraded,
+            "track_b_model": self.settings.track_b_model if self.track_b else None,
             "groq_model": self.settings.groq_model if self.groq else None,
             "gemini_model": self.settings.gemini_model if self.gemini else None,
             "ollama_model": self.settings.ollama_model if self.ollama else None,
@@ -548,6 +649,8 @@ class EngineRouter:
             ordered.append(self.echo)
             return ordered
         preferred = [self.gemini, self.groq] if deep else [self.groq, self.gemini]
+        if self._usable(self.track_b):
+            preferred = [self.track_b, *preferred]
         chain: list[Any] = [engine for engine in preferred if self._usable(engine)]
         chain.extend(engine for engine in self.extra if self._usable(engine))
         if self._usable(self.ollama):

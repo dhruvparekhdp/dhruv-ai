@@ -34,9 +34,19 @@ DEFAULT_EXAM_BANK = [
         "by ID and raises HTTP 404 when missing. Include valid Python only.",
     ),
     (
+        "python_engineering",
+        "Write a pytest unit test using pytest.raises to verify a division helper raises ZeroDivisionError "
+        "on denominator 0. Include valid Python only.",
+    ),
+    (
         "dhruv_ai_agency",
         "Draft a JSON SEO & content funnel brief for a SaaS client with target_persona, "
         "hook_hinglish, and cta_steps keys. Return valid JSON.",
+    ),
+    (
+        "dhruv_ai_agency",
+        "Return a valid JSON object summarizing a WhatsApp AI automation audit pitch with keys "
+        "pain_point, roi_metric, and next_step.",
     ),
     (
         "crypto_signal_engine",
@@ -44,24 +54,41 @@ DEFAULT_EXAM_BANK = [
         "4h swing entries. Include <think> reasoning.",
     ),
     (
+        "crypto_signal_engine",
+        "Write a Python helper validate_swing_rr(entry: float, stop: float, target: float, fee_bps: float) -> bool "
+        "that enforces net reward-to-risk >= 2.0 after round-trip fees. Include valid Python only.",
+    ),
+    (
         "nse_trade",
         "Write a Python guard function for NSE MIS/CNC trades that blocks orders when daily "
         "loss exceeds max_drawdown or kill_switch is True.",
+    ),
+    (
+        "nse_trade",
+        "When trading Indian equities intraday under SEBI margin rules, why should RBI policy days "
+        "tighten position sizing and RSS headline filtering?",
     ),
     (
         "general_reasoning",
         "Compare context isolation per mission vs a single global chat buffer when "
         "orchestrating specialist agents.",
     ),
+    (
+        "general_reasoning",
+        "Compute 120 + 15 and 10 + 20 + 30 - 55 + 66 step by step, and briefly explain who Mahatma Gandhi was.",
+    ),
 ]
 
 
 def load_4bit_model(model_id: str) -> tuple[Any, Any]:
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
     token = os.environ.get("HF_TOKEN")
     tokenizer = AutoTokenizer.from_pretrained(model_id, token=token)
+    cfg = AutoConfig.from_pretrained(model_id, token=token)
+    archs = " ".join(getattr(cfg, "architectures", None) or [])
+
     kwargs: dict[str, Any] = {"device_map": "auto", "token": token, "low_cpu_mem_usage": True}
     upper_id = model_id.upper()
     if "BNB-4BIT" in upper_id or "AWQ" in upper_id:
@@ -80,29 +107,40 @@ def load_4bit_model(model_id: str) -> tuple[Any, Any]:
         else:
             kwargs["max_memory"] = {0: "13GiB"}
 
-    model = AutoModelForCausalLM.from_pretrained(model_id, **kwargs)
+    model_cls: Any = AutoModelForCausalLM
+    if getattr(cfg, "model_type", "") == "qwen3_5" or "ConditionalGeneration" in archs:
+        try:
+            from transformers import AutoModelForImageTextToText
+
+            model_cls = AutoModelForImageTextToText
+        except ImportError:
+            pass
+
+    model = model_cls.from_pretrained(model_id, **kwargs)
     model.eval()
     return model, tokenizer
 
 
-def run_chat(model: Any, tokenizer: Any, system: str, prompt: str, max_new_tokens: int = 1024) -> str:
+def run_chat(model: Any, tokenizer: Any, system: str, prompt: str, max_new_tokens: int = 768) -> str:
     import torch
 
-    text = tokenizer.apply_chat_template(
+    chat_tok = getattr(tokenizer, "tokenizer", tokenizer)
+    text = chat_tok.apply_chat_template(
         [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
         tokenize=False,
         add_generation_prompt=True,
     )
-    inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=2048).to(model.device)
+    inputs = chat_tok(text, return_tensors="pt", truncation=True, max_length=2048).to(model.device)
+    eos_id = getattr(chat_tok, "eos_token_id", None)
     with torch.no_grad():
         out = model.generate(
             **inputs,
             max_new_tokens=max_new_tokens,
             temperature=0.2,
             do_sample=True,
-            pad_token_id=tokenizer.eos_token_id,
+            pad_token_id=eos_id,
         )
-    return tokenizer.decode(out[0][inputs["input_ids"].shape[1] :], skip_special_tokens=True).strip()
+    return chat_tok.decode(out[0][inputs["input_ids"].shape[1] :], skip_special_tokens=True).strip()
 
 
 def deterministic_syntax_check(answer: str) -> str | None:
@@ -125,7 +163,7 @@ def deterministic_syntax_check(answer: str) -> str | None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--student-model", required=True, help="HF repo or local path of fine-tuned Qwen3.5-9B")
-    parser.add_argument("--examiner-model", default="unsloth/Qwen3-32B-bnb-4bit")
+    parser.add_argument("--examiner-model", default="unsloth/Qwen3-14B-bnb-4bit")
     parser.add_argument("--exam-file", type=Path, default=None, help="Optional JSONL of {domain, prompt}")
     parser.add_argument("--num-questions", type=int, default=50)
     parser.add_argument("--out-dir", type=Path, default=Path("exam_results"))

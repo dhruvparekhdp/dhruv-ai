@@ -68,6 +68,9 @@ def load_teacher_model(model_id: str) -> tuple[Any, Any]:
         "token": token,
         "low_cpu_mem_usage": True,
     }
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = "left"
     upper_id = model_id.upper()
     if "BNB-4BIT" in upper_id or "AWQ" in upper_id:
         kwargs["dtype"] = torch.float16
@@ -122,6 +125,49 @@ def chat_generate(
         )
     generated = output_ids[0][inputs["input_ids"].shape[1] :]
     return tokenizer.decode(generated, skip_special_tokens=True).strip()
+
+
+def chat_generate_batch(
+    model: Any,
+    tokenizer: Any,
+    system: str,
+    user_prompts: list[str],
+    max_new_tokens: int = 512,
+    temperature: float = 0.3,
+) -> list[str]:
+    import torch
+
+    if not user_prompts:
+        return []
+    texts = [
+        tokenizer.apply_chat_template(
+            [{"role": "system", "content": system}, {"role": "user", "content": p}],
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+        for p in user_prompts
+    ]
+    inputs = tokenizer(
+        texts,
+        return_tensors="pt",
+        padding=True,
+        truncation=True,
+        max_length=1536,
+    ).to(model.device)
+    prompt_len = inputs["input_ids"].shape[1]
+    with torch.no_grad():
+        output_ids = model.generate(
+            **inputs,
+            max_new_tokens=max_new_tokens,
+            temperature=temperature,
+            do_sample=temperature > 0,
+            top_p=0.9,
+            pad_token_id=tokenizer.pad_token_id,
+        )
+    return [
+        tokenizer.decode(output_ids[i][prompt_len:], skip_special_tokens=True).strip()
+        for i in range(len(user_prompts))
+    ]
 
 
 def prompt_hash(text: str) -> str:
@@ -186,7 +232,7 @@ def build_syllabus(
                 f"Project Context:\n{context_summary}\n\n"
                 f"Generate {ask} distinct, practical tasks (JSON array of strings only)."
             )
-            raw = chat_generate(model, tokenizer, sys_msg, usr_msg, max_new_tokens=1200, temperature=0.6)
+            raw = chat_generate(model, tokenizer, sys_msg, usr_msg, max_new_tokens=768, temperature=0.6)
             start, end = raw.find("["), raw.rfind("]")
             if start != -1 and end > start:
                 try:
@@ -216,9 +262,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--repo-context", type=Path, default=None, help="repo_context.json")
     parser.add_argument("--remediation", type=Path, default=None, help="Optional Stage 4 remediation_topics.jsonl")
+    parser.add_argument("--seed-traces", type=Path, default=None, help="Optional partial teacher_traces.jsonl to resume")
     parser.add_argument("--out", type=Path, default=Path("teacher_traces.jsonl"))
     parser.add_argument("--num-tasks", type=int, default=400)
     parser.add_argument("--max-personal", type=int, default=500)
+    parser.add_argument("--batch-size", type=int, default=6)
+    parser.add_argument("--max-new-tokens", type=int, default=512)
     args = parser.parse_args(argv)
 
     if args.hf_dataset:
@@ -262,8 +311,16 @@ def main(argv: list[str] | None = None) -> int:
     all_tasks = syllabus_tasks + personal_prompts
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    if args.seed_traces and args.seed_traces.exists() and not args.out.exists():
+        import shutil
+
+        shutil.copy2(args.seed_traces, args.out)
     seen = load_seen_hashes(args.out)
-    print(f"[stage 2] resuming with {len(seen)} completed traces; {len(all_tasks)} total prompts")
+    pending_tasks = [t for t in all_tasks if prompt_hash(t["prompt"]) not in seen]
+    print(
+        f"[stage 2] resuming with {len(seen)} completed traces; "
+        f"{len(pending_tasks)} remaining / {len(all_tasks)} total prompts (batch_size={args.batch_size})"
+    )
 
     teacher_system = (
         "You are Dhruv's Senior Principal Engineer and Risk Strategist. "
@@ -271,36 +328,55 @@ def main(argv: list[str] | None = None) -> int:
         "production-accurate final answer. Never fabricate APIs, credentials, or prices."
     )
 
+    import torch
+
     written = 0
+    bs = max(1, args.batch_size)
     with args.out.open("a", encoding="utf-8") as fh:
-        for idx, task in enumerate(all_tasks, 1):
-            p_hash = prompt_hash(task["prompt"])
-            if p_hash in seen:
-                continue
-            answer = chat_generate(
-                model,
-                tokenizer,
-                teacher_system,
-                task["prompt"],
-                max_new_tokens=1536,
-                temperature=0.3,
-            )
-            if "<think>" not in answer:
-                answer = f"<think>Analyzed domain requirements for {task['domain']}.</think>\n{answer}"
-            record = {
-                "prompt_hash": p_hash,
-                "domain": task["domain"],
-                "conversations": [
-                    {"from": "human", "value": task["prompt"]},
-                    {"from": "gpt", "value": answer},
-                ],
-            }
-            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        for start in range(0, len(pending_tasks), bs):
+            chunk = pending_tasks[start : start + bs]
+            prompts = [t["prompt"] for t in chunk]
+            try:
+                answers = chat_generate_batch(
+                    model,
+                    tokenizer,
+                    teacher_system,
+                    prompts,
+                    max_new_tokens=args.max_new_tokens,
+                    temperature=0.3,
+                )
+            except torch.cuda.OutOfMemoryError:
+                torch.cuda.empty_cache()
+                answers = [
+                    chat_generate(
+                        model,
+                        tokenizer,
+                        teacher_system,
+                        p,
+                        max_new_tokens=args.max_new_tokens,
+                        temperature=0.3,
+                    )
+                    for p in prompts
+                ]
+
+            for task, answer in zip(chunk, answers, strict=True):
+                p_hash = prompt_hash(task["prompt"])
+                if "<think>" not in answer:
+                    answer = f"<think>Analyzed domain requirements for {task['domain']}.</think>\n{answer}"
+                record = {
+                    "prompt_hash": p_hash,
+                    "domain": task["domain"],
+                    "conversations": [
+                        {"from": "human", "value": task["prompt"]},
+                        {"from": "gpt", "value": answer},
+                    ],
+                }
+                fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+                seen.add(p_hash)
+                written += 1
             fh.flush()
-            seen.add(p_hash)
-            written += 1
-            if idx % 20 == 0:
-                print(f"[stage 2] processed {idx}/{len(all_tasks)} (new written: {written})")
+            done_cnt = min(start + len(chunk), len(pending_tasks))
+            print(f"[stage 2] processed {done_cnt}/{len(pending_tasks)} pending (new written: {written})")
 
     print(f"[done] wrote {written} new traces to {args.out}")
     return 0

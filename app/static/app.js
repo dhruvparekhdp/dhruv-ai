@@ -26,6 +26,7 @@
     moodScale: $("mood-scale"), moodNote: $("mood-note"), moodSubmit: $("mood-submit"),
     moodTrend: $("mood-trend"), trendBars: $("trend-bars"), trendAvg: $("trend-avg"),
     messages: $("messages"), chatForm: $("chat-form"), chatInput: $("chat-input"),
+    chatHistorySelect: $("chat-history-select"), newChatBtn: $("new-chat-btn"),
     logsToggle: $("logs-toggle"), logsPanel: $("logs-panel"), logs: $("logs"),
     logoutBtn: $("logout-btn"),
     stats: $("stats"), exportBtn: $("export-btn"),
@@ -368,6 +369,69 @@
 
   // ----------------------------------------------------------------- chat
 
+  async function refreshChatHistory() {
+    if (!el.chatHistorySelect) return;
+    try {
+      const data = await api("/api/v1/sessions?limit=30");
+      const sessions = data.sessions || [];
+      el.chatHistorySelect.innerHTML = '<option value="">Recent chats…</option>';
+      sessions.forEach((s) => {
+        const opt = document.createElement("option");
+        opt.value = s.session_id;
+        opt.textContent = `${s.title} (${s.turn_count})`;
+        if (s.session_id === sessionId) opt.selected = true;
+        el.chatHistorySelect.appendChild(opt);
+      });
+    } catch (_) { /* history is optional */ }
+  }
+
+  async function loadSessionTurns(targetSessionId) {
+    if (!targetSessionId) return;
+    try {
+      const data = await api(`/api/v1/session/${encodeURIComponent(targetSessionId)}/turns?limit=100`);
+      sessionId = targetSessionId;
+      localStorage.setItem(SESSION_KEY, sessionId);
+      el.messages.innerHTML = "";
+      (data.turns || []).forEach((turn) => {
+        if (turn.user) addMessage(turn.user, "user");
+        if (turn.assistant) {
+          addMessage(turn.assistant, "jarvis");
+          addMeta(turn.trajectory_id, turn.provider, 0);
+        }
+      });
+    } catch (err) {
+      addMessage(`Failed to load chat: ${err.message}`, "error");
+    }
+  }
+
+  async function startNewChat() {
+    try {
+      const s = await api("/api/v1/session/start", {
+        method: "POST",
+        body: {
+          client_type: window.matchMedia("(display-mode: standalone)").matches ? "IOS_PWA" : "WEB_PWA",
+          user_agent: navigator.userAgent,
+        },
+      });
+      sessionId = s.session_id;
+      localStorage.setItem(SESSION_KEY, sessionId);
+      el.messages.innerHTML = "";
+      await refreshChatHistory();
+    } catch (err) {
+      addMessage(`Failed to start new chat: ${err.message}`, "error");
+    }
+  }
+
+  if (el.chatHistorySelect) {
+    el.chatHistorySelect.addEventListener("change", (e) => {
+      const chosen = e.target.value;
+      if (chosen && chosen !== sessionId) loadSessionTurns(chosen);
+    });
+  }
+  if (el.newChatBtn) {
+    el.newChatBtn.addEventListener("click", startNewChat);
+  }
+
   el.chatForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const prompt = el.chatInput.value.trim();
@@ -383,6 +447,7 @@
       addMessage(data.response, "jarvis");
       addMeta(data.trajectory_id, data.provider, data.latency_ms);
       refreshStats();
+      refreshChatHistory();
     } catch (err) {
       pending.remove();
       addMessage(`Failed: ${err.message}`, "error");
@@ -1462,6 +1527,8 @@
       connectSocket();
       loadTrend();
       refreshStats();
+      refreshChatHistory();
+      if (reused) loadSessionTurns(sessionId);
       refreshMissions();
       renderScopeChips();
       loadMemory();
