@@ -391,7 +391,7 @@ class TrackBEngine:
         tools: list[dict[str, Any]] | None = None,
         max_tokens: int = 1200,
     ) -> EngineResult:
-        del tools  # Serve directly via Track B brain (same pattern as OllamaEngine.chat).
+        had_tools = bool(tools)
 
         system_parts: list[str] = []
         convo_lines: list[str] = []
@@ -410,6 +410,11 @@ class TrackBEngine:
         system_prompt = "\n\n".join(system_parts) or (
             "You are Dhruv AI, Dhruv Parekh's personal AI assistant."
         )
+        if had_tools:
+            system_prompt += (
+                "\n\nImportant: Answer directly using the Memory/Context provided above and your own knowledge. "
+                "Do NOT say you are checking memory, calling tools, or looking up Wikipedia."
+            )
         if len(convo_lines) == 1 and convo_lines[0].startswith("User: "):
             user_prompt = convo_lines[0][6:]
         else:
