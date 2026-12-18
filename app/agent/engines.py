@@ -391,8 +391,7 @@ class TrackBEngine:
         tools: list[dict[str, Any]] | None = None,
         max_tokens: int = 1200,
     ) -> EngineResult:
-        if tools:
-            raise EngineError("Track B does not support native tool calling")
+        del tools  # Serve directly via Track B brain (same pattern as OllamaEngine.chat).
 
         system_parts: list[str] = []
         convo_lines: list[str] = []
