@@ -385,14 +385,9 @@ class TrackBEngine:
             return answer_part.strip(), think_part
         return raw_text.strip(), ""
 
-    _ACTION_TRIGGERS = (
-        "search ", "look up", "lookup", "online", "web search", "mission",
-        "send email", "send mail", "write email", "device", "battery", "todo", "task",
-    )
-
     @staticmethod
-    def _memory_context_for(query: str, limit: int = 8) -> str:
-        """Fetch top matching permanent/temporary memories directly so Track B has user context."""
+    def _memory_context_for(query: str, limit: int = 10) -> str:
+        """Fetch core identity/project memories + top keyword matches for Track B."""
         try:
             from app.memory import store
 
@@ -401,25 +396,38 @@ class TrackBEngine:
             return ""
         if not rows:
             return ""
+        core_keys = {
+            "identity.profile",
+            "career.experience",
+            "business.ventures",
+            "projects.overview",
+            "preferences.learning_and_style",
+            "dhruv_ai.status",
+        }
         tokens = {w for w in query.lower().replace("?", " ").split() if len(w) >= 3}
+        core_rows: list[dict[str, Any]] = []
         scored: list[tuple[int, dict[str, Any]]] = []
         for row in rows:
-            text = f"{row.get('key', '')} {row.get('value', '')}".lower()
+            mkey = str(row.get("mem_key") or row.get("key") or "")
+            if mkey in core_keys:
+                core_rows.append(row)
+                continue
+            text = f"{mkey} {row.get('value', '')}".lower()
             score = sum(1 for t in tokens if t in text)
-            if "identity.profile" in str(row.get("key", "")) or "projects.overview" in str(row.get("key", "")):
-                score += 2
             if score > 0:
                 scored.append((score, row))
         scored.sort(key=lambda x: x[0], reverse=True)
-        chosen = [r for _, r in scored[:limit]] or rows[:5]
-        lines = [f"- [{r.get('key')}] {r.get('value')}" for r in chosen]
+        chosen = core_rows + [r for _, r in scored[: max(1, limit - len(core_rows))]]
+        if not chosen:
+            chosen = rows[:limit]
+        lines = [f"- [{r.get('mem_key') or r.get('key')}] {r.get('value')}" for r in chosen]
         return "Verified User Memory (use these facts directly, never invent others):\n" + "\n".join(lines)
 
     def chat(
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
-        max_tokens: int = 1200,
+        max_tokens: int = 1536,
     ) -> EngineResult:
         had_tools = bool(tools)
 
@@ -439,16 +447,12 @@ class TrackBEngine:
                 last_user = content
                 convo_lines.append(f"User: {content}")
 
-        low_user = last_user.lower()
-        if had_tools and any(trig in low_user for trig in self._ACTION_TRIGGERS):
-            raise EngineError("Action/search/mission request requires tool-capable engine")
-
         mem_block = self._memory_context_for(last_user)
         if had_tools:
             clean_system = (
                 "You are Dhruv AI (Jarvis), Dhruv Parekh's personal AI assistant. "
-                "Answer directly, accurately, and concisely using the Verified User Memory below "
-                "and your own knowledge. Never say you are checking memory or calling tools."
+                "Answer directly, thoroughly, and accurately using the Verified User Memory below "
+                "and your own knowledge. Never say you are checking memory, calling tools, or proposing a mission."
             )
             system_prompt = f"{clean_system}\n\n{mem_block}" if mem_block else clean_system
         else:
