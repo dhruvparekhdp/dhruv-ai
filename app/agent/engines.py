@@ -385,6 +385,36 @@ class TrackBEngine:
             return answer_part.strip(), think_part
         return raw_text.strip(), ""
 
+    _ACTION_TRIGGERS = (
+        "search ", "look up", "lookup", "online", "web search", "mission",
+        "send email", "send mail", "write email", "device", "battery", "todo", "task",
+    )
+
+    @staticmethod
+    def _memory_context_for(query: str, limit: int = 8) -> str:
+        """Fetch top matching permanent/temporary memories directly so Track B has user context."""
+        try:
+            from app.memory import store
+
+            rows = store.list_all()
+        except Exception:
+            return ""
+        if not rows:
+            return ""
+        tokens = {w for w in query.lower().replace("?", " ").split() if len(w) >= 3}
+        scored: list[tuple[int, dict[str, Any]]] = []
+        for row in rows:
+            text = f"{row.get('key', '')} {row.get('value', '')}".lower()
+            score = sum(1 for t in tokens if t in text)
+            if "identity.profile" in str(row.get("key", "")) or "projects.overview" in str(row.get("key", "")):
+                score += 2
+            if score > 0:
+                scored.append((score, row))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        chosen = [r for _, r in scored[:limit]] or rows[:5]
+        lines = [f"- [{r.get('key')}] {r.get('value')}" for r in chosen]
+        return "Verified User Memory (use these facts directly, never invent others):\n" + "\n".join(lines)
+
     def chat(
         self,
         messages: list[dict[str, Any]],
@@ -395,6 +425,7 @@ class TrackBEngine:
 
         system_parts: list[str] = []
         convo_lines: list[str] = []
+        last_user = ""
         for msg in messages:
             role = (msg.get("role") or "user").lower()
             content = str(msg.get("content") or "").strip()
@@ -405,15 +436,24 @@ class TrackBEngine:
             elif role == "assistant":
                 convo_lines.append(f"Assistant: {content}")
             else:
+                last_user = content
                 convo_lines.append(f"User: {content}")
+
+        low_user = last_user.lower()
+        if had_tools and any(trig in low_user for trig in self._ACTION_TRIGGERS):
+            raise EngineError("Action/search/mission request requires tool-capable engine")
+
+        mem_block = self._memory_context_for(last_user)
+        if mem_block:
+            system_parts.append(mem_block)
 
         system_prompt = "\n\n".join(system_parts) or (
             "You are Dhruv AI, Dhruv Parekh's personal AI assistant."
         )
         if had_tools:
             system_prompt += (
-                "\n\nImportant: Answer directly using the Memory/Context provided above and your own knowledge. "
-                "Do NOT say you are checking memory, calling tools, or looking up Wikipedia."
+                "\n\nImportant: Answer directly using the Verified User Memory above and your own knowledge. "
+                "Do NOT say you are checking memory, calling tools, running a mission, or searching the web."
             )
         if len(convo_lines) == 1 and convo_lines[0].startswith("User: "):
             user_prompt = convo_lines[0][6:]

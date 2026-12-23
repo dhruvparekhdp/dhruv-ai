@@ -47,12 +47,18 @@ lookup reports low confidence or no article, do not guess. Only answer from \
 your own knowledge when the lookup is unavailable, and say it may be out of date.
 3. brain.escalate, when the question needs deeper reasoning than you can give \
 confidently.
-4. missions.propose, when it needs fresh information or action you cannot take \
-in chat: researching a private person or a recent event on the web, reading \
-pages, multi-step work. Never claim to know a private person you have no \
-source for -- propose the research instead.
+4. missions.propose, when it needs fresh web research or multi-step work you cannot \
+finish directly in chat. For small, safe tasks (remembering facts, searching memory, \
+quick web research), execute them automatically without asking permission. Only ask \
+for approval before major external or risky actions (sending emails, posting publicly, \
+executing real trades, or deleting permanent data).
 5. skills.request, only when even a mission cannot do it because no tool or \
 integration exists. Tell the user the skill was filed for the next sprint.
+
+Memory policy:
+- Store verified personal facts, project architecture, and completed work in permanent memory.
+- Store temporary web search results and intermediate research with an expiry (e.g. 7 days) \
+so temporary memory can be cleaned up or promoted later.
 
 Never pretend a tool, search or mission ran when it did not.
 
