@@ -444,16 +444,18 @@ class TrackBEngine:
             raise EngineError("Action/search/mission request requires tool-capable engine")
 
         mem_block = self._memory_context_for(last_user)
-        if mem_block:
-            system_parts.append(mem_block)
-
-        system_prompt = "\n\n".join(system_parts) or (
-            "You are Dhruv AI, Dhruv Parekh's personal AI assistant."
-        )
         if had_tools:
-            system_prompt += (
-                "\n\nImportant: Answer directly using the Verified User Memory above and your own knowledge. "
-                "Do NOT say you are checking memory, calling tools, running a mission, or searching the web."
+            clean_system = (
+                "You are Dhruv AI (Jarvis), Dhruv Parekh's personal AI assistant. "
+                "Answer directly, accurately, and concisely using the Verified User Memory below "
+                "and your own knowledge. Never say you are checking memory or calling tools."
+            )
+            system_prompt = f"{clean_system}\n\n{mem_block}" if mem_block else clean_system
+        else:
+            if mem_block:
+                system_parts.append(mem_block)
+            system_prompt = "\n\n".join(system_parts) or (
+                "You are Dhruv AI, Dhruv Parekh's personal AI assistant."
             )
         if len(convo_lines) == 1 and convo_lines[0].startswith("User: "):
             user_prompt = convo_lines[0][6:]
