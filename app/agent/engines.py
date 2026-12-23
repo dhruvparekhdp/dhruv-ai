@@ -451,13 +451,11 @@ class TrackBEngine:
         if had_tools:
             clean_system = (
                 "You are Dhruv AI (Jarvis), Dhruv Parekh's personal AI assistant. "
-                "Answer directly, thoroughly, and accurately using the Verified User Memory below "
+                "Answer directly, thoroughly, and accurately using the Verified User Memory "
                 "and your own knowledge. Never say you are checking memory, calling tools, or proposing a mission."
             )
-            system_prompt = f"{clean_system}\n\n{mem_block}" if mem_block else clean_system
+            system_prompt = clean_system
         else:
-            if mem_block:
-                system_parts.append(mem_block)
             system_prompt = "\n\n".join(system_parts) or (
                 "You are Dhruv AI, Dhruv Parekh's personal AI assistant."
             )
@@ -465,8 +463,10 @@ class TrackBEngine:
             user_prompt = convo_lines[0][6:]
         else:
             user_prompt = "\n".join(convo_lines[-10:])
+        if mem_block:
+            user_prompt = f"{mem_block}\n\nQuestion: {user_prompt}"
 
-        bounded_tokens = max(64, min(int(max_tokens), 1536))
+        bounded_tokens = max(64, min(int(max_tokens), 768))
         try:
             res = self._get_client().predict(
                 prompt=user_prompt,
