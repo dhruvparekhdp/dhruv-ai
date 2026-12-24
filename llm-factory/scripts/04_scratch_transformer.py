@@ -53,20 +53,39 @@ def apply_rope(x: torch.Tensor, freqs_cos: torch.Tensor, freqs_sin: torch.Tensor
 
 
 class CausalSelfAttention(nn.Module):
-    def __init__(self, dim: int, n_heads: int) -> None:
+    def __init__(
+        self,
+        dim: int,
+        n_heads: int,
+        n_kv_heads: int | None = None,
+        qk_norm: bool = False,
+    ) -> None:
         super().__init__()
         self.n_heads = n_heads
+        self.n_kv_heads = n_kv_heads or n_heads
+        assert n_heads % self.n_kv_heads == 0, "n_heads must be divisible by n_kv_heads"
+        self.n_rep = n_heads // self.n_kv_heads
         self.head_dim = dim // n_heads
         self.wq = nn.Linear(dim, dim, bias=False)
-        self.wk = nn.Linear(dim, dim, bias=False)
-        self.wv = nn.Linear(dim, dim, bias=False)
+        self.wk = nn.Linear(dim, self.n_kv_heads * self.head_dim, bias=False)
+        self.wv = nn.Linear(dim, self.n_kv_heads * self.head_dim, bias=False)
         self.wo = nn.Linear(dim, dim, bias=False)
+        self.q_norm = RMSNorm(self.head_dim) if qk_norm else None
+        self.k_norm = RMSNorm(self.head_dim) if qk_norm else None
 
     def forward(self, x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
         bsz, seq_len, channels = x.shape
-        q = apply_rope(self.wq(x).view(bsz, seq_len, self.n_heads, self.head_dim), cos, sin).transpose(1, 2)
-        k = apply_rope(self.wk(x).view(bsz, seq_len, self.n_heads, self.head_dim), cos, sin).transpose(1, 2)
-        v = self.wv(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
+        q = self.wq(x).view(bsz, seq_len, self.n_heads, self.head_dim)
+        k = self.wk(x).view(bsz, seq_len, self.n_kv_heads, self.head_dim)
+        v = self.wv(x).view(bsz, seq_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
+        if self.q_norm is not None and self.k_norm is not None:
+            q = self.q_norm(q)
+            k = self.k_norm(k)
+        q = apply_rope(q, cos, sin).transpose(1, 2)
+        k = apply_rope(k, cos, sin).transpose(1, 2)
+        if self.n_rep > 1:
+            k = k.repeat_interleave(self.n_rep, dim=1)
+            v = v.repeat_interleave(self.n_rep, dim=1)
         out = fn.scaled_dot_product_attention(q, k, v, is_causal=True)
         return self.wo(out.transpose(1, 2).contiguous().view(bsz, seq_len, channels))
 
@@ -83,10 +102,17 @@ class SwiGLUFeedForward(nn.Module):
 
 
 class TransformerBlock(nn.Module):
-    def __init__(self, dim: int, n_heads: int, hidden_dim: int) -> None:
+    def __init__(
+        self,
+        dim: int,
+        n_heads: int,
+        hidden_dim: int,
+        n_kv_heads: int | None = None,
+        qk_norm: bool = False,
+    ) -> None:
         super().__init__()
         self.norm1 = RMSNorm(dim)
-        self.attn = CausalSelfAttention(dim, n_heads)
+        self.attn = CausalSelfAttention(dim, n_heads, n_kv_heads=n_kv_heads, qk_norm=qk_norm)
         self.norm2 = RMSNorm(dim)
         self.ffn = SwiGLUFeedForward(dim, hidden_dim)
 
@@ -105,6 +131,9 @@ class DhruvScratchLLM(nn.Module):
         max_seq_len: int = 1024,
         hidden_dim: int | None = None,
         grad_checkpoint: bool = False,
+        n_kv_heads: int | None = None,
+        qk_norm: bool = False,
+        rope_theta: float = 10000.0,
     ) -> None:
         super().__init__()
         self.max_seq_len = max_seq_len
@@ -112,14 +141,17 @@ class DhruvScratchLLM(nn.Module):
         ffn_dim = hidden_dim if hidden_dim and hidden_dim > 0 else int(dim * 2.7)
         self.tok_emb = nn.Embedding(vocab_size, dim)
         self.layers = nn.ModuleList(
-            [TransformerBlock(dim, n_heads, hidden_dim=ffn_dim) for _ in range(n_layers)]
+            [
+                TransformerBlock(dim, n_heads, hidden_dim=ffn_dim, n_kv_heads=n_kv_heads, qk_norm=qk_norm)
+                for _ in range(n_layers)
+            ]
         )
         self.norm = RMSNorm(dim)
         self.lm_head = nn.Linear(dim, vocab_size, bias=False)
         self.lm_head.weight = self.tok_emb.weight  # Weight tying
 
         head_dim = dim // n_heads
-        inv_freq = 1.0 / (10000.0 ** (torch.arange(0, head_dim, 2).float() / head_dim))
+        inv_freq = 1.0 / (rope_theta ** (torch.arange(0, head_dim, 2).float() / head_dim))
         t = torch.arange(max_seq_len).float()
         freqs = torch.outer(t, inv_freq)
         self.register_buffer("freqs_cos", freqs.cos(), persistent=False)

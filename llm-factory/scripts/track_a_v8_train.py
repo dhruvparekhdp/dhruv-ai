@@ -161,12 +161,15 @@ def main(argv: list[str] | None = None) -> int:
     tok = train_track_a_tokenizer(tok_corpus, tok_path, vocab_size=args.vocab_size)
     proc = PromptProcessor()
 
-    # 3. Init ~85M DhruvScratchLLM
+    # 3. Init ~85M DhruvScratchLLM with Qwen3 upgrades (GQA + QK-Norm + RoPE theta=100K)
     model = scratch_mod.DhruvScratchLLM(
         vocab_size=tok.get_vocab_size(),
         dim=args.dim,
         n_layers=args.n_layers,
         n_heads=args.n_heads,
+        n_kv_heads=2,
+        qk_norm=True,
+        rope_theta=100000.0,
         hidden_dim=args.hidden_dim,
         max_seq_len=max(512, args.seq_len),
     ).to(device)
