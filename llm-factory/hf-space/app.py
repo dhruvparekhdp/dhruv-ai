@@ -1,4 +1,4 @@
-"""Private ZeroGPU Gradio + MCP Space for Dhruv's One-Man AI Company."""
+"""Private Gradio + MCP Space for Dhruv's One-Man AI Company (supports HF CPU GGUF + ZeroGPU)."""
 
 from __future__ import annotations
 
@@ -6,11 +6,11 @@ import os
 import time
 
 import gradio as gr
-import spaces  # Must be imported before torch / transformers
 import torch
-from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
-MODEL_ID = os.environ.get("MODEL_ID", "Qwen/Qwen3-8B")
+MODEL_ID = os.environ.get("MODEL_ID", "dhruvdp/dhruv-ai-qwen35-9b")
+GGUF_REPO_ID = os.environ.get("GGUF_REPO_ID", "")
+GGUF_FILENAME = os.environ.get("GGUF_FILENAME", "")
 HF_TOKEN = os.environ.get("HF_TOKEN") or None
 
 DEFAULT_SYSTEM_PROMPT = (
@@ -19,91 +19,127 @@ DEFAULT_SYSTEM_PROMPT = (
     "Be concise, verify constraints, and never fabricate values."
 )
 
-bnb_config = BitsAndBytesConfig(
-    load_in_4bit=True,
-    bnb_4bit_quant_type="nf4",
-    bnb_4bit_use_double_quant=True,
-    bnb_4bit_compute_dtype=torch.bfloat16,
-)
+USE_GGUF = bool(GGUF_REPO_ID) or not torch.cuda.is_available()
 
-cfg = AutoConfig.from_pretrained(MODEL_ID, token=HF_TOKEN)
-archs = " ".join(getattr(cfg, "architectures", None) or [])
-model_cls = AutoModelForCausalLM
-if getattr(cfg, "model_type", "") == "qwen3_5" or "ConditionalGeneration" in archs:
-    try:
-        from transformers import AutoModelForImageTextToText
+if USE_GGUF:
+    from huggingface_hub import HfApi, hf_hub_download
+    from llama_cpp import Llama
 
-        model_cls = AutoModelForImageTextToText
-    except ImportError:
-        pass
+    repo = GGUF_REPO_ID or (MODEL_ID if MODEL_ID.endswith("-GGUF") else f"{MODEL_ID}-GGUF")
+    fname = GGUF_FILENAME
+    if not fname:
+        files = HfApi(token=HF_TOKEN).list_repo_files(repo, token=HF_TOKEN)
+        ggufs = [f for f in files if f.lower().endswith(".gguf")]
+        q4s = [f for f in ggufs if "q4_k_m" in f.lower()]
+        fname = q4s[0] if q4s else ggufs[0]
 
-tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, token=HF_TOKEN)
-model = model_cls.from_pretrained(
-    MODEL_ID,
-    quantization_config=bnb_config,
-    device_map="cuda",
-    dtype=torch.bfloat16,
-    token=HF_TOKEN,
-).eval()
+    gguf_path = hf_hub_download(repo_id=repo, filename=fname, token=HF_TOKEN)
+    llm = Llama(
+        model_path=gguf_path,
+        n_ctx=2048,
+        n_threads=max(2, (os.cpu_count() or 2)),
+        verbose=False,
+    )
+    ACTIVE_MODEL_LABEL = f"{repo}/{fname} (CPU GGUF)"
 
-
-@spaces.GPU(duration=90)
-def generate_reply(
-    prompt: str,
-    system_prompt: str = DEFAULT_SYSTEM_PROMPT,
-    enable_thinking: bool = True,
-    max_new_tokens: int = 768,
-    temperature: float = 0.3,
-) -> tuple[str, str]:
-    """Generate a response from Dhruv's AI Brain with optional <think> reasoning.
-
-    Args:
-        prompt: User request or engineering/trading prompt.
-        system_prompt: System instructions guiding model behavior.
-        enable_thinking: Whether Qwen3 thinking mode (<think>...</think>) is enabled.
-        max_new_tokens: Maximum tokens to generate.
-        temperature: Sampling temperature (0.0 for deterministic output).
-
-    Returns:
-        Tuple of (generated_reply, latency_status).
-    """
-    t0 = time.perf_counter()
-    messages = [
-        {"role": "system", "content": system_prompt.strip() or DEFAULT_SYSTEM_PROMPT},
-        {"role": "user", "content": prompt.strip()},
-    ]
-    template_kwargs: dict[str, object] = {
-        "tokenize": False,
-        "add_generation_prompt": True,
-    }
-    try:
-        text = tokenizer.apply_chat_template(
-            messages,
-            enable_thinking=enable_thinking,
-            **template_kwargs,
+    def generate_reply(
+        prompt: str,
+        system_prompt: str = DEFAULT_SYSTEM_PROMPT,
+        enable_thinking: bool = True,
+        max_new_tokens: int = 512,
+        temperature: float = 0.3,
+    ) -> tuple[str, str]:
+        t0 = time.perf_counter()
+        sys_txt = system_prompt.strip() or DEFAULT_SYSTEM_PROMPT
+        if not enable_thinking:
+            sys_txt += "\n/no_think"
+        out = llm.create_chat_completion(
+            messages=[
+                {"role": "system", "content": sys_txt},
+                {"role": "user", "content": prompt.strip()},
+            ],
+            max_tokens=int(max_new_tokens),
+            temperature=float(temperature),
+            top_p=0.9,
         )
-    except TypeError:
-        text = tokenizer.apply_chat_template(messages, **template_kwargs)
+        msg = out["choices"][0]["message"]["content"] or ""
+        usage = out.get("usage") or {}
+        elapsed = time.perf_counter() - t0
+        status = (
+            f"Model: `{ACTIVE_MODEL_LABEL}` | Latency: `{elapsed:.2f}s` | "
+            f"New tokens: `{usage.get('completion_tokens', 0)}`"
+        )
+        return msg.strip(), status
 
-    inputs = tokenizer(text, return_tensors="pt").to("cuda")
-    do_sample = temperature > 0.0
-    gen_kwargs: dict[str, object] = {
-        "max_new_tokens": int(max_new_tokens),
-        "do_sample": do_sample,
-        "pad_token_id": tokenizer.eos_token_id,
-    }
-    if do_sample:
-        gen_kwargs["temperature"] = float(temperature)
-        gen_kwargs["top_p"] = 0.9
+else:
+    import spaces  # Must be imported before transformers on ZeroGPU
+    from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
-    with torch.no_grad():
-        output_ids = model.generate(**inputs, **gen_kwargs)
+    bnb_config = BitsAndBytesConfig(
+        load_in_4bit=True,
+        bnb_4bit_quant_type="nf4",
+        bnb_4bit_use_double_quant=True,
+        bnb_4bit_compute_dtype=torch.bfloat16,
+    )
+    cfg = AutoConfig.from_pretrained(MODEL_ID, token=HF_TOKEN)
+    archs = " ".join(getattr(cfg, "architectures", None) or [])
+    model_cls = AutoModelForCausalLM
+    if getattr(cfg, "model_type", "") == "qwen3_5" or "ConditionalGeneration" in archs:
+        try:
+            from transformers import AutoModelForImageTextToText
 
-    new_tokens = output_ids[0][inputs["input_ids"].shape[1] :]
-    reply = tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
-    elapsed = time.perf_counter() - t0
-    status = f"Model: `{MODEL_ID}` | Latency: `{elapsed:.2f}s` | New tokens: `{len(new_tokens)}`"
-    return reply, status
+            model_cls = AutoModelForImageTextToText
+        except ImportError:
+            pass
+
+    tokenizer = AutoTokenizer.from_pretrained(MODEL_ID, token=HF_TOKEN)
+    model = model_cls.from_pretrained(
+        MODEL_ID,
+        quantization_config=bnb_config,
+        device_map="cuda",
+        dtype=torch.bfloat16,
+        token=HF_TOKEN,
+    ).eval()
+    ACTIVE_MODEL_LABEL = MODEL_ID
+
+    @spaces.GPU(duration=90)
+    def generate_reply(
+        prompt: str,
+        system_prompt: str = DEFAULT_SYSTEM_PROMPT,
+        enable_thinking: bool = True,
+        max_new_tokens: int = 768,
+        temperature: float = 0.3,
+    ) -> tuple[str, str]:
+        t0 = time.perf_counter()
+        messages = [
+            {"role": "system", "content": system_prompt.strip() or DEFAULT_SYSTEM_PROMPT},
+            {"role": "user", "content": prompt.strip()},
+        ]
+        template_kwargs: dict[str, object] = {"tokenize": False, "add_generation_prompt": True}
+        try:
+            text = tokenizer.apply_chat_template(messages, enable_thinking=enable_thinking, **template_kwargs)
+        except TypeError:
+            text = tokenizer.apply_chat_template(messages, **template_kwargs)
+
+        inputs = tokenizer(text, return_tensors="pt").to("cuda")
+        do_sample = temperature > 0.0
+        gen_kwargs: dict[str, object] = {
+            "max_new_tokens": int(max_new_tokens),
+            "do_sample": do_sample,
+            "pad_token_id": tokenizer.eos_token_id,
+        }
+        if do_sample:
+            gen_kwargs["temperature"] = float(temperature)
+            gen_kwargs["top_p"] = 0.9
+
+        with torch.no_grad():
+            output_ids = model.generate(**inputs, **gen_kwargs)
+
+        new_tokens = output_ids[0][inputs["input_ids"].shape[1] :]
+        reply = tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
+        elapsed = time.perf_counter() - t0
+        status = f"Model: `{ACTIVE_MODEL_LABEL}` | Latency: `{elapsed:.2f}s` | New tokens: `{len(new_tokens)}`"
+        return reply, status
 
 
 CSS = """
@@ -113,8 +149,7 @@ CSS = """
 
 with gr.Blocks(theme=gr.themes.Citrus(), css=CSS, elem_id="col-container") as demo:
     gr.Markdown(
-        f"# Dhruv AI Brain\nPrivate ZeroGPU workspace powered by **`{MODEL_ID}`** "
-        "(swap `MODEL_ID` in Space Variables once Qwen3.5-9B Stage 3 weights are pushed)."
+        f"# Dhruv AI Brain\nPrivate workspace powered by **`{ACTIVE_MODEL_LABEL}`**."
     )
     with gr.Row():
         prompt_box = gr.Textbox(
@@ -132,7 +167,7 @@ with gr.Blocks(theme=gr.themes.Citrus(), css=CSS, elem_id="col-container") as de
         system_box = gr.Textbox(label="System Prompt", value=DEFAULT_SYSTEM_PROMPT, lines=3)
         with gr.Row():
             thinking_toggle = gr.Checkbox(label="Enable <think> Reasoning", value=True)
-            max_tokens_slider = gr.Slider(64, 2048, value=768, step=64, label="Max New Tokens")
+            max_tokens_slider = gr.Slider(64, 2048, value=512, step=64, label="Max New Tokens")
             temp_slider = gr.Slider(0.0, 1.0, value=0.3, step=0.05, label="Temperature")
 
     run_btn.click(
@@ -140,25 +175,6 @@ with gr.Blocks(theme=gr.themes.Citrus(), css=CSS, elem_id="col-container") as de
         inputs=[prompt_box, system_box, thinking_toggle, max_tokens_slider, temp_slider],
         outputs=[output_box, status_box],
         api_name="generate",
-    )
-
-    gr.Examples(
-        examples=[
-            [
-                "Write a Python 3.12 guard function for NSE MIS trades that vetoes orders "
-                "if kill_switch is True or daily loss exceeds max_drawdown."
-            ],
-            [
-                "Explain why a 2:1 reward-to-risk cost-floor check and order-book wall veto "
-                "protect 4h crypto swing entries."
-            ],
-            ["Draft a short Hinglish LinkedIn + WhatsApp funnel hook for an AI automation audit."],
-        ],
-        inputs=[prompt_box],
-        outputs=[output_box, status_box],
-        fn=generate_reply,
-        cache_examples=True,
-        cache_mode="lazy",
     )
 
 
