@@ -78,7 +78,7 @@ def main() -> None:
         per_device_train_batch_size=1,
         per_device_eval_batch_size=1,
         gradient_accumulation_steps=8,
-        warmup_ratio=0.06,
+        warmup_steps=15,
         num_train_epochs=1,
         learning_rate=1.8e-4,
         fp16=not is_bfloat16_supported(),

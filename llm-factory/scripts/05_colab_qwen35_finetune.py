@@ -215,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
         "per_device_train_batch_size": args.batch_size,
         "per_device_eval_batch_size": args.batch_size,
         "gradient_accumulation_steps": args.grad_accum,
-        "warmup_ratio": 0.06,
+        "warmup_steps": 15,
         "num_train_epochs": args.epochs,
         "learning_rate": args.lr,
         "fp16": not is_bfloat16_supported(),
