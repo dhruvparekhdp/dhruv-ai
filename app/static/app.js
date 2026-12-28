@@ -26,6 +26,7 @@
     moodScale: $("mood-scale"), moodNote: $("mood-note"), moodSubmit: $("mood-submit"),
     moodTrend: $("mood-trend"), trendBars: $("trend-bars"), trendAvg: $("trend-avg"),
     messages: $("messages"), chatForm: $("chat-form"), chatInput: $("chat-input"),
+    micBtn: $("mic-btn"), autoSpeak: $("auto-speak"),
     chatHistorySelect: $("chat-history-select"), newChatBtn: $("new-chat-btn"),
     logsToggle: $("logs-toggle"), logsPanel: $("logs-panel"), logs: $("logs"),
     logoutBtn: $("logout-btn"),
@@ -434,6 +435,39 @@
     el.newChatBtn.addEventListener("click", startNewChat);
   }
 
+  function speakText(text) {
+    if (!("speechSynthesis" in window) || !text) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text).slice(0, 600));
+    u.lang = "en-IN";
+    window.speechSynthesis.speak(u);
+  }
+
+  if (el.micBtn) {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      el.micBtn.title = "Speech recognition unavailable in this browser";
+    } else {
+      const rec = new SpeechRec();
+      rec.lang = "en-IN";
+      rec.interimResults = false;
+      el.micBtn.addEventListener("click", () => {
+        el.micBtn.textContent = "⏺";
+        rec.start();
+      });
+      rec.onresult = (ev) => {
+        const heard = ev.results?.[0]?.[0]?.transcript || "";
+        el.micBtn.textContent = "🎤";
+        if (heard) {
+          el.chatInput.value = heard;
+          el.chatForm.requestSubmit();
+        }
+      };
+      rec.onerror = () => { el.micBtn.textContent = "🎤"; };
+      rec.onend = () => { el.micBtn.textContent = "🎤"; };
+    }
+  }
+
   el.chatForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const prompt = el.chatInput.value.trim();
@@ -449,6 +483,7 @@
       pending.remove();
       addMessage(data.response, "jarvis");
       addMeta(data.trajectory_id, data.provider, data.latency_ms);
+      if (el.autoSpeak?.checked) speakText(data.response);
       refreshStats();
       refreshChatHistory();
     } catch (err) {
@@ -625,6 +660,7 @@
     $("dev-detail-summary").textContent = `${workspace.workspace_id} · mission ${workspace.mission_id} · task ${workspace.task_id} · ${workspace.source_revision || "repository not imported"}`;
     const actions = $("dev-workspace-actions");
     actions.replaceChildren();
+    refreshDevGrants(workspace.workspace_id);
     const action = (label, fn, primary = false) => {
       const button = document.createElement("button");
       button.type = "button"; button.className = primary ? "primary" : "ghost"; button.textContent = label;
@@ -644,6 +680,55 @@
     action("Grant build/test", () => show(post("/grants", { category: "build_test" }), "grant"));
     action("Run Python compile", () => show(post("/checks", { profile: "python-compile", network: false }), "check"), true);
     $("dev-workspace-output").textContent = "Actions are recorded in the workspace. Import and check actions can refuse when a required grant or sandbox runtime is missing.";
+  }
+
+  async function refreshDevGrants(workspaceId) {
+    const root = $("dev-workspace-grants");
+    if (!root) return;
+    root.replaceChildren(emptyState("Loading task-scoped grants…"));
+    try {
+      const data = await api(`/api/v1/project-workspaces/${encodeURIComponent(workspaceId)}/grants`);
+      const grants = data.grants || [];
+      root.replaceChildren();
+      if (!grants.length) {
+        root.appendChild(emptyState("No task-scoped grants have been created."));
+        return;
+      }
+      grants.forEach((grant) => {
+        const row = document.createElement("article");
+        row.className = "module-row";
+        const detail = document.createElement("div");
+        detail.className = "module-row-copy";
+        const title = document.createElement("strong");
+        title.textContent = grant.category;
+        const expiry = Date.parse(grant.expires_at);
+        const active = grant.revoked !== "yes" && Number.isFinite(expiry) && expiry > Date.now();
+        const status = document.createElement("small");
+        status.textContent = `${active ? "ACTIVE" : grant.revoked === "yes" ? "REVOKED" : "EXPIRED"} · expires ${grant.expires_at}`;
+        detail.append(title, status);
+        row.appendChild(detail);
+        if (active) {
+          const revoke = document.createElement("button");
+          revoke.type = "button";
+          revoke.className = "ghost";
+          revoke.textContent = "Revoke";
+          revoke.addEventListener("click", async () => {
+            revoke.disabled = true;
+            try {
+              await api(`/api/v1/project-workspaces/${encodeURIComponent(workspaceId)}/grants/${encodeURIComponent(grant.grant_id)}/revoke`, { method: "POST" });
+              await refreshDevGrants(workspaceId);
+            } catch (error) {
+              revoke.disabled = false;
+              $("dev-workspace-output").textContent = error.message;
+            }
+          });
+          row.appendChild(revoke);
+        }
+        root.appendChild(row);
+      });
+    } catch (error) {
+      root.replaceChildren(emptyState(`Grant state unavailable: ${error.message}`));
+    }
   }
 
   $("dev-mission").addEventListener("change", loadDevMissionTasks);
@@ -932,16 +1017,25 @@
       if (!active) {
         renderAgencyRows($("agency-client-list"), [], "name", "website", "Choose or create a brand first.");
         renderAgencyRows($("agency-content-list"), [], "title", "body", "Choose or create a brand first.");
+        renderAgencyRows($("agency-project-list"), [], "name", "description", "Choose or create a brand first.");
+        renderAgencyRows($("agency-lead-list"), [], "title", "stage", "Choose or create a brand first.");
+        renderAgencyRows($("agency-campaign-list"), [], "name", "objective", "Choose or create a brand first.");
         agencyStatus.textContent = "Create a brand workspace to begin.";
         return;
       }
-      const [clients, content] = await Promise.all([
+      const [clients, content, projects, leads, campaigns] = await Promise.all([
         api(`/api/agency/clients?brand_id=${encodeURIComponent(active)}`),
         api(`/api/agency/content/items?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/projects?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/leads?brand_id=${encodeURIComponent(active)}`),
+        api(`/api/agency/campaigns?brand_id=${encodeURIComponent(active)}`),
       ]);
       renderAgencyRows($("agency-client-list"), clients.clients || [], "name", "website", "No clients in this workspace yet.");
       renderAgencyRows($("agency-content-list"), content.items || [], "title", "body", "No content drafts in this workspace yet.");
-      agencyStatus.textContent = `Loaded ${brands.length} brand${brands.length === 1 ? "" : "s"}; ${clients.count} clients and ${content.count} drafts in the selected workspace.`;
+      renderAgencyRows($("agency-project-list"), projects.projects || [], "name", "description", "No projects in this workspace yet.");
+      renderAgencyRows($("agency-lead-list"), leads.leads || [], "title", "stage", "No leads in this workspace yet.");
+      renderAgencyRows($("agency-campaign-list"), campaigns.campaigns || [], "name", "objective", "No campaigns in this workspace yet.");
+      agencyStatus.textContent = `Loaded ${brands.length} brand${brands.length === 1 ? "" : "s"}; ${clients.count} clients, ${content.count} drafts, ${(projects.projects || []).length} projects, ${(leads.leads || []).length} leads, and ${(campaigns.campaigns || []).length} campaigns in the selected workspace.`;
     } catch (error) {
       agencyStatus.textContent = `Agency workspace unavailable: ${error.message}`;
     }
