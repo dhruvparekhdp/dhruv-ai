@@ -534,7 +534,7 @@ class TrackBEngine:
         if context_parts:
             user_prompt = "\n\n".join(context_parts) + f"\n\nQuestion: {user_prompt}"
 
-        bounded_tokens = max(64, min(int(max_tokens), 768))
+        bounded_tokens = max(64, min(int(max_tokens), 1200))
         try:
             res = self._get_client().predict(
                 prompt=user_prompt,
