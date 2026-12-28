@@ -60,6 +60,7 @@
     overview: ["COMMAND CENTER", "Overview", "Your personal control plane, at a glance."],
     assistant: ["CONVERSATION", "Assistant", "Chat, check in, and rate each answer."],
     missions: ["ORCHESTRATION", "Missions", "Delegate bounded work and follow every task."],
+    development: ["ENGINEERING WORKSPACE", "Development studio", "Repositories, code workspaces, checks, and browser tools."],
     tasks: ["PERSONAL WORK", "Tasks & todos", "Keep commitments and the next action together."],
     memory: ["PERSONAL CONTEXT", "Memory", "Inspect, search, correct, and remove remembered facts."],
     approvals: ["HUMAN CONTROL", "Approvals", "Review any risky action before it runs."],
@@ -96,6 +97,7 @@
     if (updateHash) history.replaceState(null, "", `#${page}`);
     if (page === "approvals") refreshApprovals();
     if (page === "missions") refreshMissions();
+    if (page === "development") refreshDevelopment();
     if (page === "tasks") { refreshTasks(); loadTodos(); }
     if (page === "memory") loadMemory();
     if (page === "alerts") { refreshAlerts(); refreshAdapters(); }
@@ -439,7 +441,8 @@
 
     el.chatInput.value = "";
     addMessage(prompt, "user");
-    const pending = addMessage("…", "jarvis pending");
+    const pending = addMessage("Jarvis is thinking…", "jarvis pending");
+    document.body.classList.add("jarvis-thinking");
 
     try {
       const data = await api("/api/v1/command", { method: "POST", body: { session_id: sessionId, prompt } });
@@ -451,6 +454,8 @@
     } catch (err) {
       pending.remove();
       addMessage(`Failed: ${err.message}`, "error");
+    } finally {
+      document.body.classList.remove("jarvis-thinking");
     }
   });
 
@@ -508,6 +513,158 @@
   }
 
   let workshopId = "";
+
+  // ----------------------------------------------------- Development studio
+  let selectedDevWorkspace = "";
+  let devMissionRows = [];
+
+  function devStatus(text) {
+    $("dev-status").textContent = text;
+  }
+
+  async function loadDevMissionTasks() {
+    const missionSelect = $("dev-mission");
+    const taskSelect = $("dev-task");
+    const missionId = missionSelect.value;
+    taskSelect.replaceChildren(new Option(missionId ? "Loading tasks…" : "Choose a mission first…", ""));
+    taskSelect.disabled = true;
+    if (!missionId) return;
+    try {
+      const mission = await api(`/api/v1/missions/${encodeURIComponent(missionId)}`);
+      const tasks = mission.tasks || [];
+      taskSelect.replaceChildren(new Option(tasks.length ? "Choose a task…" : "This mission has no tasks", ""));
+      tasks.forEach((task) => {
+        const label = `${task.agent_id || "task"} · ${task.objective || task.task_id} · ${task.status}`;
+        taskSelect.add(new Option(label, task.task_id));
+      });
+      taskSelect.disabled = tasks.length === 0;
+    } catch (err) {
+      taskSelect.replaceChildren(new Option(`Could not load tasks: ${err.message}`, ""));
+    }
+  }
+
+  function renderDevWorkspace(workspace) {
+    const row = document.createElement("article");
+    row.className = "dev-workspace-row";
+    const copy = document.createElement("div");
+    copy.className = "module-row-copy";
+    const title = document.createElement("strong");
+    title.textContent = workspace.source_url || workspace.source_repo_id || `Task ${workspace.task_id}`;
+    const detail = document.createElement("small");
+    detail.textContent = `${workspace.state} · ${workspace.sandbox_runtime || "runtime unknown"} · ${workspace.task_branch || "no branch"}`;
+    copy.append(title, detail);
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "ghost";
+    open.textContent = "Open";
+    open.addEventListener("click", () => selectDevWorkspace(workspace));
+    row.append(copy, open);
+    return row;
+  }
+
+  function renderDevMetrics(workspaces) {
+    const root = $("dev-metrics");
+    root.replaceChildren();
+    const onlineRuntime = workspaces.filter((item) => item.sandbox_runtime && item.sandbox_runtime !== "UNCONFIGURED").length;
+    const items = [
+      ["WORKSPACES", String(workspaces.length)],
+      ["READY", String(workspaces.filter((item) => item.state === "READY").length)],
+      ["SANDBOX CONFIGURED", String(onlineRuntime)],
+      ["BROWSER", "NOT CONNECTED"],
+    ];
+    items.forEach(([label, value]) => {
+      const card = document.createElement("article");
+      card.className = "studio-metric";
+      const small = document.createElement("small"); small.textContent = label;
+      const strong = document.createElement("strong"); strong.textContent = value;
+      card.append(small, strong); root.appendChild(card);
+    });
+  }
+
+  async function refreshDevelopment() {
+    const list = $("dev-workspace-list");
+    if (!list) return;
+    list.replaceChildren(emptyState("Loading project workspaces…"));
+    try {
+      const [workspaceData, missionData] = await Promise.all([
+        api("/api/v1/project-workspaces?limit=100"),
+        api("/api/v1/missions?limit=100"),
+      ]);
+      const workspaces = workspaceData.workspaces || [];
+      devMissionRows = missionData.missions || [];
+      renderDevMetrics(workspaces);
+      $("dev-workspace-count").textContent = String(workspaces.length);
+      const missionSelect = $("dev-mission");
+      const currentMission = missionSelect.value;
+      missionSelect.replaceChildren(new Option("Choose a mission…", ""));
+      devMissionRows.forEach((mission) => {
+        missionSelect.add(new Option(`${mission.goal} · ${mission.status}`, mission.mission_id));
+      });
+      if (devMissionRows.some((item) => item.mission_id === currentMission)) missionSelect.value = currentMission;
+      else if (devMissionRows.length === 1) missionSelect.value = devMissionRows[0].mission_id;
+      if (missionSelect.value) await loadDevMissionTasks();
+      else {
+        $("dev-task").replaceChildren(new Option("Choose a mission first…", ""));
+        $("dev-task").disabled = true;
+      }
+      list.replaceChildren();
+      if (!workspaces.length) list.appendChild(emptyState("No project workspaces yet. Start one from a mission task above."));
+      workspaces.forEach((workspace) => list.appendChild(renderDevWorkspace(workspace)));
+      const browserStatus = $("dev-browser-status");
+      browserStatus.textContent = "WORKER NOT CONNECTED";
+      $("dev-browser-title").textContent = "No interactive browser worker is enrolled.";
+    } catch (err) {
+      list.replaceChildren(emptyState(`Development data unavailable: ${err.message}`));
+      renderDevMetrics([]);
+    }
+  }
+
+  function selectDevWorkspace(workspace) {
+    selectedDevWorkspace = workspace.workspace_id;
+    $("dev-selected-state").textContent = workspace.state;
+    $("dev-detail-summary").textContent = `${workspace.workspace_id} · mission ${workspace.mission_id} · task ${workspace.task_id} · ${workspace.source_revision || "repository not imported"}`;
+    const actions = $("dev-workspace-actions");
+    actions.replaceChildren();
+    const action = (label, fn, primary = false) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = primary ? "primary" : "ghost"; button.textContent = label;
+      button.addEventListener("click", fn); actions.appendChild(button);
+    };
+    const post = (suffix, body) => api(`/api/v1/project-workspaces/${encodeURIComponent(selectedDevWorkspace)}${suffix}`, { method: "POST", body });
+    const show = (promise, key) => promise.then((data) => {
+      $("dev-workspace-output").textContent = JSON.stringify(data[key] ?? data, null, 2);
+      refreshDevelopment();
+    }).catch((err) => { $("dev-workspace-output").textContent = err.message; });
+    action("Grant repo read", () => show(post("/grants", { category: "repository_read" }), "grant"));
+    if (workspace.source_url) {
+      action("Import repository", () => show(post("/intake", { local_path: "" }), "workspace"), true);
+    }
+    action("Inspect", () => show(api(`/api/v1/project-workspaces/${encodeURIComponent(selectedDevWorkspace)}/inspect`), "inspection"));
+    action("View diff", () => show(api(`/api/v1/project-workspaces/${encodeURIComponent(selectedDevWorkspace)}/diff`), "diff"));
+    action("Grant build/test", () => show(post("/grants", { category: "build_test" }), "grant"));
+    action("Run Python compile", () => show(post("/checks", { profile: "python-compile", network: false }), "check"), true);
+    $("dev-workspace-output").textContent = "Actions are recorded in the workspace. Import and check actions can refuse when a required grant or sandbox runtime is missing.";
+  }
+
+  $("dev-mission").addEventListener("change", loadDevMissionTasks);
+  $("dev-refresh").addEventListener("click", refreshDevelopment);
+  $("dev-workspace-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const missionId = $("dev-mission").value;
+    const taskId = $("dev-task").value;
+    if (!missionId || !taskId) { devStatus("Choose a mission and a task first."); return; }
+    try {
+      const created = await api("/api/v1/project-workspaces", { method: "POST", body: {
+        mission_id: missionId,
+        task_id: taskId,
+        source_url: $("dev-repo-url").value.trim(),
+      } });
+      selectedDevWorkspace = created.workspace.workspace_id;
+      devStatus(`Created ${selectedDevWorkspace}. Repository code has not been imported or executed.`);
+      await refreshDevelopment();
+      selectDevWorkspace(created.workspace);
+    } catch (err) { devStatus(`Could not create workspace: ${err.message}`); }
+  });
 
   function workshopNote(text) {
     el.workshopDetail.textContent = text;

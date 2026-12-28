@@ -7,7 +7,7 @@
   <meta name="description" content="Jarvis personal operations console." />
 
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261129" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261228" />
 
   <!-- iOS standalone / home-screen behaviour -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -33,12 +33,13 @@
 <div id="app" class="app hidden">
 
   <aside class="sidebar" aria-label="Main navigation">
-    <a class="brand" href="#overview" aria-label="Jarvis overview"><span class="brand-mark"><span></span></span><span><strong>JARVIS</strong><small>PERSONAL SYSTEMS</small></span></a>
+    <a class="brand" href="#overview" aria-label="Jarvis overview"><span class="brand-mark jarvis-core"><span></span></span><span><strong>JARVIS</strong><small>NEURAL OPERATIONS</small></span></a>
     <div class="nav-caption">COMMAND</div>
     <button class="nav-item active" data-page-target="overview"><span class="nav-icon">◈</span>Overview</button>
     <button class="nav-item" data-page-target="assistant"><span class="nav-icon">✳</span>Assistant</button>
     <div class="nav-caption">WORKSPACE</div>
     <button class="nav-item" data-page-target="missions"><span class="nav-icon">⌘</span>Missions <span id="mission-nav-count" class="nav-count"></span></button>
+    <button class="nav-item" data-page-target="development"><span class="nav-icon">⌁</span>Development studio</button>
     <button class="nav-item" data-page-target="tasks"><span class="nav-icon">☷</span>Tasks & todos</button>
     <button class="nav-item" data-page-target="memory"><span class="nav-icon">◉</span>Memory</button>
     <div class="nav-caption">OPERATIONS</div>
@@ -221,6 +222,29 @@
   <section class="card module-card" data-page="alerts" aria-labelledby="integrations-heading"><div class="card-title-row"><div><span class="eyebrow">CONNECTED SERVICES</span><h2 id="integrations-heading">Adapters & watchers</h2></div><span class="module-status">READ-ONLY STATUS</span></div><p class="hint">Adapter circuit state plus configured URL watchers. Watchers alert on health changes.</p><div id="adapter-list" class="module-list"><div class="empty-state">Loading integration health…</div></div><div class="watcher-note"><span class="status-pip"></span><span>Watchers are configured in <code>JARVIS_WATCHERS_JSON</code>. See the setup walkthrough.</span></div></section>
   <section class="card module-card" data-page="agents" aria-labelledby="agents-heading"><div class="card-title-row"><div><span class="eyebrow">DECLARATIVE ORCHESTRATION</span><h2 id="agents-heading">Agents & tools</h2></div><span class="module-status">LIVE REGISTRY</span></div><p class="hint">Agents are YAML definitions. Tool access is filtered by capability and risk.</p><div class="module-tabs"><button class="module-tab active" data-module-tab="agents">Agents</button><button class="module-tab" data-module-tab="tools">Tools</button></div><div id="agent-list" class="module-list"><div class="empty-state">Loading agent registry…</div></div><div id="tool-list" class="module-list hidden"></div></section>
   <section class="card module-card" data-page="agency" aria-labelledby="agency-heading"><div class="card-title-row"><div><span class="eyebrow">CLIENT WORKSPACE</span><h2 id="agency-heading">Agency studio</h2></div><span class="module-status">API CONNECTED</span></div><p class="hint">Manage brand workspaces, client records, and content drafts. Creating a draft does not send or publish anything.</p><div class="agency-toolbar"><label for="agency-brand-select">Workspace</label><select id="agency-brand-select" aria-label="Agency workspace"></select><button id="agency-refresh" class="ghost" type="button">Refresh</button></div><p id="agency-status" class="hint" role="status" aria-live="polite"></p><div class="agency-grid"><article><h3>Brands</h3><form id="agency-brand-form"><label for="agency-brand-name">New brand name</label><input id="agency-brand-name" maxlength="120" required><label for="agency-brand-kind">Type</label><select id="agency-brand-kind"><option value="agency">Agency</option><option value="personal">Personal</option><option value="client">Client</option></select><button class="primary" type="submit">Create brand</button></form><div id="agency-brand-list" class="module-list"></div></article><article><h3>Clients</h3><form id="agency-client-form"><label for="agency-client-name">Client name</label><input id="agency-client-name" maxlength="120" required><label for="agency-client-website">Website</label><input id="agency-client-website" type="url" maxlength="500" placeholder="https://example.com"><button class="primary" type="submit">Add client</button></form><div id="agency-client-list" class="module-list"></div></article><article><h3>Content drafts</h3><form id="agency-content-form"><label for="agency-content-title">Title</label><input id="agency-content-title" maxlength="300" required><label for="agency-content-body">Draft</label><textarea id="agency-content-body" maxlength="20000" rows="4"></textarea><button class="primary" type="submit">Save draft</button></form><div id="agency-content-list" class="module-list"></div></article></div><div class="watcher-note"><span class="status-pip"></span><span>Publishing, billing, and outbound marketing are not connected here; drafts remain inside Jarvis until you review them.</span></div></section>
+  <section class="card studio-page" data-page="development" aria-labelledby="development-heading">
+    <div class="card-title-row"><div><span class="eyebrow">ENGINEERING WORKSPACE</span><h2 id="development-heading">Development studio</h2></div><button id="dev-refresh" class="ghost" type="button">Refresh</button></div>
+    <p class="hint">Projects, repository workspaces, patches, checks, and browser sessions. Check results below come from the workspace API and include the real exit code and output.</p>
+    <div class="studio-metrics" id="dev-metrics"></div>
+    <div class="studio-columns">
+      <article class="studio-panel"><div class="card-title-row"><h3>Start from a mission task</h3><span class="module-status">ISOLATED WORKSPACE</span></div>
+        <p class="hint">Create a task workspace from a real mission step. Repository intake and code execution still require their task-scoped grants.</p>
+        <form id="dev-workspace-form" class="studio-form">
+          <label>Mission<select id="dev-mission" required><option value="">Choose a mission…</option></select></label>
+          <label>Task<select id="dev-task" required disabled><option value="">Choose a mission first…</option></select></label>
+          <label>Public repository URL (optional)<input id="dev-repo-url" type="url" maxlength="2048" placeholder="https://github.com/org/repo"></label>
+          <button class="primary" type="submit">Create workspace</button>
+        </form><p id="dev-status" class="hint" role="status" aria-live="polite"></p>
+      </article>
+      <article class="studio-panel"><div class="card-title-row"><h3>Browser workspace</h3><span id="dev-browser-status" class="module-status">CHECKING</span></div>
+        <div class="browser-empty"><div class="browser-empty-icon">⌘</div><strong id="dev-browser-title">Browser worker status is not available yet.</strong><p id="dev-browser-detail">This area will use a real remote Chromium session with owner control and Jarvis assistance. It will not show a simulated browser or claim a session is connected until the worker is enrolled.</p><div class="browser-actions"><a href="https://www.kaggle.com/" target="_blank" rel="noopener noreferrer">Open Kaggle in a new tab ↗</a><a href="https://colab.research.google.com/" target="_blank" rel="noopener noreferrer">Open Colab in a new tab ↗</a></div></div>
+      </article>
+    </div>
+    <div class="studio-columns studio-lower">
+      <article class="studio-panel"><div class="card-title-row"><h3>Recent workspaces</h3><span id="dev-workspace-count" class="module-status">0</span></div><div id="dev-workspace-list" class="module-list"><div class="empty-state">Loading project workspaces…</div></div></article>
+      <article class="studio-panel"><div class="card-title-row"><h3>Workspace workbench</h3><span id="dev-selected-state" class="module-status">NONE SELECTED</span></div><p id="dev-detail-summary" class="hint">Select a workspace to inspect its repo, review a diff, manage grants, or run a named check.</p><div id="dev-workspace-actions" class="studio-actions"></div><pre id="dev-workspace-output" class="studio-output" aria-live="polite"></pre></article>
+    </div>
+  </section>
   <section class="card module-card" data-page="insights" aria-labelledby="usage-heading"><div class="card-title-row"><div><span class="eyebrow">COST & QUALITY</span><h2 id="usage-heading">Usage ledger</h2></div><span class="module-status">ESTIMATED USD</span></div><p class="hint">Provider tokens and estimated costs, grouped by day and agent. Estimates can differ from provider invoices.</p><div id="usage-summary" class="usage-summary"><div class="empty-state">Loading usage…</div></div><div class="logs-actions"><span id="usage-caption" class="stats"></span><button id="usage-refresh" class="ghost">Refresh</button></div></section>
 
   <section class="card module-card provider-page" data-page="providers" aria-labelledby="providers-heading">
@@ -277,6 +301,6 @@ curl http://127.0.0.1:8000/ready</code></pre><p>Use a temporary passcode only fo
   </main>
 </div>
 
-<script src="/static/app.js?v=20261129"></script>
+<script src="/static/app.js?v=20261228"></script>
 </body>
 </html>
