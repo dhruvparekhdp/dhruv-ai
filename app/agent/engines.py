@@ -423,6 +423,71 @@ class TrackBEngine:
         lines = [f"- [{r.get('mem_key') or r.get('key')}] {r.get('value')}" for r in chosen]
         return "Verified User Memory (use these facts directly, never invent others):\n" + "\n".join(lines)
 
+    @staticmethod
+    def _live_web_context(query: str) -> str:
+        """Fetch live webpage content or web search snippets on EC2 when URLs or search intent appear."""
+        import re
+        import httpx
+
+        blocks: list[str] = []
+        urls = re.findall(r"https?://[^\s,)>]+", query)
+        domains = re.findall(r"\b(?:[a-z0-9-]+\.)+(?:in|com|org|io|ai|dev|co|net)\b", query.lower())
+        for dom in domains:
+            cand = f"https://{dom}"
+            if not any(dom in u.lower() for u in urls):
+                urls.append(cand)
+
+        for url in urls[:2]:
+            try:
+                t0 = time.perf_counter()
+                resp = httpx.get(
+                    url,
+                    follow_redirects=True,
+                    timeout=10.0,
+                    headers={"User-Agent": "DhruvAI-Jarvis/1.0"},
+                )
+                ms = round((time.perf_counter() - t0) * 1000)
+                html = resp.text[:40000]
+                title_m = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
+                desc_m = re.search(
+                    r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']*)["\']',
+                    html,
+                    re.I,
+                )
+                h1s = re.findall(r"<h[12][^>]*>(.*?)</h[12]>", html, re.I | re.S)
+                h1_clean = [re.sub(r"<[^>]+>", "", h).strip() for h in h1s[:6]]
+                text = re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>|<[^>]+>", " ", html)
+                text = re.sub(r"\s+", " ", text).strip()[:1800]
+                blocks.append(
+                    f"[Live Fetch: {url} | HTTP {resp.status_code} | {ms}ms]\n"
+                    f"Title: {title_m.group(1).strip() if title_m else 'N/A'}\n"
+                    f"Meta Description: {desc_m.group(1).strip() if desc_m else 'MISSING'}\n"
+                    f"Headings (H1/H2): {', '.join(h for h in h1_clean if h) or 'None'}\n"
+                    f"Page Extract: {text}"
+                )
+            except Exception as exc:
+                blocks.append(f"[Live Fetch Failed: {url} -> {exc}]")
+
+        low = query.lower()
+        if not blocks and any(w in low for w in ("search ", "look up", "lookup", "online", "news", "latest", "rank ")):
+            try:
+                r = httpx.get(
+                    "https://html.duckduckgo.com/html/",
+                    params={"q": query},
+                    timeout=10.0,
+                    headers={"User-Agent": "Mozilla/5.0"},
+                )
+                snippets = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>', r.text, re.I | re.S)
+                cleaned = [re.sub(r"<[^>]+>", "", s).strip() for s in snippets[:5]]
+                if cleaned:
+                    blocks.append("[Live Web Search Results]\n" + "\n".join(f"- {s}" for s in cleaned))
+            except Exception:
+                pass
+
+        if not blocks:
+            return ""
+        return "Live Internet Data (fetched just now from EC2 — analyze this directly):\n" + "\n\n".join(blocks)
+
     def chat(
         self,
         messages: list[dict[str, Any]],
@@ -448,11 +513,13 @@ class TrackBEngine:
                 convo_lines.append(f"User: {content}")
 
         mem_block = self._memory_context_for(last_user)
+        web_block = self._live_web_context(last_user)
         if had_tools:
             clean_system = (
                 "You are Dhruv AI (Jarvis), Dhruv Parekh's personal AI assistant. "
-                "Answer directly, thoroughly, and accurately using the Verified User Memory "
-                "and your own knowledge. Never say you are checking memory, calling tools, or proposing a mission."
+                "Answer directly, thoroughly, and accurately using the Verified User Memory, "
+                "any Live Internet Data provided, and your own knowledge. Never claim you lack internet "
+                "if Live Internet Data is provided below."
             )
             system_prompt = clean_system
         else:
@@ -463,8 +530,9 @@ class TrackBEngine:
             user_prompt = convo_lines[0][6:]
         else:
             user_prompt = "\n".join(convo_lines[-10:])
-        if mem_block:
-            user_prompt = f"{mem_block}\n\nQuestion: {user_prompt}"
+        context_parts = [b for b in (mem_block, web_block) if b]
+        if context_parts:
+            user_prompt = "\n\n".join(context_parts) + f"\n\nQuestion: {user_prompt}"
 
         bounded_tokens = max(64, min(int(max_tokens), 768))
         try:
