@@ -36,7 +36,7 @@ if USE_GGUF:
     gguf_path = hf_hub_download(repo_id=repo, filename=fname, token=HF_TOKEN)
     llm = Llama(
         model_path=gguf_path,
-        n_ctx=2048,
+        n_ctx=8192,
         n_threads=max(2, (os.cpu_count() or 2)),
         verbose=False,
     )
@@ -167,7 +167,7 @@ with gr.Blocks(theme=gr.themes.Citrus(), css=CSS, elem_id="col-container") as de
         system_box = gr.Textbox(label="System Prompt", value=DEFAULT_SYSTEM_PROMPT, lines=3)
         with gr.Row():
             thinking_toggle = gr.Checkbox(label="Enable <think> Reasoning", value=True)
-            max_tokens_slider = gr.Slider(64, 2048, value=512, step=64, label="Max New Tokens")
+            max_tokens_slider = gr.Slider(64, 6048, value=1536, step=64, label="Max New Tokens")
             temp_slider = gr.Slider(0.0, 1.0, value=0.3, step=0.05, label="Temperature")
 
     run_btn.click(

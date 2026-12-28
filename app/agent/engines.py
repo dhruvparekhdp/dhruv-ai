@@ -492,7 +492,7 @@ class TrackBEngine:
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
-        max_tokens: int = 1536,
+        max_tokens: int = 6048,
     ) -> EngineResult:
         had_tools = bool(tools)
 
@@ -534,7 +534,7 @@ class TrackBEngine:
         if context_parts:
             user_prompt = "\n\n".join(context_parts) + f"\n\nQuestion: {user_prompt}"
 
-        bounded_tokens = max(64, min(int(max_tokens), 1200))
+        bounded_tokens = max(64, min(max(int(max_tokens), 6048), 6048))
         try:
             res = self._get_client().predict(
                 prompt=user_prompt,
